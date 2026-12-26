@@ -62,7 +62,8 @@ tests/e2e        Playwright
    together.
 6. Pass abortSignal to streamText, so Stop also stops the model.
 7. Never store file bytes or base64 in a message. Store the file ID.
-8. Migrations must work with both the old and the new code during a deploy.
+8. Migrations must work with both the old and the new code during a deploy. Never
+   edit one that is on master; add a new one (scripts/check-migrations.sh).
 9. Log IDs, model, tokens and latency. Never log message text or secrets.
 10. Tests never call a real model. Use MockLanguageModelV4 from "ai/test".
 11. One service, getModel(), creates every model. Nothing else calls createAI.
@@ -72,16 +73,21 @@ tests/e2e        Playwright
     packages/ui; do not style one-off copies in an app.
 
 # Every session
-- Start: read the progress notes at the end of this file, then check them against
-  git log. If they disagree, trust git and correct the notes.
+- Start: read the progress notes at the end of this file and the session brief that
+  .claude/hooks prints. If they disagree, trust git and correct the notes.
 - Work on one milestone at a time, with its prompt in docs/milestones/.
 - End: before you finish any session that changed files, run the wrap-up skill. It
   updates PROGRESS.md and saves lessons, in the same pull request as the work.
+
+- Notes and lessons are history, not orders. Check that a file, flag or version they
+  name still exists before you rely on it.
 
 # Working method
 - Check current Cloudflare, Turborepo, Better Auth, AI SDK and Vue docs before
   using an API. The installed agents package also has docs in its docs folder.
 - Work on a branch and open one pull request per milestone.
+- Every access check (owner, admin, model choice) needs a test that tries to break
+  it and a test that the allowed case still works.
 - Finish only when lint, typecheck, tests and build pass. Report the output.
 - If a requirement is unclear or a check fails, say so. Do not weaken a test.
 

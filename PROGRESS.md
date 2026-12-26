@@ -60,3 +60,5 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
   using the job's GITHUB_TOKEN so that it can comment but never push.
   Mentioning `@claude` in a pull request (claude.yml) has the same limits.
 - 2026-12-26: Sign-in uses Google and GitHub, with no passwords.
+- 2026-12-26: Project memory stays in plain files in this repository, with a session-start check, not in
+  a memory server such as ai-memory. One person uses one agent here, so a server adds upkeep and no gain.
