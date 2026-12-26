@@ -4,7 +4,7 @@ services:
     init: true
     volumes:
       - .:/workspace
-      - pnpm-store:/home/node/.local/share/pnpm
+      # Also holds the pnpm store, in node_modules/.pnpm-store.
       - node-modules-root:/workspace/node_modules
       - turbo-root:/workspace/.turbo
       - node-modules-apps-api:/workspace/apps/api/node_modules
@@ -40,7 +40,6 @@ services:
       start_period: 240s
 
 volumes:
-  pnpm-store:
   node-modules-root:
   turbo-root:
   node-modules-apps-api:
