@@ -34,7 +34,7 @@ const startNewChat = async () => {
     const response = await fetch("/api/conversations", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ modelId: "default" }),
+      body: JSON.stringify({}),
     });
     if (!response.ok) throw new Error("Failed to create conversation");
     const { id } = await response.json();
@@ -73,6 +73,6 @@ const startNewChat = async () => {
     </div>
   </div>
   <div v-else>
-    <router-view />
+    <router-view :key="String(route.fullPath)" />
   </div>
 </template>

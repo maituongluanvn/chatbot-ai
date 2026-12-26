@@ -64,5 +64,7 @@ something here does not match what you see, then correct this file.
 - pnpm 12 stops with ERR_PNPM_IGNORED_BUILDS when a package has an unapproved install
   script. Add it to `allowBuilds` in `pnpm-workspace.yaml`; `.npmrc` and `.pnpmrc` are not
   read for this.
+- Vitest 5 / Vite 8 on this repo needs Node 24+ and the rolldown native optional package.
+  On Node 20, `pnpm run test`/`build` can fail at startup with "Cannot find native binding".
 - A new named volume in `docker-compose.yml` is owned by root, so the container's `node`
   user gets EACCES. Create the folder in the Dockerfile as `node` first.

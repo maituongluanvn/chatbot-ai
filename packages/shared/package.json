@@ -11,7 +11,8 @@
   },
   "scripts": {
     "lint": "biome check .",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run"
   },
   "dependencies": {
     "vue": "catalog:",
@@ -19,6 +20,9 @@
   },
   "devDependencies": {
     "@chatbot-ai/config": "workspace:*",
-    "typescript": "catalog:"
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^26.1.0",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
   }
 }

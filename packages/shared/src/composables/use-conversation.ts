@@ -1,11 +1,11 @@
-import { computed, onMounted, onUnmounted, ref, shallowRef, watch } from "vue";
+import { computed, onMounted, onUnmounted, type Ref, ref, shallowRef, watch } from "vue";
 
 export interface Message {
   id: string;
   role: "user" | "assistant";
   content: string;
   createdAt?: number;
-  metadata?: Record<string, any>;
+  metadata?: Record<string, unknown>;
 }
 
 export interface UseConversationOptions {
@@ -17,18 +17,25 @@ export interface UseConversationOptions {
  * Vue composable that manages a streaming chat conversation.
  * Handles message loading, streaming, reconnection, and cross-tab sync.
  */
-export function useConversation(conversationId: string, options: UseConversationOptions = {}) {
+export function useConversation(
+  conversationId: string | Ref<string>,
+  options: UseConversationOptions = {},
+) {
   const { initialMessages = [], onError } = options;
+  const resolvedConversationId = computed(() =>
+    typeof conversationId === "string" ? conversationId : conversationId.value,
+  );
 
   // Message state - keep it simple and reactive
   const messages = ref<Message[]>(initialMessages);
   const isLoading = ref(false);
   const isConnecting = ref(false);
+  const isInFlight = ref(false);
   const error = ref<Error | null>(null);
 
   // Streaming state
   const streamingMessage = ref<string>("");
-  const isStreaming = computed(() => streamingMessage.value.length > 0);
+  const isStreaming = computed(() => isInFlight.value || streamingMessage.value.length > 0);
 
   // AbortController for cancellation
   const abortController = shallowRef<AbortController | null>(null);
@@ -41,10 +48,10 @@ export function useConversation(conversationId: string, options: UseConversation
 
     isLoading.value = true;
     try {
-      const response = await fetch(`/api/conversations/${conversationId}`);
+      const response = await fetch(`/api/conversations/${resolvedConversationId.value}`);
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
-      const data = (await response.json()) as any;
+      const data = (await response.json()) as { messages?: Message[] };
       messages.value = Array.isArray(data.messages) ? data.messages : [];
       error.value = null;
     } catch (err) {
@@ -60,7 +67,7 @@ export function useConversation(conversationId: string, options: UseConversation
    * Send a message and stream the response
    */
   const sendMessage = async (text: string) => {
-    if (!text.trim() || isStreaming.value) return;
+    if (!text.trim() || isInFlight.value) return;
 
     // Add user message
     const userMessageId = `msg-${Date.now()}-${Math.random()}`;
@@ -72,6 +79,7 @@ export function useConversation(conversationId: string, options: UseConversation
     });
 
     isConnecting.value = true;
+    isInFlight.value = true;
     streamingMessage.value = "";
     error.value = null;
 
@@ -85,7 +93,7 @@ export function useConversation(conversationId: string, options: UseConversation
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          conversationId,
+          conversationId: resolvedConversationId.value,
           text,
         }),
         signal: controller.signal,
@@ -145,6 +153,7 @@ export function useConversation(conversationId: string, options: UseConversation
       }
     } finally {
       isConnecting.value = false;
+      isInFlight.value = false;
       abortController.value = null;
     }
   };
@@ -157,6 +166,7 @@ export function useConversation(conversationId: string, options: UseConversation
       abortController.value.abort();
       abortController.value = null;
     }
+    isInFlight.value = false;
   };
 
   /**
@@ -174,6 +184,18 @@ export function useConversation(conversationId: string, options: UseConversation
     if (messages.value.length === 0) {
       loadMessages();
     }
+  });
+
+  watch(resolvedConversationId, (newConversationId, previousConversationId) => {
+    if (newConversationId === previousConversationId) {
+      return;
+    }
+
+    stop();
+    messages.value = [];
+    streamingMessage.value = "";
+    error.value = null;
+    void loadMessages();
   });
 
   // Cleanup on unmount

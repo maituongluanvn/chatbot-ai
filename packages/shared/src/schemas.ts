@@ -9,17 +9,16 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
-export const CreateConversationSchema = z.object({
-  modelId: z.string().optional(),
-});
+export const CreateConversationSchema = z.object({}).strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
-export const ChatRequestSchema = z.object({
-  conversationId: z.string(),
-  modelId: z.string().optional(),
-  text: z.string(),
-});
+export const ChatRequestSchema = z
+  .object({
+    conversationId: z.string(),
+    text: z.string(),
+  })
+  .strict();
 
 export type ChatRequest = z.infer<typeof ChatRequestSchema>;
 

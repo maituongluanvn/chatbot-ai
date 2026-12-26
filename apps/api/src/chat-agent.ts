@@ -4,7 +4,7 @@ import type { CloudflareEnv } from "./types";
 
 export interface ChatMessage {
   conversationId: string;
-  modelId?: string;
+  userId: string;
   text: string;
   abortSignal?: AbortSignal;
 }
@@ -18,31 +18,36 @@ export class ChatAgent {
 
   async onChatMessage(message: ChatMessage): Promise<ReadableStream<string>> {
     const { DB } = this.env.Bindings;
-    const userId = "user-1"; // TODO: get from Access JWT
-
-    // Save user message to DB
-    const userMessageId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
     const now = Date.now();
 
-    try {
-      await DB.prepare(
-        `INSERT INTO messages (id, conversation_id, role, metadata, created_at)
-         VALUES (?, ?, ?, ?, ?)`,
-      )
-        .bind(
-          userMessageId,
-          message.conversationId,
-          "user",
-          JSON.stringify({ text: message.text }),
-          now,
-        )
-        .run();
-    } catch (error) {
-      console.error("Failed to save user message:", error);
+    const conversation = await DB.prepare(
+      "SELECT id, model_id FROM conversations WHERE id = ? AND user_id = ?",
+    )
+      .bind(message.conversationId, message.userId)
+      .first<{ id: string; model_id: string }>();
+
+    if (!conversation) {
+      throw new Error("CONVERSATION_NOT_FOUND");
     }
 
+    // Save user message to DB
+    const userMessageId = crypto.randomUUID();
+
+    await DB.prepare(
+      `INSERT INTO messages (id, conversation_id, role, metadata, created_at)
+       VALUES (?, ?, ?, ?, ?)`,
+    )
+      .bind(
+        userMessageId,
+        message.conversationId,
+        "user",
+        JSON.stringify({ text: message.text }),
+        now,
+      )
+      .run();
+
     // Get the model
-    const model = await getModel(this.env, message.modelId || "default");
+    const model = await getModel(this.env, conversation.model_id);
 
     // Get conversation history from D1
     let history: Array<{ role: "user" | "assistant"; content: string }> = [];
@@ -56,7 +61,12 @@ export class ChatAgent {
         .bind(message.conversationId)
         .all();
 
-      history = (rows.results as any[]).map((row) => ({
+      history = (
+        rows.results as Array<{
+          role: "user" | "assistant";
+          metadata: string | null;
+        }>
+      ).map((row) => ({
         role: row.role as "user" | "assistant",
         content: row.metadata ? JSON.parse(row.metadata).text : "",
       }));
@@ -65,7 +75,8 @@ export class ChatAgent {
     }
 
     // Stream the response and collect full text
-    const { stream, fullStream } = await streamText({
+    const startedAt = Date.now();
+    const { fullStream } = await streamText({
       model,
       messages: history.map((m) => ({
         role: m.role,
@@ -74,13 +85,15 @@ export class ChatAgent {
       abortSignal: message.abortSignal,
     });
 
-    // Save the assistant message after streaming completes
-    // This is handled by wrapping the stream
-    const assistantMessageId = `msg-${Date.now()}-${Math.random().toString(36).substring(2, 11)}`;
+    // Save the assistant message after streaming completes.
+    const assistantMessageId = crypto.randomUUID();
 
     return new ReadableStream({
       async start(controller) {
         let fullText = "";
+        let inputTokens: number | null = null;
+        let outputTokens: number | null = null;
+        let finishReason = "unknown";
 
         try {
           for await (const event of fullStream) {
@@ -88,6 +101,8 @@ export class ChatAgent {
               const text = event.text;
               fullText += text;
               controller.enqueue(text);
+            } else if (event.type === "finish") {
+              finishReason = event.finishReason ?? finishReason;
             }
           }
 
@@ -111,9 +126,27 @@ export class ChatAgent {
             }
           }
 
+          console.info("chat.stream.completed", {
+            conversationId: message.conversationId,
+            userMessageId,
+            assistantMessageId,
+            modelId: conversation.model_id,
+            inputTokens,
+            outputTokens,
+            latencyMs: Date.now() - startedAt,
+            finishReason,
+          });
+
           controller.close();
         } catch (error) {
-          console.error("Stream error:", error);
+          console.error("chat.stream.failed", {
+            conversationId: message.conversationId,
+            userMessageId,
+            assistantMessageId,
+            modelId: conversation.model_id,
+            latencyMs: Date.now() - startedAt,
+            error,
+          });
           controller.error(error);
         }
       },

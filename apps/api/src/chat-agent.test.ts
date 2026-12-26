@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatAgent } from "./chat-agent";
 import type { CloudflareEnv } from "./types";
 
-// Mock getModel
 vi.mock("./models", () => ({
   getModel: vi.fn().mockResolvedValue({
     id: "test-model",
@@ -18,26 +17,34 @@ describe("ChatAgent", () => {
     mockEnv = {
       Bindings: {
         DB: {
-          prepare: vi.fn().mockReturnValue({
-            bind: vi.fn().mockReturnValue({
-              run: vi.fn().mockResolvedValue({ success: true }),
-              all: vi.fn().mockResolvedValue({ results: [] }),
+          prepare: vi
+            .fn()
+            .mockReturnValueOnce({
+              bind: vi.fn().mockReturnValue({
+                first: vi.fn().mockResolvedValue({ id: "conv-1", model_id: "default" }),
+              }),
+            })
+            .mockReturnValue({
+              bind: vi.fn().mockReturnValue({
+                run: vi.fn().mockResolvedValue({ success: true }),
+                all: vi.fn().mockResolvedValue({ results: [] }),
+              }),
             }),
-          }),
-        },
-      } as any,
-    };
+        } as unknown as D1Database,
+      },
+    } as { Bindings: CloudflareEnv["Bindings"] };
 
     chatAgent = new ChatAgent(mockEnv);
   });
 
-  it("should create a ChatAgent instance", () => {
+  it("creates a ChatAgent instance", () => {
     expect(chatAgent).toBeDefined();
   });
 
-  it("should return a ReadableStream", async () => {
+  it("returns a ReadableStream for valid owned conversation", async () => {
     const stream = await chatAgent.onChatMessage({
       conversationId: "conv-1",
+      userId: "user-1",
       text: "Hello",
     });
 

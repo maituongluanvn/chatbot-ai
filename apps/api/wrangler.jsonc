@@ -18,7 +18,8 @@
         {
           "binding": "DB",
           "database_name": "chatbot-ai",
-          "database_id": "local-db"
+          "database_id": "local-db",
+          "migrations_dir": "../../packages/db/migrations"
         }
       ],
       "r2_buckets": [
@@ -37,7 +38,8 @@
         {
           "binding": "DB",
           "database_name": "chatbot-ai-staging",
-          "database_id": "staging-db"
+          "database_id": "staging-db",
+          "migrations_dir": "../../packages/db/migrations"
         }
       ],
       "r2_buckets": [
@@ -61,7 +63,8 @@
         {
           "binding": "DB",
           "database_name": "chatbot-ai-production",
-          "database_id": "production-db"
+          "database_id": "production-db",
+          "migrations_dir": "../../packages/db/migrations"
         }
       ],
       "r2_buckets": [

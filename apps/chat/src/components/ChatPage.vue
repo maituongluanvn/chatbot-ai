@@ -1,7 +1,7 @@
 <template>
   <div class="flex flex-col h-screen bg-surface">
     <!-- Header -->
-    <header class="border-b border-stroke-soft bg-surface-alt">
+    <header class="border-b border-border bg-surface-hover">
       <div class="max-w-4xl mx-auto px-4 py-4">
         <h1 class="text-lg font-semibold text-ink">Chat</h1>
       </div>
@@ -60,7 +60,7 @@
     </main>
 
     <!-- Input -->
-    <footer class="border-t border-stroke-soft bg-surface-alt">
+    <footer class="border-t border-border bg-surface-hover">
       <div class="max-w-4xl mx-auto px-4 py-4">
         <form @submit.prevent="handleSend" class="flex gap-2">
           <input
@@ -68,11 +68,11 @@
             type="text"
             placeholder="Type a message..."
             :disabled="isConnecting || isStreaming || isLoading"
-            class="flex-1 px-4 py-2 rounded-lg border border-stroke-soft bg-surface text-ink placeholder-ink-muted disabled:opacity-50"
+            class="flex-1 px-4 py-2 rounded-lg border border-border bg-surface text-ink placeholder-ink-muted disabled:opacity-50"
           />
           <button
             type="submit"
-            :disabled="!inputText.trim() || isConnecting || isStreaming || isLoading"
+            :disabled="isConnecting || isLoading || (!isStreaming && !inputText.trim())"
             class="px-6 py-2 rounded-lg bg-blue-600 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-700"
           >
             {{ isStreaming ? 'Stop' : 'Send' }}
@@ -102,7 +102,7 @@ const {
   error,
   sendMessage,
   stop,
-} = useConversation(conversationId.value, {
+} = useConversation(conversationId, {
   onError: (err: Error) => {
     console.error("Chat error:", err);
   },
