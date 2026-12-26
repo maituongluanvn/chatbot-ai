@@ -5,8 +5,8 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat, not started
-- **Branch:** master (M0 merged)
+- **Milestone:** M1 Streaming chat, in progress
+- **Branch:** claude/m1-streaming-chat
 - **Next step:** Read M1.md and begin implementation
 - **Blocked by:** nothing
 
@@ -18,7 +18,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
-| M1 Streaming chat | not started | |
+| M1 Streaming chat | in progress | |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
