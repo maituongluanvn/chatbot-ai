@@ -11,9 +11,13 @@
   "observability": {
     "enabled": true
   },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatAgent"] }],
   "env": {
     "local": {
       "name": "api-local",
+      "durable_objects": {
+        "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -34,6 +38,9 @@
     },
     "staging": {
       "name": "api-staging",
+      "durable_objects": {
+        "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -53,12 +60,16 @@
       },
       "vars": {
         "ENVIRONMENT": "staging",
+        "AI_GATEWAY_ID": "chatbot-ai-staging",
         "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
         "CHAT_POLICY_AUD": "your-chat-aud"
       }
     },
     "production": {
       "name": "api-production",
+      "durable_objects": {
+        "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
+      },
       "d1_databases": [
         {
           "binding": "DB",
@@ -78,6 +89,7 @@
       },
       "vars": {
         "ENVIRONMENT": "production",
+        "AI_GATEWAY_ID": "chatbot-ai-production",
         "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
         "CHAT_POLICY_AUD": "your-chat-aud"
       }

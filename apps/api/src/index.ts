@@ -1,18 +1,20 @@
-import { ChatRequestSchema, CreateConversationSchema } from "@chatbot-ai/shared/schemas";
+import { CreateConversationSchema } from "@chatbot-ai/shared/schemas";
+import { routeAgentRequest } from "agents";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { verifyAccessJwtAndGetIdentity } from "./access";
-import { ChatAgent } from "./chat-agent";
-import { type CloudflareEnv, version } from "./types";
+import { DEFAULT_MODEL_ID } from "./models";
+import { type Env, version } from "./types";
 
-const app = new Hono<{ Bindings: CloudflareEnv["Bindings"] }>();
-const DEFAULT_MODEL_ID = "default";
+export { ChatAgent } from "./chat-agent";
+
+const app = new Hono<{ Bindings: Env }>();
 
 function generateId(): string {
   return crypto.randomUUID();
 }
 
-async function parseJsonBody(c: Context<{ Bindings: CloudflareEnv["Bindings"] }>) {
+async function parseJsonBody(c: Context<{ Bindings: Env }>) {
   try {
     return await c.req.json();
   } catch {
@@ -21,7 +23,7 @@ async function parseJsonBody(c: Context<{ Bindings: CloudflareEnv["Bindings"] }>
 }
 
 async function resolveUserId(
-  c: Context<{ Bindings: CloudflareEnv["Bindings"] }>,
+  c: Context<{ Bindings: Env }>,
 ): Promise<{ userId: string } | { errorResponse: Response }> {
   // Fail closed: a deploy with no ENVIRONMENT must not trust the dev header.
   if (c.env.ENVIRONMENT === "local") {
@@ -70,67 +72,6 @@ app.get("/api/health", async (c) => {
   });
 });
 
-// Get a conversation with its messages
-app.get("/api/conversations/:id", async (c) => {
-  const identity = await resolveUserId(c);
-  if ("errorResponse" in identity) {
-    return identity.errorResponse;
-  }
-  const userId = identity.userId;
-
-  const conversationId = c.req.param("id");
-  if (!conversationId) {
-    return c.json({ error: "Missing conversation ID" }, 400);
-  }
-
-  try {
-    const { DB } = c.env;
-
-    // Get conversation
-    const conversation = await DB.prepare(
-      "SELECT * FROM conversations WHERE id = ? AND user_id = ?",
-    )
-      .bind(conversationId, userId)
-      .first();
-
-    if (!conversation) {
-      return c.json({ error: "Conversation not found" }, 404);
-    }
-
-    // Get messages
-    const messagesResult = await DB.prepare(
-      `SELECT id, role, created_at, metadata 
-       FROM messages 
-       WHERE conversation_id = ? 
-       ORDER BY created_at ASC, rowid ASC`,
-    )
-      .bind(conversationId)
-      .all();
-
-    const messages = (
-      messagesResult.results as Array<{
-        id: string;
-        role: "user" | "assistant";
-        created_at: number;
-        metadata: string | null;
-      }>
-    ).map((row) => {
-      const metadata = row.metadata ? JSON.parse(row.metadata) : {};
-      return {
-        id: row.id,
-        role: row.role,
-        content: metadata.text || "",
-        createdAt: row.created_at,
-      };
-    });
-
-    return c.json({ conversation, messages });
-  } catch (error) {
-    console.error("Error fetching conversation:", error);
-    return c.json({ error: "Internal server error" }, 500);
-  }
-});
-
 // Create a new conversation
 app.post("/api/conversations", async (c) => {
   const identity = await resolveUserId(c);
@@ -168,63 +109,25 @@ app.post("/api/conversations", async (c) => {
   }
 });
 
-// Chat endpoint - streams responses
-app.post("/api/chat", async (c) => {
-  const identity = await resolveUserId(c);
-  if ("errorResponse" in identity) {
-    return identity.errorResponse;
-  }
-  const userId = identity.userId;
+// The chat itself: the WebSocket and the saved messages of one conversation's ChatAgent.
+app.all("/agents/*", async (c) => {
+  const authorize = async (_request: Request, { name }: { name: string }) => {
+    const identity = await resolveUserId(c);
+    if ("errorResponse" in identity) return identity.errorResponse;
 
-  const body = await parseJsonBody(c);
-  if (body === null) {
-    return c.json({ error: "Invalid JSON" }, 400);
-  }
-  const validation = ChatRequestSchema.safeParse(body);
+    const conversation = await c.env.DB.prepare(
+      "SELECT id FROM conversations WHERE id = ? AND user_id = ?",
+    )
+      .bind(name, identity.userId)
+      .first();
+    if (!conversation) return c.json({ error: "Conversation not found" }, 404);
+  };
 
-  if (!validation.success) {
-    return c.json({ error: "Invalid request" }, 400);
-  }
-
-  const { conversationId, text } = validation.data;
-
-  let stream: ReadableStream<string>;
-  try {
-    const agent = new ChatAgent({ Bindings: c.env });
-    stream = await agent.onChatMessage({
-      conversationId,
-      userId,
-      text,
-      abortSignal: c.req.raw.signal,
-      waitUntil: (promise) => c.executionCtx.waitUntil(promise),
-    });
-  } catch (error) {
-    if (error instanceof Error && error.message === "CONVERSATION_NOT_FOUND") {
-      return c.json({ error: "Conversation not found" }, 404);
-    }
-
-    console.error("Error processing chat request:", error);
-    return c.json({ error: "Internal server error" }, 500);
-  }
-
-  // Convert ReadableStream<string> to ReadableStream<Uint8Array>
-  const textStream = stream as ReadableStream<string>;
-  const encoder = new TextEncoder();
-  const transformStream = new TransformStream<string, Uint8Array>({
-    transform(chunk, controller) {
-      controller.enqueue(encoder.encode(chunk));
-    },
+  const response = await routeAgentRequest(c.req.raw, c.env, {
+    onBeforeConnect: authorize,
+    onBeforeRequest: authorize,
   });
-
-  const responseStream = textStream.pipeThrough(transformStream);
-
-  return new Response(responseStream, {
-    headers: {
-      "Content-Type": "text/plain; charset=utf-8",
-      "Cache-Control": "no-cache",
-      Connection: "keep-alive",
-    },
-  });
+  return response ?? c.json({ error: "Not found" }, 404);
 });
 
 export default app;

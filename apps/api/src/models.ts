@@ -1,19 +1,26 @@
 import type {
   LanguageModelV4,
   LanguageModelV4CallOptions,
-  LanguageModelV4FinishReason,
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
-import type { CloudflareEnv } from "./types";
+import { createAI } from "agents/models/ai-sdk";
+import type { Env } from "./types";
 
-type ModelEnv = {
-  Bindings: Pick<CloudflareEnv["Bindings"], "AI_ACCOUNT_ID" | "AI_API_TOKEN" | "AI_GATEWAY_ID">;
-};
+type ModelEnv = Pick<
+  Env,
+  "AI" | "AI_ACCOUNT_ID" | "AI_API_TOKEN" | "AI_GATEWAY_ID" | "ENVIRONMENT"
+>;
 
-const finishReason: LanguageModelV4FinishReason = { unified: "stop", raw: "stop" };
+/** Stored for a conversation that has no model of its own. */
+export const DEFAULT_MODEL_ID = "default";
+const DEFAULT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
 
-const usage: LanguageModelV4Usage = {
+const MOCK_WORD_DELAY_MS = 20;
+
+const finishReason = { unified: "stop", raw: "stop" } as const;
+
+const mockUsage: LanguageModelV4Usage = {
   inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 20, text: 20, reasoning: 0 },
 };
@@ -23,9 +30,10 @@ const mockRespond = ({ prompt }: LanguageModelV4CallOptions): string => {
   const text = lastUserMessage?.content
     .map((part) => (part.type === "text" ? part.text : ""))
     .join("");
-  return `Mock response to: ${(text ?? "").substring(0, 50)}...`;
+  return `Mock response to: ${text ?? ""}`;
 };
 
+/** Repeats the prompt word by word, so a long prompt gives a long, slow answer. */
 export const getMockModel = (): LanguageModelV4 => ({
   specificationVersion: "v4",
   provider: "mock",
@@ -35,47 +43,54 @@ export const getMockModel = (): LanguageModelV4 => ({
     return {
       content: [{ type: "text", text: mockRespond(options) }],
       finishReason,
-      usage,
+      usage: mockUsage,
       warnings: [],
     };
   },
   async doStream(options) {
+    const words = mockRespond(options).match(/\s*\S+\s*$|\s*\S+/g) ?? [];
     const parts: LanguageModelV4StreamPart[] = [
       { type: "stream-start", warnings: [] },
       { type: "text-start", id: "0" },
-      { type: "text-delta", id: "0", delta: mockRespond(options) },
+      ...words.map((delta) => ({ type: "text-delta", id: "0", delta }) as const),
       { type: "text-end", id: "0" },
-      { type: "finish", finishReason, usage },
+      { type: "finish", finishReason, usage: mockUsage },
     ];
     return {
       stream: new ReadableStream<LanguageModelV4StreamPart>({
-        start(controller) {
-          for (const part of parts) controller.enqueue(part);
-          controller.close();
+        async pull(controller) {
+          options.abortSignal?.throwIfAborted();
+          const part = parts.shift();
+          if (!part) return controller.close();
+          if (part.type === "text-delta") {
+            await new Promise((resolve) => setTimeout(resolve, MOCK_WORD_DELAY_MS));
+          }
+          controller.enqueue(part);
         },
       }),
     };
   },
 });
 
-export async function getModel(env: ModelEnv, _modelId: string): Promise<LanguageModelV4> {
-  const { AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } = env.Bindings;
+export function getModel(env: ModelEnv, modelId: string): LanguageModelV4 {
+  const { AI, AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } = env;
+  const model = (modelId === DEFAULT_MODEL_ID ? DEFAULT_MODEL : modelId) as typeof DEFAULT_MODEL;
 
-  // All three are set: use AI Gateway REST API
-  if (AI_ACCOUNT_ID && AI_API_TOKEN && AI_GATEWAY_ID) {
-    // For now, return mock; will implement AI Gateway REST API
-    return getMockModel();
+  // A deployed Worker uses its binding and never the mock.
+  if (env.ENVIRONMENT !== "local") {
+    if (!AI) throw new Error("The AI binding is missing");
+    if (!AI_GATEWAY_ID) throw new Error("AI_GATEWAY_ID is missing");
+    return createAI({ binding: AI, id: AI_GATEWAY_ID })(model);
   }
 
-  // All three are empty: use mock
-  if (!AI_ACCOUNT_ID && !AI_API_TOKEN && !AI_GATEWAY_ID) {
-    return getMockModel();
-  }
+  const credentials = { AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID };
+  const missing = Object.entries(credentials)
+    .filter(([, value]) => !value)
+    .map(([name]) => name);
 
-  // Partial set: error
-  const missing = [];
-  if (!AI_ACCOUNT_ID) missing.push("AI_ACCOUNT_ID");
-  if (!AI_API_TOKEN) missing.push("AI_API_TOKEN");
-  if (!AI_GATEWAY_ID) missing.push("AI_GATEWAY_ID");
-  throw new Error(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
+  if (missing.length === 3) return getMockModel();
+  if (!AI_ACCOUNT_ID || !AI_API_TOKEN || !AI_GATEWAY_ID) {
+    throw new Error(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
+  }
+  return createAI({ accountId: AI_ACCOUNT_ID, apiToken: AI_API_TOKEN, id: AI_GATEWAY_ID })(model);
 }

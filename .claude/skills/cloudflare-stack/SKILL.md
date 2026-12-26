@@ -28,6 +28,8 @@ something here does not match what you see, then correct this file.
   `abortSignal` to `streamText`.
 - `routeAgentRequest` needs the owner check in both `onBeforeConnect` and
   `onBeforeRequest`.
+- `AIChatAgent` does not send the saved messages on connect; load them from `get-messages`. By default it also lets
+  a client replace or clear the transcript, so `client-frames.ts` allows only the frames this app uses.
 - A stored row can hold at most 2 MB. Store file IDs, never file content.
 
 ## Access
@@ -69,4 +71,5 @@ something here does not match what you see, then correct this file.
 - A new named volume in `docker-compose.yml` is owned by root, so the container's `node`
   user gets EACCES. Create the folder in the Dockerfile as `node` first.
 - In `@cloudflare/vitest-plugin` 1.13 tests, `vi.spyOn(console, ...)` has no effect and `vi.mock("./models")` did not
-  reach the import inside `chat-agent.ts`. Pass the dependency in instead, as `ChatAgent` does.
+  reach the import inside `chat-agent.ts`. Replace a field on the instance with `runInDurableObject` instead, as
+  `withAgent` in `apps/api/src/test-chat.ts` does.

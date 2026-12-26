@@ -1,172 +1,238 @@
-import { flushPromises, mount } from "@vue/test-utils";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { type Ref, ref } from "vue";
+import { type EffectScope, effectScope, type Ref, ref } from "vue";
+import type { ChatMessage } from "../schemas";
 import { useConversation } from "./use-conversation";
 
-globalThis.fetch = vi.fn();
+const message = (id: string, role: "user" | "assistant", text: string): ChatMessage => ({
+  id,
+  role,
+  parts: [{ type: "text", text }],
+});
+
+/** The server side of each socket. The real server is covered in apps/api and tests/e2e. */
+class FakeSocket extends EventTarget {
+  static readonly CONNECTING = 0;
+  static readonly OPEN = 1;
+  static readonly CLOSING = 2;
+  static readonly CLOSED = 3;
+  static all: FakeSocket[] = [];
+  static open = () => FakeSocket.all.filter((socket) => socket.readyState === FakeSocket.OPEN);
+
+  readyState = FakeSocket.CONNECTING;
+  binaryType = "blob";
+  received: { type: string; id?: string; probeId?: string }[] = [];
+
+  constructor(readonly url: string) {
+    super();
+    FakeSocket.all.push(this);
+    setTimeout(() => {
+      if (this.readyState !== FakeSocket.CONNECTING) return;
+      this.readyState = FakeSocket.OPEN;
+      this.dispatchEvent(new Event("open"));
+    });
+  }
+
+  send(data: string) {
+    const frame = JSON.parse(data);
+    this.received.push(frame);
+    if (frame.type === "cf_agent_stream_resume_request") {
+      if (running) this.reply({ type: "cf_agent_stream_resuming", id: running.id });
+      else {
+        const { probeId } = frame;
+        this.reply({ type: "cf_agent_stream_resume_none", probeId, reason: "idle" });
+      }
+    }
+    if (frame.type === "cf_agent_stream_resume_ack") {
+      for (const chunk of running?.chunks ?? []) this.chunk(frame.id, chunk, true);
+    }
+  }
+
+  reply(frame: unknown) {
+    this.dispatchEvent(new MessageEvent("message", { data: JSON.stringify(frame) }));
+  }
+
+  chunk(id: string, chunk: unknown, replay = false) {
+    const body = JSON.stringify(chunk);
+    this.reply({ type: "cf_agent_use_chat_response", id, body, done: false, replay });
+  }
+
+  end(id: string, error?: string) {
+    this.reply({
+      type: "cf_agent_use_chat_response",
+      id,
+      body: error ?? "",
+      done: true,
+      error: !!error,
+    });
+  }
+
+  close(code = 1000) {
+    if (this.readyState === FakeSocket.CLOSED) return;
+    this.readyState = FakeSocket.CLOSED;
+    this.dispatchEvent(Object.assign(new Event("close"), { code, reason: "", wasClean: true }));
+  }
+}
+
+let stored: ChatMessage[] = [];
+let running: { id: string; chunks: unknown[] } | null = null;
+let httpStatus = 200;
+
+const start = { type: "start", messageId: "a1" };
+const textStart = { type: "text-start", id: "t" };
+const delta = (text: string) => ({ type: "text-delta", id: "t", delta: text });
 
 describe("useConversation", () => {
+  let scope: EffectScope;
+
+  const open = async (id: string | Ref<string> = "one") => {
+    const chat = scope.run(() => useConversation(id, { host: "localhost" }));
+    if (!chat) throw new Error("No scope");
+    await vi.waitFor(() => expect(chat.status.value).not.toBe("connecting"));
+    return chat;
+  };
+  type Conversation = Awaited<ReturnType<typeof open>>;
+
+  const texts = (chat: Conversation) =>
+    chat.messages.value.map(({ parts }) =>
+      parts.map((part) => (part.type === "text" ? part.text : "")).join(""),
+    );
+
+  /** The ID of the chat request the socket received. */
+  const requestId = (socket: FakeSocket) =>
+    vi.waitFor(() => {
+      const frame = socket.received.find(({ type }) => type === "cf_agent_use_chat_request");
+      if (!frame?.id) throw new Error("No request yet");
+      return frame.id;
+    });
+
   beforeEach(() => {
-    vi.clearAllMocks();
+    stored = [];
+    running = null;
+    httpStatus = 200;
+    FakeSocket.all = [];
+    scope = effectScope();
+    vi.stubGlobal("WebSocket", FakeSocket);
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json(stored, { status: httpStatus })),
+    );
   });
 
   afterEach(() => {
-    vi.resetAllMocks();
+    scope.stop();
+    vi.unstubAllGlobals();
   });
 
-  it("loads messages on mount", async () => {
-    const mockMessages = [
-      { id: "1", role: "user" as const, content: "Hello", createdAt: Date.now() },
-      { id: "2", role: "assistant" as const, content: "Hi there", createdAt: Date.now() },
-    ];
-
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce({
-      ok: true,
-      json: async () => ({ messages: mockMessages }),
-    } as Response);
-
-    const wrapper = mount({
-      setup() {
-        return useConversation("conv-1");
-      },
-      template: "<div />",
-    });
-
-    await flushPromises();
-    expect(wrapper.vm.messages).toEqual(mockMessages);
+  it("loads the saved messages", async () => {
+    stored = [message("u1", "user", "Hello"), message("a1", "assistant", "Hi")];
+    const chat = await open();
+    expect(texts(chat)).toEqual(["Hello", "Hi"]);
+    expect(chat.status.value).toBe("ready");
   });
 
-  it("reloads when the conversation id changes", async () => {
-    vi.mocked(globalThis.fetch)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ messages: [{ id: "a", role: "user", content: "A" }] }),
-      } as Response)
-      .mockResolvedValueOnce({
-        ok: true,
-        json: async () => ({ messages: [{ id: "b", role: "user", content: "B" }] }),
-      } as Response);
+  it("sends only the new message and streams the answer", async () => {
+    stored = [message("u0", "user", "Old"), message("a0", "assistant", "Old answer")];
+    const chat = await open();
+    const [socket] = FakeSocket.open();
 
-    const id = ref("conv-a");
-    const wrapper = mount({
-      setup() {
-        return useConversation(id);
-      },
-      template: "<div />",
-    });
-    await flushPromises();
-
-    id.value = "conv-b";
-    await flushPromises();
-
-    const updatedMessages = wrapper.vm.messages as Array<{ id: string }>;
-    expect(updatedMessages[0].id).toBe("b");
-  });
-
-  const mountConversation = async (id: string | Ref<string>) => {
-    let chat!: ReturnType<typeof useConversation>;
-    mount({
-      setup() {
-        chat = useConversation(id);
-        return () => null;
-      },
-    });
-    await flushPromises();
-    return chat;
-  };
-
-  const historyResponse = (...ids: string[]) =>
-    Response.json({ messages: ids.map((id) => ({ id, role: "user", content: id })) });
-
-  /** An answer the test controls, which fails like fetch does when it is aborted. */
-  const mockAnswer = () => {
-    let stream!: ReadableStreamDefaultController<Uint8Array>;
-    vi.mocked(globalThis.fetch).mockImplementationOnce(async (_url, init) => {
-      const body = new ReadableStream<Uint8Array>({
-        start(controller) {
-          stream = controller;
-        },
-      });
-      init?.signal?.addEventListener("abort", () =>
-        stream.error(new DOMException("Aborted", "AbortError")),
-      );
-      return new Response(body);
-    });
-    return {
-      send: (text: string) => stream.enqueue(new TextEncoder().encode(text)),
-      fail: () => stream.error(new TypeError("network error")),
+    expect(chat.send("Hello")).toBe(true);
+    const id = await requestId(socket);
+    const request = socket.received.find((frame) => frame.id === id) as unknown as {
+      init: { body: string };
     };
-  };
+    expect(JSON.parse(request.init.body).messages).toHaveLength(1);
+    expect(chat.status.value).toBe("thinking");
 
-  it("ignores a slow response for the previous conversation", async () => {
-    let resolveFirst!: (response: Response) => void;
-    vi.mocked(globalThis.fetch)
-      .mockReturnValueOnce(
-        new Promise((resolve) => {
-          resolveFirst = resolve;
-        }),
-      )
-      .mockResolvedValueOnce(historyResponse("b"));
-    const id = ref("conv-a");
-    const chat = await mountConversation(id);
+    for (const chunk of [start, textStart, delta("Hi "), delta("there")]) socket.chunk(id, chunk);
+    await vi.waitFor(() => expect(texts(chat).at(-1)).toBe("Hi there"));
+    expect(chat.status.value).toBe("streaming");
 
-    id.value = "conv-b";
-    await flushPromises();
-    resolveFirst(historyResponse("a"));
-    await flushPromises();
-
-    expect(chat.messages.value.map((m) => m.id)).toEqual(["b"]);
-    expect(chat.isLoading.value).toBe(false);
+    socket.end(id);
+    await vi.waitFor(() => expect(chat.status.value).toBe("ready"));
   });
 
-  it("keeps the partial answer and stays usable after a stream error", async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce(historyResponse());
-    const chat = await mountConversation("conv-1");
-    const answer = mockAnswer();
-    const sending = chat.sendMessage("Hello");
-    await flushPromises();
-    answer.send("Partial");
-    await flushPromises();
-    answer.fail();
-    await sending;
+  it("continues a running answer after a lost connection, with its text once", async () => {
+    const chat = await open();
+    const [first] = FakeSocket.open();
+    chat.send("Hello");
+    const id = await requestId(first);
+    stored = [message("u1", "user", "Hello")];
+    running = { id, chunks: [start, textStart, delta("One "), delta("two ")] };
+    for (const chunk of running.chunks) first.chunk(id, chunk);
+    await vi.waitFor(() => expect(texts(chat).at(-1)).toBe("One two "));
 
-    expect(chat.messages.value.map((m) => m.content)).toEqual(["Hello", "Partial"]);
-    expect(chat.error.value?.message).toBe("network error");
-    expect(chat.isStreaming.value).toBe(false);
-  });
-
-  it("keeps the partial answer without an error after Stop", async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce(historyResponse());
-    const chat = await mountConversation("conv-1");
-    const answer = mockAnswer();
-    const sending = chat.sendMessage("Hello");
-    await flushPromises();
-    answer.send("Partial");
-    await flushPromises();
-    chat.stop();
-    await sending;
-
-    expect(chat.messages.value.map((m) => m.content)).toEqual(["Hello", "Partial"]);
+    first.close(1006);
+    await vi.waitFor(() => expect(chat.status.value).toBe("connecting"));
     expect(chat.error.value).toBeNull();
-    expect(chat.isStreaming.value).toBe(false);
+    running.chunks.push(delta("three "));
+
+    await vi.waitFor(() => expect(FakeSocket.open()).toHaveLength(1), 8000);
+    const [second] = FakeSocket.open();
+    await vi.waitFor(() => expect(texts(chat)).toEqual(["Hello", "One two three "]));
+    second.chunk(id, delta("four"));
+    second.end(id);
+
+    await vi.waitFor(() => expect(chat.status.value).toBe("ready"));
+    expect(texts(chat)).toEqual(["Hello", "One two three four"]);
+  }, 12_000);
+
+  it("shows an answer that another tab asked for", async () => {
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    socket.reply({ type: "cf_agent_chat_messages", messages: [message("u1", "user", "Hello")] });
+    running = { id: "other", chunks: [start, textStart, delta("One ")] };
+    socket.chunk("other", delta("One "));
+    await vi.waitFor(() => expect(texts(chat)).toEqual(["Hello", "One "]));
+
+    socket.chunk("other", delta("two"));
+    socket.end("other");
+    await vi.waitFor(() => expect(texts(chat)).toEqual(["Hello", "One two"]));
   });
 
-  it("drops a running answer when the conversation changes", async () => {
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce(historyResponse());
-    const id = ref("conv-a");
-    const chat = await mountConversation(id);
-    const answer = mockAnswer();
-    const sending = chat.sendMessage("Hello");
-    await flushPromises();
-    answer.send("Partial");
-    await flushPromises();
-    vi.mocked(globalThis.fetch).mockResolvedValueOnce(historyResponse("b"));
-    id.value = "conv-b";
-    await sending;
-    await flushPromises();
+  it("Stop cancels the answer on the server and keeps the partial text", async () => {
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    chat.send("Hello");
+    const id = await requestId(socket);
+    for (const chunk of [start, textStart, delta("Partial")]) socket.chunk(id, chunk);
+    await vi.waitFor(() => expect(texts(chat).at(-1)).toBe("Partial"));
 
-    expect(chat.messages.value.map((m) => m.id)).toEqual(["b"]);
-    expect(chat.streamingMessage.value).toBe("");
-    expect(chat.isStreaming.value).toBe(false);
+    await chat.stop();
+    expect(socket.received).toContainEqual({ type: "cf_agent_chat_request_cancel", id });
+    expect(chat.status.value).toBe("ready");
+    expect(texts(chat)).toEqual(["Hello", "Partial"]);
+  });
+
+  it("shows a model error and stays usable", async () => {
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    chat.send("Hello");
+    socket.end(await requestId(socket), "The model could not answer.");
+    await vi.waitFor(() => expect(chat.status.value).toBe("error"));
+    expect(chat.error.value).toBe("The model could not answer.");
+
+    expect(chat.send("Again")).toBe(true);
+    expect(chat.error.value).toBeNull();
+  });
+
+  it("leaves no open socket when the conversation changes or the page closes", async () => {
+    const id = ref("one");
+    const chat = await open(id);
+    id.value = "two";
+    await vi.waitFor(() => expect(chat.status.value).toBe("ready"));
+    expect(FakeSocket.open().map(({ url }) => new URL(url).pathname)).toEqual([
+      "/agents/chat-agent/two",
+    ]);
+
+    scope.stop();
+    expect(FakeSocket.open()).toEqual([]);
+  });
+
+  it("reports a conversation that does not exist, and stops trying", async () => {
+    httpStatus = 404;
+    const chat = await open();
+    expect(chat.status.value).toBe("not-found");
+    expect(FakeSocket.open()).toEqual([]);
+    expect(chat.send("Hello")).toBe(false);
   });
 });

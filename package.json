@@ -20,9 +20,5 @@
     "@biomejs/biome": "catalog:",
     "@playwright/test": "catalog:",
     "turbo": "^2.11.17"
-  },
-  "dependencies": {
-    "@ai-sdk/vue": "^4.0.210",
-    "@cloudflare/ai-chat": "^0.13.0"
   }
 }

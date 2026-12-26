@@ -1,2 +1,2 @@
-export type { UseConversationOptions } from "./use-conversation";
+export type { ChatStatus } from "./chat-session";
 export { useConversation } from "./use-conversation";
