@@ -1,6 +1,8 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { getModel } from "./models";
 import { createConversation, env, openTab, savedMessages, textOf, withAgent } from "./test-chat";
 
 const LONG_TEXT = Array.from({ length: 30 }, (_, index) => `word${index}`).join(" ");
@@ -164,6 +166,46 @@ describe("ChatAgent", () => {
     tab.send("r2", "Again");
     await tab.waitForEnd("r2");
     expect(tab.answer("r2")).toBe("Partial");
+  });
+
+  it("logs which setting is missing when the model cannot be created", async () => {
+    await withAgent(id, (agent) => {
+      agent.createModel = (_env, modelId) =>
+        getModel({ ENVIRONMENT: "local", AI_ACCOUNT_ID: "my-account" }, modelId);
+    });
+    const tab = await openTab(id);
+    tab.send("r1", "my secret");
+    await tab.waitForEnd("r1");
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledOnce());
+
+    const logged = JSON.stringify(logger.error.mock.calls);
+    expect(logged).toContain("Missing: AI_API_TOKEN, AI_GATEWAY_ID");
+    expect(logged).not.toMatch(/my secret|my-account/);
+    expect(JSON.stringify(tab.frames)).not.toContain("AI_API_TOKEN");
+  });
+
+  it("logs the HTTP status of a refused model call, but not its content", async () => {
+    await withAgent(id, (agent) => {
+      agent.createModel = () =>
+        new MockLanguageModelV4({
+          doStream: async () => {
+            throw new APICallError({
+              message: "echo: my secret",
+              url: "https://gateway.example",
+              requestBodyValues: { prompt: "my secret" },
+              statusCode: 401,
+            });
+          },
+        });
+    });
+    const tab = await openTab(id);
+    tab.send("r1", "my secret");
+    await tab.waitForEnd("r1");
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledOnce());
+
+    const logged = JSON.stringify(logger.error.mock.calls);
+    expect(logged).toContain("AI_APICallError 401");
+    expect(logged).not.toContain("my secret");
   });
 
   it("does not let a client rewrite, clear or forge messages", async () => {

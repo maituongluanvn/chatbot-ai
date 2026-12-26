@@ -44,6 +44,10 @@ Leave blank for local development with mock model, or set all three for AI Gatew
 - `AI_API_TOKEN` - Cloudflare AI Gateway token
 - `AI_GATEWAY_ID` - Cloudflare AI Gateway ID
 
+Restart the dev servers after you change these (`docker compose restart dev` with Docker). Chats
+then use a real model and are billed to that account. Clear them and restart before
+`pnpm run e2e`, which must run on the mock.
+
 ### Available Commands
 
 ```bash

@@ -2,18 +2,24 @@ import type { ChatMessage, MessageMetadata } from "@chatbot-ai/shared/schemas";
 import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
 import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
 import type { Connection } from "agents";
-import { convertToModelMessages, streamText } from "ai";
+import { APICallError, convertToModelMessages, RetryError, streamText } from "ai";
 import { readClientFrame } from "./client-frames";
 import { trimContext } from "./context";
-import { getModel } from "./models";
+import { getModel, ModelSetupError } from "./models";
 import type { Env } from "./types";
 
 type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
 
 const ANSWER_FAILED = "The model could not answer. Please try again.";
 
-// AI SDK errors carry the full prompt, so only the name is safe to log.
-const errorName = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
+// AI SDK errors carry the full prompt, so log only the name and the HTTP status.
+const describeError = (error: unknown): string => {
+  if (!(error instanceof Error)) return typeof error;
+  if (error instanceof ModelSetupError) return `${error.name}: ${error.message}`;
+  if (RetryError.isInstance(error) && error.lastError) return describeError(error.lastError);
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+  return status ? `${error.name} ${status}` : error.name;
+};
 
 /** One Durable Object per conversation, named by its ID. It alone holds the message text. */
 export class ChatAgent extends AIChatAgent<Env> {
@@ -77,7 +83,7 @@ export class ChatAgent extends AIChatAgent<Env> {
         abortSignal: options?.abortSignal,
         // The default logs the whole error, prompt included.
         onError: ({ error }) => {
-          turn.error = errorName(error);
+          turn.error = describeError(error);
         },
       });
 
@@ -92,7 +98,15 @@ export class ChatAgent extends AIChatAgent<Env> {
         onError: () => ANSWER_FAILED,
       });
     } catch (error) {
-      turn.error = errorName(error);
+      // onChatResponse does not run for a turn that fails before it streams.
+      if (options) this.turns.delete(options.requestId);
+      this.logger.error("chat.turn.failed", {
+        conversationId: this.name,
+        requestId: options?.requestId ?? null,
+        latencyMs: Date.now() - turn.startedAt,
+        status: "error",
+        error: describeError(error),
+      });
       // The framework sends the message of what is thrown here to the browser.
       throw new Error(ANSWER_FAILED);
     }
