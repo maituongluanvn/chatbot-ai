@@ -1,3 +1,4 @@
+import type { UIMessage } from "ai";
 import { z } from "zod";
 
 export const HealthResponseSchema = z.object({
@@ -13,32 +14,37 @@ export const CreateConversationSchema = z.object({}).strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
+export const CreatedConversationSchema = z.object({ id: z.uuid() });
+
 export const MAX_MESSAGE_LENGTH = 32_000;
 
-export const ChatRequestSchema = z
-  .object({
-    conversationId: z.uuid(),
-    text: z
-      .string()
-      .max(MAX_MESSAGE_LENGTH)
-      .refine((text) => text.trim().length > 0),
-  })
-  .strict();
-
-export type ChatRequest = z.infer<typeof ChatRequestSchema>;
-
-export const MessageSchema = z.object({
-  id: z.string(),
-  role: z.enum(["user", "assistant"]),
-  content: z.string(),
-  createdAt: z.number().optional(),
+/** The body of a chat request: one new text message, never the history. */
+export const ChatRequestBodySchema = z.object({
+  trigger: z.literal("submit-message"),
+  messages: z.tuple([
+    z.object({
+      id: z.string().min(1).max(64),
+      role: z.literal("user"),
+      parts: z.tuple([
+        z.object({
+          type: z.literal("text"),
+          text: z
+            .string()
+            .max(MAX_MESSAGE_LENGTH)
+            .refine((text) => text.trim().length > 0),
+        }),
+      ]),
+    }),
+  ]),
 });
 
-export type Message = z.infer<typeof MessageSchema>;
-
-export const ConversationSchema = z.object({
-  id: z.string(),
-  messages: z.array(MessageSchema),
+/** Saved with each assistant message. */
+export const MessageMetadataSchema = z.object({
+  modelId: z.string().optional(),
+  inputTokens: z.number().optional(),
+  outputTokens: z.number().optional(),
 });
 
-export type Conversation = z.infer<typeof ConversationSchema>;
+export type MessageMetadata = z.infer<typeof MessageMetadataSchema>;
+
+export type ChatMessage = UIMessage<MessageMetadata>;

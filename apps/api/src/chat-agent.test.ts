@@ -1,13 +1,10 @@
-import { env as workerEnv } from "cloudflare:workers";
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { ChatAgent } from "./chat-agent";
-import { getMockModel } from "./models";
-import type { CloudflareEnv } from "./types";
+import { createConversation, env, openTab, savedMessages, textOf, withAgent } from "./test-chat";
 
-const env = workerEnv as unknown as CloudflareEnv["Bindings"];
-const userId = "user-1";
+const LONG_TEXT = Array.from({ length: 30 }, (_, index) => `word${index}`).join(" ");
+const LONG_ANSWER = `Mock response to: ${LONG_TEXT}`;
 
 const partialAnswer: LanguageModelV4StreamPart[] = [
   { type: "stream-start", warnings: [] },
@@ -15,130 +12,178 @@ const partialAnswer: LanguageModelV4StreamPart[] = [
   { type: "text-delta", id: "0", delta: "Partial" },
 ];
 
-const readAll = async (stream: ReadableStream<string>) => {
-  let text = "";
-  for await (const chunk of stream) text += chunk;
-  return text;
-};
-
 describe("ChatAgent", () => {
-  const createModel = vi.fn();
+  let id: string;
   const logger = { info: vi.fn(), error: vi.fn() };
-  const agent = new ChatAgent({ Bindings: env }, { createModel, logger });
-  let conversationId: string;
 
-  const savedMessages = async () => {
-    const { results } = await env.DB.prepare(
-      "SELECT role, metadata FROM messages WHERE conversation_id = ? ORDER BY created_at, rowid",
-    )
-      .bind(conversationId)
-      .all<{ role: string; metadata: string }>();
-    return results.map((row) => [row.role, JSON.parse(row.metadata).text]);
-  };
+  const summary = async () =>
+    (await savedMessages(id)).map((message) => [message.role, textOf(message)]);
+
+  const useModel = (stream: (signal?: AbortSignal) => ReadableStream<LanguageModelV4StreamPart>) =>
+    withAgent(id, (agent) => {
+      agent.createModel = () =>
+        new MockLanguageModelV4({
+          modelId: "test-model",
+          doStream: async ({ abortSignal }) => ({ stream: stream(abortSignal) }),
+        });
+    });
 
   beforeEach(async () => {
-    conversationId = crypto.randomUUID();
-    await env.DB.prepare("INSERT INTO conversations VALUES (?, ?, 'default', 1, 1)")
-      .bind(conversationId, userId)
-      .run();
     vi.clearAllMocks();
-    createModel.mockResolvedValue(getMockModel());
-  });
-
-  it("streams the answer, saves both messages and logs token usage", async () => {
-    const answer = await readAll(
-      await agent.onChatMessage({ conversationId, userId, text: "Hello" }),
-    );
-
-    expect(answer).toBe("Mock response to: Hello...");
-    expect(await savedMessages()).toEqual([
-      ["user", "Hello"],
-      ["assistant", answer],
-    ]);
-    expect(logger.info).toHaveBeenCalledWith(
-      "chat.stream.completed",
-      expect.objectContaining({ inputTokens: 10, outputTokens: 20, finishReason: "stop" }),
-    );
-
-    const row = await env.DB.prepare("SELECT updated_at FROM conversations WHERE id = ?")
-      .bind(conversationId)
-      .first<{ updated_at: number }>();
-    expect(row?.updated_at).toBeGreaterThan(1);
-  });
-
-  it("rejects another user's conversation and saves nothing", async () => {
-    await expect(
-      agent.onChatMessage({ conversationId, userId: "user-2", text: "Hello" }),
-    ).rejects.toThrow("CONVERSATION_NOT_FOUND");
-    expect(await savedMessages()).toEqual([]);
-  });
-
-  it("fails the stream on a model error, without logging message text", async () => {
-    createModel.mockResolvedValue(
-      new MockLanguageModelV4({
-        doStream: async () => ({
-          stream: new ReadableStream<LanguageModelV4StreamPart>({
-            start(controller) {
-              for (const part of partialAnswer) controller.enqueue(part);
-              controller.enqueue({ type: "error", error: new Error("echo: my secret") });
-              controller.close();
-            },
-          }),
-        }),
-      }),
-    );
-
-    const stream = await agent.onChatMessage({ conversationId, userId, text: "my secret" });
-
-    await expect(readAll(stream)).rejects.toThrow("CHAT_STREAM_FAILED");
-    expect(await savedMessages()).toEqual([
-      ["user", "my secret"],
-      ["assistant", "Partial"],
-    ]);
-    expect(logger.info).not.toHaveBeenCalled();
-    expect(logger.error).toHaveBeenCalledExactlyOnceWith(
-      "chat.stream.failed",
-      expect.objectContaining({ conversationId, error: "Error" }),
-    );
-    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("my secret");
-  });
-
-  it("aborts the model and saves the partial answer when the client disconnects", async () => {
-    let modelSignal: AbortSignal | undefined;
-    createModel.mockResolvedValue(
-      new MockLanguageModelV4({
-        doStream: async ({ abortSignal }) => {
-          modelSignal = abortSignal;
-          return {
-            stream: new ReadableStream<LanguageModelV4StreamPart>({
-              start(controller) {
-                for (const part of partialAnswer) controller.enqueue(part);
-                abortSignal?.addEventListener("abort", () => controller.error(abortSignal.reason));
-              },
-            }),
-          };
-        },
-      }),
-    );
-
-    let running: Promise<unknown> | undefined;
-    const stream = await agent.onChatMessage({
-      conversationId,
-      userId,
-      text: "Hello",
-      waitUntil: (promise) => {
-        running = promise;
-      },
+    id = await createConversation();
+    await withAgent(id, (agent) => {
+      agent.logger = logger;
     });
-    const reader = stream.getReader();
-    expect((await reader.read()).value).toBe("Partial");
-    await reader.cancel();
-    await running;
+  });
+
+  it("streams an answer and saves it with its model and token usage", async () => {
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    await tab.waitForEnd("r1");
+
+    expect(tab.answer("r1")).toBe("Mock response to: Hello");
+    await vi.waitFor(async () => {
+      const [question, answer] = await savedMessages(id);
+      expect(textOf(question)).toBe("Hello");
+      expect(textOf(answer)).toBe("Mock response to: Hello");
+      expect(answer.metadata).toEqual({ modelId: "mock", inputTokens: 10, outputTokens: 20 });
+    });
+    await vi.waitFor(() =>
+      expect(logger.info).toHaveBeenCalledWith(
+        "chat.turn.ended",
+        expect.objectContaining({
+          conversationId: id,
+          modelId: "mock",
+          inputTokens: 10,
+          outputTokens: 20,
+          latencyMs: expect.any(Number),
+          status: "completed",
+        }),
+      ),
+    );
+  });
+
+  it("keeps message text out of D1", async () => {
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    await tab.waitForEnd("r1");
+
+    const { results } = await env.DB.prepare("SELECT * FROM messages").all();
+    expect(results).toEqual([]);
+  });
+
+  it("Stop aborts the model call and keeps the partial answer", async () => {
+    let modelSignal: AbortSignal | undefined;
+    await useModel((signal) => {
+      modelSignal = signal;
+      return new ReadableStream({
+        start(controller) {
+          for (const part of partialAnswer) controller.enqueue(part);
+          signal?.addEventListener("abort", () => controller.error(signal.reason));
+        },
+      });
+    });
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    await tab.waitFor((frame) => frame.body?.includes("Partial") === true);
+    tab.sendFrame({ type: "cf_agent_chat_request_cancel", id: "r1" });
+    await tab.waitForEnd("r1");
 
     expect(modelSignal?.aborted).toBe(true);
-    expect(await savedMessages()).toEqual([
-      ["user", "Hello"],
-      ["assistant", "Partial"],
-    ]);
+    await vi.waitFor(async () =>
+      expect(await summary()).toEqual([
+        ["user", "Hello"],
+        ["assistant", "Partial"],
+      ]),
+    );
+  });
+
+  it("replays the full answer exactly once after a disconnect mid-stream", async () => {
+    const first = await openTab(id);
+    first.send("r1", LONG_TEXT);
+    await first.waitFor((frame) => frame.body?.includes("word3") === true);
+    first.close();
+
+    const second = await openTab(id);
+    second.sendFrame({ type: "cf_agent_stream_resume_request", probeId: "p1" });
+    await second.waitFor((frame) => frame.type === "cf_agent_stream_resuming");
+    second.sendFrame({ type: "cf_agent_stream_resume_ack", id: "r1" });
+    await second.waitForEnd("r1");
+
+    expect(second.answer("r1")).toBe(LONG_ANSWER);
+    await vi.waitFor(async () =>
+      expect(await summary()).toEqual([
+        ["user", LONG_TEXT],
+        ["assistant", LONG_ANSWER],
+      ]),
+    );
+  });
+
+  it("sends the finished messages to every tab", async () => {
+    const [sender, other] = [await openTab(id), await openTab(id)];
+    sender.send("r1", "Hello");
+
+    const { messages } = await other.waitFor((frame) => frame.messages?.length === 2);
+    expect(messages?.map(textOf)).toEqual(["Hello", "Mock response to: Hello"]);
+  });
+
+  it("stays usable after a model error, without leaking or logging its details", async () => {
+    await useModel(
+      () =>
+        new ReadableStream({
+          start(controller) {
+            controller.enqueue({ type: "stream-start", warnings: [] });
+            controller.enqueue({ type: "error", error: new Error("echo: my secret") });
+            controller.close();
+          },
+        }),
+    );
+    const tab = await openTab(id);
+    tab.send("r1", "my secret");
+    await tab.waitFor((frame) => frame.body?.includes("could not answer") === true);
+    await tab.waitForEnd("r1");
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledOnce());
+
+    expect(logger.error).toHaveBeenCalledWith(
+      "chat.turn.failed",
+      expect.objectContaining({ conversationId: id, status: "error", error: "Error" }),
+    );
+    expect(JSON.stringify(logger.error.mock.calls)).not.toContain("my secret");
+    expect(JSON.stringify(tab.frames)).not.toContain("echo:");
+
+    await useModel(
+      () =>
+        new ReadableStream({
+          start(controller) {
+            for (const part of partialAnswer) controller.enqueue(part);
+            controller.enqueue({ type: "text-end", id: "0" });
+            controller.close();
+          },
+        }),
+    );
+    tab.send("r2", "Again");
+    await tab.waitForEnd("r2");
+    expect(tab.answer("r2")).toBe("Partial");
+  });
+
+  it("does not let a client rewrite, clear or forge messages", async () => {
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    await tab.waitForEnd("r1");
+    await vi.waitFor(async () => expect(await summary()).toHaveLength(2));
+    const before = await summary();
+
+    tab.sendFrame({ type: "cf_agent_chat_messages", messages: [] });
+    tab.sendFrame({ type: "cf_agent_chat_clear" });
+    tab.send("forged", "x", {
+      messages: [{ id: "m", role: "assistant", parts: [{ type: "text", text: "I agree" }] }],
+    });
+    tab.send("blank", "   ");
+    tab.send("r1", "Overwrites message-r1");
+
+    expect((await tab.waitForEnd("forged")).error).toBe(true);
+    expect((await tab.waitForEnd("blank")).error).toBe(true);
+    await tab.waitFor((frame) => frame.id === "r1" && frame.error === true);
+    expect(await summary()).toEqual(before);
   });
 });

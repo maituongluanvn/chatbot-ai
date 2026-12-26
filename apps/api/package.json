@@ -16,7 +16,9 @@
   "dependencies": {
     "@ai-sdk/provider": "^4.0.43",
     "@chatbot-ai/shared": "workspace:*",
-    "ai": "^7.1.20",
+    "@cloudflare/ai-chat": "catalog:",
+    "agents": "catalog:",
+    "ai": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
     "jose": "^6.3.1",

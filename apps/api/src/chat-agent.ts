@@ -1,165 +1,122 @@
-import { streamText } from "ai";
+import type { ChatMessage, MessageMetadata } from "@chatbot-ai/shared/schemas";
+import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
+import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
+import type { Connection } from "agents";
+import { convertToModelMessages, streamText } from "ai";
+import { readClientFrame } from "./client-frames";
+import { trimContext } from "./context";
 import { getModel } from "./models";
-import type { CloudflareEnv } from "./types";
+import type { Env } from "./types";
 
-export interface ChatMessage {
-  conversationId: string;
-  userId: string;
-  text: string;
-  abortSignal?: AbortSignal;
-  /** Keeps the Worker alive to save a partial answer after the client disconnects. */
-  waitUntil?: (promise: Promise<unknown>) => void;
-}
+type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
 
-interface MessageRow {
-  role: "user" | "assistant";
-  metadata: string | null;
-}
+const ANSWER_FAILED = "The model could not answer. Please try again.";
 
 // AI SDK errors carry the full prompt, so only the name is safe to log.
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : typeof error);
 
-export class ChatAgent {
-  private env: { Bindings: CloudflareEnv["Bindings"] };
-  private createModel: typeof getModel;
-  private logger: Pick<Console, "info" | "error">;
+/** One Durable Object per conversation, named by its ID. It alone holds the message text. */
+export class ChatAgent extends AIChatAgent<Env> {
+  // Tests replace these on the instance: neither module mocks nor console spies work in workerd.
+  createModel: typeof getModel = getModel;
+  logger: Pick<Console, "info" | "error"> = console;
 
-  // Tests pass their own model and logger: console cannot be spied on in workerd.
-  constructor(
-    env: { Bindings: CloudflareEnv["Bindings"] },
-    { createModel = getModel, logger = console as Pick<Console, "info" | "error"> } = {},
-  ) {
-    this.env = env;
-    this.createModel = createModel;
-    this.logger = logger;
+  private turns = new Map<string, { startedAt: number; error?: string }>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+
+    // AIChatAgent installs its protocol handler on the instance, so wrap that one.
+    const handleFrame = this.onMessage.bind(this);
+    this.onMessage = async (connection, message) => {
+      const frame = readClientFrame(message);
+      if (frame.kind === "ignored") return;
+      if (frame.kind === "rejected") return this.reject(connection, frame.requestId);
+
+      // A known message ID would overwrite that message.
+      const { request } = frame;
+      if (request && this.messages.some(({ id }) => id === request.messageId)) {
+        return this.reject(connection, request.id);
+      }
+
+      return handleFrame(connection, frame.text);
+    };
   }
 
-  async onChatMessage(message: ChatMessage): Promise<ReadableStream<string>> {
-    const { DB } = this.env.Bindings;
-    const { logger } = this;
-    const { conversationId } = message;
-
-    const conversation = await DB.prepare(
-      "SELECT id, model_id FROM conversations WHERE id = ? AND user_id = ?",
-    )
-      .bind(conversationId, message.userId)
-      .first<{ id: string; model_id: string }>();
-
-    if (!conversation) {
-      throw new Error("CONVERSATION_NOT_FOUND");
-    }
-
-    // Before saving anything, so a configuration error does not leave an unanswered message.
-    const model = await this.createModel(this.env, conversation.model_id);
-
-    const saveMessage = async (id: string, role: MessageRow["role"], text: string) => {
-      const now = Date.now();
-      await DB.batch([
-        DB.prepare(
-          `INSERT INTO messages (id, conversation_id, role, metadata, created_at)
-           VALUES (?, ?, ?, ?, ?)`,
-        ).bind(id, conversationId, role, JSON.stringify({ text }), now),
-        DB.prepare("UPDATE conversations SET updated_at = ? WHERE id = ?").bind(
-          now,
-          conversationId,
-        ),
-      ]);
+  private reject(connection: Connection, requestId: string) {
+    const frame: OutgoingMessage = {
+      type: MessageType.CF_AGENT_USE_CHAT_RESPONSE,
+      id: requestId,
+      body: "The message was not accepted.",
+      done: true,
+      error: true,
     };
+    connection.send(JSON.stringify(frame));
+  }
 
-    const userMessageId = crypto.randomUUID();
-    await saveMessage(userMessageId, "user", message.text);
+  async onChatMessage(
+    _onFinish: Parameters<OnChatMessage>[0],
+    options?: Parameters<OnChatMessage>[1],
+  ): Promise<Response> {
+    const turn: { startedAt: number; error?: string } = { startedAt: Date.now() };
+    if (options) this.turns.set(options.requestId, turn);
 
-    // rowid breaks ties between messages saved in the same millisecond.
-    const history = await DB.prepare(
-      `SELECT role, metadata FROM messages
-       WHERE conversation_id = ?
-       ORDER BY created_at ASC, rowid ASC`,
-    )
-      .bind(conversationId)
-      .all<MessageRow>();
+    try {
+      // Read on every turn, so a new model applies to a socket that is already open.
+      const conversation = await this.env.DB.prepare(
+        "UPDATE conversations SET updated_at = ? WHERE id = ? RETURNING model_id",
+      )
+        .bind(turn.startedAt, this.name)
+        .first<{ model_id: string }>();
+      if (!conversation) throw new Error("CONVERSATION_NOT_FOUND");
 
-    const startedAt = Date.now();
-    const assistantMessageId = crypto.randomUUID();
-    const disconnect = new AbortController();
-    const { fullStream } = streamText({
-      model,
-      messages: history.results.map((row) => ({
-        role: row.role,
-        content: row.metadata ? (JSON.parse(row.metadata).text ?? "") : "",
-      })),
-      abortSignal: message.abortSignal
-        ? AbortSignal.any([message.abortSignal, disconnect.signal])
-        : disconnect.signal,
-      // The default logs the whole error, prompt included. Failures are logged below.
-      onError: () => {},
-    });
+      const model = this.createModel(this.env, conversation.model_id);
+      const result = streamText({
+        model,
+        messages: trimContext(await convertToModelMessages(this.messages)),
+        abortSignal: options?.abortSignal,
+        // The default logs the whole error, prompt included.
+        onError: ({ error }) => {
+          turn.error = errorName(error);
+        },
+      });
 
-    const run = async (controller: ReadableStreamDefaultController<string>) => {
-      let fullText = "";
-      let inputTokens: number | null = null;
-      let outputTokens: number | null = null;
-      let finishReason = "unknown";
-      let failure: { error: unknown } | null = null;
-
-      try {
-        for await (const event of fullStream) {
-          if (event.type === "text-delta") {
-            fullText += event.text;
-            if (!disconnect.signal.aborted) controller.enqueue(event.text);
-          } else if (event.type === "finish") {
-            finishReason = event.finishReason;
-            inputTokens = event.totalUsage.inputTokens ?? null;
-            outputTokens = event.totalUsage.outputTokens ?? null;
-          } else if (event.type === "abort") {
-            finishReason = "abort";
-          } else if (event.type === "error") {
-            // The SDK reports model errors as events; it does not throw them.
-            failure = { error: event.error };
+      return result.toUIMessageStreamResponse<ChatMessage>({
+        messageMetadata: ({ part }): MessageMetadata | undefined => {
+          if (part.type === "start") return { modelId: model.modelId };
+          if (part.type === "finish") {
+            const { inputTokens, outputTokens } = part.totalUsage;
+            return { modelId: model.modelId, inputTokens, outputTokens };
           }
-        }
-      } catch (error) {
-        failure = { error };
-      }
+        },
+        onError: () => ANSWER_FAILED,
+      });
+    } catch (error) {
+      turn.error = errorName(error);
+      // The framework sends the message of what is thrown here to the browser.
+      throw new Error(ANSWER_FAILED);
+    }
+  }
 
-      // Also after Stop or a failure: keep the part of the answer the user saw.
-      if (fullText) {
-        try {
-          await saveMessage(assistantMessageId, "assistant", fullText);
-        } catch (error) {
-          failure ??= { error };
-        }
-      }
+  protected onChatResponse({ message, requestId, status }: ChatResponseResult) {
+    const turn = this.turns.get(requestId);
+    this.turns.delete(requestId);
+    const metadata = message.metadata as MessageMetadata | undefined;
 
-      const log = {
-        conversationId,
-        userMessageId,
-        assistantMessageId,
-        modelId: conversation.model_id,
-        inputTokens,
-        outputTokens,
-        latencyMs: Date.now() - startedAt,
-        finishReason,
-      };
-
-      if (failure) {
-        logger.error("chat.stream.failed", { ...log, error: errorName(failure.error) });
-        if (!disconnect.signal.aborted) controller.error(new Error("CHAT_STREAM_FAILED"));
-        return;
-      }
-
-      logger.info("chat.stream.completed", log);
-      if (!disconnect.signal.aborted) controller.close();
+    const log = {
+      conversationId: this.name,
+      requestId,
+      messageId: message.id,
+      modelId: metadata?.modelId ?? null,
+      inputTokens: metadata?.inputTokens ?? null,
+      outputTokens: metadata?.outputTokens ?? null,
+      latencyMs: turn ? Date.now() - turn.startedAt : null,
+      status,
     };
-
-    return new ReadableStream<string>({
-      start(controller) {
-        // Not awaited: cancel() is only called once start() has returned.
-        const running = run(controller);
-        message.waitUntil?.(running);
-      },
-      cancel() {
-        disconnect.abort();
-      },
-    });
+    if (status === "error") {
+      this.logger.error("chat.turn.failed", { ...log, error: turn?.error ?? "unknown" });
+    } else {
+      this.logger.info("chat.turn.ended", log);
+    }
   }
 }

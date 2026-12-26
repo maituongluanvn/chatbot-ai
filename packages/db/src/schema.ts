@@ -9,7 +9,8 @@ export const conversations = sqliteTable("conversations", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
-// Messages table - stores metadata only, text is in Durable Object
+// Not used since M1: messages live in each conversation's Durable Object. Kept until no
+// deployed code writes to it, then drop it in a migration.
 export const messages = sqliteTable(
   "messages",
   {
