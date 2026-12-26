@@ -1,0 +1,7 @@
+{
+  "extends": "@chatbot-ai/config/tsconfig",
+  "compilerOptions": {
+    "types": ["vite/client", "node", "@cloudflare/workers-types"]
+  },
+  "include": ["app", "src", "vite.config.ts"]
+}

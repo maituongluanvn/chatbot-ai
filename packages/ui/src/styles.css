@@ -1,0 +1,51 @@
+@import "tailwindcss";
+@source "./";
+
+@theme {
+  --color-primary: #2563eb;
+  --color-primary-hover: #1d4ed8;
+  --color-secondary: #f3f4f6;
+  --color-secondary-hover: #e5e7eb;
+
+  --color-surface: #ffffff;
+  --color-surface-hover: #f9fafb;
+  --color-surface-dark: #111827;
+  --color-surface-hover-dark: #1f2937;
+
+  --color-ink: #111827;
+  --color-ink-muted: #6b7280;
+  --color-ink-dark: #f9fafb;
+  --color-ink-muted-dark: #d1d5db;
+
+  --color-border: #e5e7eb;
+  --color-border-dark: #374151;
+}
+
+@supports (color: oklch(0 0 0)) {
+  :root {
+    --color-primary: oklch(50% 0.3 262);
+    --color-primary-hover: oklch(45% 0.3 262);
+    --color-secondary: oklch(97% 0.01 0);
+    --color-secondary-hover: oklch(93% 0.01 0);
+  }
+}
+
+@layer base {
+  :root {
+    @apply text-ink;
+  }
+
+  :root.dark {
+    @apply text-ink-dark;
+  }
+}
+
+@layer components {
+  .btn-primary {
+    @apply bg-primary text-white hover:bg-primary-hover transition-colors;
+  }
+
+  .btn-secondary {
+    @apply bg-secondary text-ink hover:bg-secondary-hover transition-colors;
+  }
+}

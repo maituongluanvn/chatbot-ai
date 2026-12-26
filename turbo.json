@@ -1,0 +1,32 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "tasks": {
+    "lint": {},
+    "//#lint:root": {},
+    "typecheck": {},
+    "test": {},
+    "build": {
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "api#build": {
+      "dependsOn": ["^build", "chat#build"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true,
+      "env": ["DEV_HOST", "CHAT_PORT", "ADMIN_PORT", "WATCH_POLLING"]
+    },
+    "api#dev": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["chat#build"],
+      "env": ["DEV_HOST"]
+    },
+    "admin#dev:worker": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["admin#build"]
+    }
+  }
+}

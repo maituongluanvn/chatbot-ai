@@ -1,0 +1,59 @@
+services:
+  dev:
+    build: .
+    init: true
+    volumes:
+      - .:/workspace
+      - pnpm-store:/home/node/.local/share/pnpm
+      - node-modules-root:/workspace/node_modules
+      - turbo-root:/workspace/.turbo
+      - node-modules-apps-api:/workspace/apps/api/node_modules
+      - turbo-api:/workspace/apps/api/.turbo
+      - node-modules-apps-chat:/workspace/apps/chat/node_modules
+      - turbo-chat:/workspace/apps/chat/.turbo
+      - node-modules-apps-admin:/workspace/apps/admin/node_modules
+      - turbo-admin:/workspace/apps/admin/.turbo
+      - node-modules-packages-config:/workspace/packages/config/node_modules
+      - node-modules-packages-shared:/workspace/packages/shared/node_modules
+      - node-modules-packages-db:/workspace/packages/db/node_modules
+      - node-modules-packages-ui:/workspace/packages/ui/node_modules
+      - wrangler-api:/workspace/apps/api/.wrangler
+      - wrangler-admin:/workspace/apps/admin/.wrangler
+      - dist-chat:/workspace/apps/chat/dist
+      - dist-admin:/workspace/apps/admin/dist
+    environment:
+      DEV_HOST: "0.0.0.0"
+      WATCH_POLLING: "${WATCH_POLLING:-false}"
+    ports:
+      - "127.0.0.1:${CHAT_PORT:-5173}:5173"
+      - "127.0.0.1:${ADMIN_PORT:-5174}:5174"
+      - "127.0.0.1:8787:8787"
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          curl -fsS http://localhost:5173/api/health &&
+          curl -fsS http://localhost:5174/api/health
+      interval: 5s
+      timeout: 5s
+      retries: 3
+      start_period: 240s
+
+volumes:
+  pnpm-store:
+  node-modules-root:
+  turbo-root:
+  node-modules-apps-api:
+  turbo-api:
+  node-modules-apps-chat:
+  turbo-chat:
+  node-modules-apps-admin:
+  turbo-admin:
+  node-modules-packages-config:
+  node-modules-packages-shared:
+  node-modules-packages-db:
+  node-modules-packages-ui:
+  wrangler-api:
+  wrangler-admin:
+  dist-chat:
+  dist-admin:

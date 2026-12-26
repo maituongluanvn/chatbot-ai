@@ -1,0 +1,32 @@
+{
+  "name": "admin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:worker": "wrangler dev --local --env local --port 8788 --inspector-port 9230",
+    "typecheck": "vue-tsc",
+    "lint": "biome check .",
+    "test": "echo 'No tests yet'",
+    "build": "vite build && wrangler deploy --dry-run --env staging"
+  },
+  "dependencies": {
+    "@chatbot-ai/ui": "workspace:*",
+    "hono": "catalog:",
+    "vue": "catalog:",
+    "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "@chatbot-ai/config": "workspace:*",
+    "@cloudflare/workers-types": "catalog:",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:",
+    "wrangler": "catalog:"
+  }
+}

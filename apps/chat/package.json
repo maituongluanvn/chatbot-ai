@@ -1,0 +1,29 @@
+{
+  "name": "chat",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "typecheck": "vue-tsc",
+    "lint": "biome check .",
+    "test": "echo 'No tests yet'",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "@chatbot-ai/ui": "workspace:*",
+    "pinia": "^4.1.1",
+    "vue": "catalog:",
+    "vue-router": "catalog:"
+  },
+  "devDependencies": {
+    "@chatbot-ai/config": "workspace:*",
+    "@tailwindcss/vite": "catalog:",
+    "@types/node": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "tailwindcss": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}
