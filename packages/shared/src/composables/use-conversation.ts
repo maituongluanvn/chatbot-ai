@@ -35,16 +35,20 @@ export function useConversation(
 
   // Streaming state
   const streamingMessage = ref<string>("");
-  const isStreaming = computed(() => isInFlight.value || streamingMessage.value.length > 0);
+  const isStreaming = computed(() => isInFlight.value);
 
   // AbortController for cancellation
   const abortController = shallowRef<AbortController | null>(null);
+
+  // Identifies the newest load, so a slow response cannot overwrite a later one.
+  let latestLoad = 0;
 
   /**
    * Load messages from the server
    */
   const loadMessages = async () => {
-    if (isLoading.value) return;
+    latestLoad += 1;
+    const load = latestLoad;
 
     isLoading.value = true;
     try {
@@ -52,15 +56,31 @@ export function useConversation(
       if (!response.ok) throw new Error(`HTTP ${response.status}`);
 
       const data = (await response.json()) as { messages?: Message[] };
+      if (load !== latestLoad) return;
       messages.value = Array.isArray(data.messages) ? data.messages : [];
       error.value = null;
     } catch (err) {
+      if (load !== latestLoad) return;
       const error_ = err instanceof Error ? err : new Error(String(err));
       error.value = error_;
       onError?.(error_);
     } finally {
-      isLoading.value = false;
+      if (load === latestLoad) isLoading.value = false;
     }
+  };
+
+  /**
+   * Move the streamed text, complete or partial, into the message list
+   */
+  const commitStreamingMessage = () => {
+    if (!streamingMessage.value) return;
+    messages.value.push({
+      id: `msg-${Date.now()}-${Math.random()}`,
+      role: "assistant",
+      content: streamingMessage.value,
+      createdAt: Date.now(),
+    });
+    streamingMessage.value = "";
   };
 
   /**
@@ -83,11 +103,12 @@ export function useConversation(
     streamingMessage.value = "";
     error.value = null;
 
-    try {
-      // Create abort controller for this request
-      const controller = new AbortController();
-      abortController.value = controller;
+    const controller = new AbortController();
+    abortController.value = controller;
+    // False once the conversation changed; this request must then leave the state alone.
+    const isCurrent = () => abortController.value === controller;
 
+    try {
       // Stream response from API
       const response = await fetch("/api/chat", {
         method: "POST",
@@ -106,6 +127,7 @@ export function useConversation(
       const reader = response.body?.getReader();
       if (!reader) throw new Error("No response body");
 
+      if (!isCurrent()) return;
       isConnecting.value = false;
 
       // Read the stream
@@ -115,68 +137,51 @@ export function useConversation(
       while (!done) {
         const { value, done: streamDone } = await reader.read();
         done = streamDone;
+        if (!isCurrent()) return;
 
-        if (value) {
-          const chunk = decoder.decode(value, { stream: true });
-          streamingMessage.value += chunk;
-        }
+        // The last call flushes a character that was split between chunks.
+        streamingMessage.value += decoder.decode(value, { stream: !done });
       }
 
       // Add assistant message when stream completes
-      if (streamingMessage.value) {
-        const assistantMessageId = `msg-${Date.now()}-${Math.random()}`;
-        messages.value.push({
-          id: assistantMessageId,
-          role: "assistant",
-          content: streamingMessage.value,
-          createdAt: Date.now(),
-        });
-        streamingMessage.value = "";
-      }
+      commitStreamingMessage();
     } catch (err) {
-      if (err instanceof DOMException && err.name === "AbortError") {
-        // Stream was cancelled - keep partial message
-        if (streamingMessage.value) {
-          const assistantMessageId = `msg-${Date.now()}-${Math.random()}`;
-          messages.value.push({
-            id: assistantMessageId,
-            role: "assistant",
-            content: streamingMessage.value,
-            createdAt: Date.now(),
-          });
-          streamingMessage.value = "";
-        }
-      } else {
+      if (!isCurrent()) return;
+
+      // Stopped or failed: keep the partial answer, as the server does.
+      commitStreamingMessage();
+      if (!controller.signal.aborted) {
         const error_ = err instanceof Error ? err : new Error(String(err));
         error.value = error_;
         onError?.(error_);
       }
     } finally {
-      isConnecting.value = false;
-      isInFlight.value = false;
-      abortController.value = null;
+      if (isCurrent()) {
+        isConnecting.value = false;
+        isInFlight.value = false;
+        abortController.value = null;
+      }
     }
   };
 
   /**
-   * Stop the current stream
+   * Stop the current stream. sendMessage then keeps the partial answer.
    */
   const stop = () => {
-    if (abortController.value) {
-      abortController.value.abort();
-      abortController.value = null;
-    }
-    isInFlight.value = false;
+    abortController.value?.abort();
   };
 
   /**
    * Clear the conversation
    */
   const clear = () => {
+    stop();
+    abortController.value = null; // Detach the request, so its partial answer is dropped.
+    isConnecting.value = false;
+    isInFlight.value = false;
     messages.value = [];
     streamingMessage.value = "";
     error.value = null;
-    stop();
   };
 
   // Load initial messages on mount
@@ -191,10 +196,7 @@ export function useConversation(
       return;
     }
 
-    stop();
-    messages.value = [];
-    streamingMessage.value = "";
-    error.value = null;
+    clear();
     void loadMessages();
   });
 

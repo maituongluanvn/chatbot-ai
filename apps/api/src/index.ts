@@ -1,4 +1,4 @@
-import { ChatRequestSchema, CreateConversationSchema } from "@chatbot-ai/shared";
+import { ChatRequestSchema, CreateConversationSchema } from "@chatbot-ai/shared/schemas";
 import type { Context } from "hono";
 import { Hono } from "hono";
 import { verifyAccessJwtAndGetIdentity } from "./access";
@@ -23,7 +23,8 @@ async function parseJsonBody(c: Context<{ Bindings: CloudflareEnv["Bindings"] }>
 async function resolveUserId(
   c: Context<{ Bindings: CloudflareEnv["Bindings"] }>,
 ): Promise<{ userId: string } | { errorResponse: Response }> {
-  if ((c.env.ENVIRONMENT ?? "local") === "local") {
+  // Fail closed: a deploy with no ENVIRONMENT must not trust the dev header.
+  if (c.env.ENVIRONMENT === "local") {
     return { userId: c.req.header("x-dev-user-id") ?? "local-dev-user" };
   }
 
@@ -101,7 +102,7 @@ app.get("/api/conversations/:id", async (c) => {
       `SELECT id, role, created_at, metadata 
        FROM messages 
        WHERE conversation_id = ? 
-       ORDER BY created_at ASC`,
+       ORDER BY created_at ASC, rowid ASC`,
     )
       .bind(conversationId)
       .all();
@@ -195,6 +196,7 @@ app.post("/api/chat", async (c) => {
       userId,
       text,
       abortSignal: c.req.raw.signal,
+      waitUntil: (promise) => c.executionCtx.waitUntil(promise),
     });
   } catch (error) {
     if (error instanceof Error && error.message === "CONVERSATION_NOT_FOUND") {

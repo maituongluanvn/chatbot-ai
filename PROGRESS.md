@@ -5,11 +5,12 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat, in review
-- **Branch:** claude/m1-streaming-chat
-- **Next step:** Finish remaining PR #6 review findings: move message text out of D1 to a Durable Object/AIChatAgent flow.
-- **Blocked by:** nothing in the code. The owner's Mac still defaults to Node 20.18.1; switch to Node 24, then
-  reinstall node_modules, or rolldown fails with "Cannot find native binding".
+- **Milestone:** M1 Streaming chat. PR #6 is merged, but M1 is not done: chat runs over plain HTTP, not the
+  Durable Object design in docs/milestones/M1.md.
+- **Branch:** claude/fix-chat-reliability (bug fixes on top of #6, no pull request yet)
+- **Next step:** Make ChatAgent extend AIChatAgent and move message text out of D1 (rule 1), before M2.
+- **Blocked by:** nothing in the code. The owner's Mac defaults to Node 20; run checks with
+  `docker compose exec dev pnpm run ...`, or switch to Node 24 and reinstall node_modules.
 
 ## Milestones
 
@@ -19,7 +20,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
-| M1 Streaming chat | in review | #6 |
+| M1 Streaming chat | in progress | #6 (merged, incomplete) |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
@@ -29,9 +30,12 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Open tasks
 
-- PR #6: Some Copilot comments are still open for architecture-level work (AIChatAgent + Durable Object message storage and resume protocol).
-- `apps/api/src/chat-agent.test.ts` only checks that a stream is returned; it never reads the stream.
-- `chat-agent.ts` always logs null `inputTokens` and `outputTokens` (rule 9); this also causes 2 lint warnings.
+- M1: message text is still in `messages.metadata` in D1 (breaks rule 1). Missing: AIChatAgent, resume after
+  reload, tab sync, context trimming.
+- `getModel()` returns the mock even when all three AI Gateway credentials are set.
+- CI `deploy-staging` runs `pnpm run deploy:staging`, which the root package.json does not define. The staging
+  IDs in `wrangler.jsonc` are placeholders, and no step applies D1 migrations remotely.
+- The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
 
 ## Decisions
 
