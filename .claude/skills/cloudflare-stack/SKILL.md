@@ -1,0 +1,59 @@
+---
+name: cloudflare-stack
+description: Known problems and required patterns for this project's Workers, Durable Objects, D1, R2, AI Gateway, Access, Better Auth and Docker setup. Use when writing, testing, debugging or deploying anything in apps/api, apps/admin/worker or packages/db.
+---
+
+# Cloudflare stack notes
+
+Checked on 26 December 2026. Versions move fast, so confirm against the docs when
+something here does not match what you see, then correct this file.
+
+## Models and AI Gateway
+
+- Workers AI has no local simulation. Locally, `getModel()` uses a mock, or the AI
+  Gateway REST API when `.env` has credentials.
+- `fallback` in `createAI` works only before the first output. After that, a failure
+  must reach the user as an error.
+- Retired models return HTTP 410. The pricing page can still list them, so check the
+  model's own page and the Workers AI changelog.
+- DeepSeek V4.1 Flash and GLM-5.3 allow 20 requests a minute for the whole account, or
+  50 with prepaid AI Gateway credits.
+- GLM-5.3 and Qwen 3.8 use their highest reasoning effort by default. Set it explicitly.
+
+## Agents and Durable Objects
+
+- `useAgentChat` is React-only. It coordinates resume and tab sync, so the Vue
+  composable must do that work.
+- Aborting in the browser does not stop the server turn. Cancel it explicitly, and pass
+  `abortSignal` to `streamText`.
+- `routeAgentRequest` needs the owner check in both `onBeforeConnect` and
+  `onBeforeRequest`.
+- A stored row can hold at most 2 MB. Store file IDs, never file content.
+
+## Access
+
+- Use hostname-based Access applications. Worker-level Access answers WebSocket upgrades
+  with 403.
+- `ctx.access` is missing in a Worker with static assets. Verify
+  `Cf-Access-Jwt-Assertion` with `jose` instead.
+- The chat and admin hostnames have different audience values.
+
+## D1 and Better Auth
+
+- D1 has no interactive transactions. Use `batch()`.
+- A query takes at most 100 bound parameters. Split large inserts and `IN` lists.
+- Generate the auth schema with `npx auth generate`, not `@better-auth/cli`.
+
+## Local development and Docker
+
+- Run `wrangler dev --local`, or it may ask for a Cloudflare login.
+- Two Workers starting on one shared state folder can crash with `SQLITE_BUSY`. Only
+  `apps/api` keeps local data.
+- The Workers runtime needs glibc. Use a Debian image, not Alpine.
+- Docker on Windows drives may miss file changes. Turn on `WATCH_POLLING`.
+
+## Tooling
+
+- `vue-tsc` 3.4.4 fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` on TypeScript 7. Stay on 6.
+- `@cloudflare/vite-plugin` 2.x ignores `wrangler.jsonc`. This project uses
+  `wrangler dev` and does not need the plugin.
