@@ -11,9 +11,9 @@ something here does not match what you see, then correct this file.
 ## Models and AI Gateway
 
 - Workers AI has no local simulation. Locally, `getModel()` uses a mock, or the AI
-  Gateway REST API when the Worker has all three credentials. Nothing passes the root
-  `.env` to the Worker yet, and `wrangler dev --env-file` fails when the file is missing,
-  which would break rule 12. A deployed Worker never uses the mock.
+  Gateway REST API when the Worker has all three credentials. The `dev` script of
+  apps/api passes the root `.env` only when the file exists, because `wrangler dev
+  --env-file` stops on a missing file and that would break rule 12. A deployed Worker never uses the mock.
 - `fallback` in `createAI` works only before the first output. After that, a failure
   must reach the user as an error.
 - Retired models return HTTP 410. The pricing page can still list them, so check the

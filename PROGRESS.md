@@ -7,9 +7,9 @@ instead of adding to it. Git history holds the details.
 
 - **Milestone:** M1 Streaming chat. The code is merged (#9); only its "Done when" check on staging is left.
 - **Branch:** none. Start the next work from master.
-- **Next step:** Pass the root `.env` to the local Worker and get a first answer from a real model. Then set up
-  staging and check M1 there, before M2.
-- **Blocked by:** staging does not exist yet (see "Waiting for the owner").
+- **Next step:** Get a first answer from a real model with AI Gateway credentials in `.env`. Then set up staging
+  and check M1 there, before M2.
+- **Blocked by:** both steps need values from the owner (see "Waiting for the owner").
 
 ## Milestones
 
@@ -30,15 +30,18 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Open tasks
 
 - M1 "Done when": reloading during a long answer was seen to pass in Docker (tests/e2e/chat.spec.ts), not on staging.
-- No real model has answered yet: every check used the mock. `getModel()` now supports the binding and the REST API,
-  but nothing passes the root `.env` to the local Worker, so credentials there have no effect.
-- CI `deploy-staging` runs `pnpm run deploy:staging`, which the root package.json does not define, and no step
-  applies D1 migrations remotely.
+- No real model has answered yet: every check used the mock. If one fails, `chat.turn.failed` in the dev log gives
+  the missing setting or the HTTP status.
+- `pnpm run deploy:staging` applies the D1 migrations and deploys the API, but has only been dry-run. It fails until
+  the real IDs are in `wrangler.jsonc`. The CI smoke test still calls a placeholder hostname.
+- The staging deploy leaves out the admin app on purpose, until its Worker verifies Access.
 - Drop the unused D1 `messages` table once no deployed code writes to it.
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
 
 ## Waiting for the owner
 
+- `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
+- The staging hostname, and the `CLOUDFLARE_API_TOKEN` and `CF_ACCESS_TOKEN` secrets in GitHub, if not set yet.
 - Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.

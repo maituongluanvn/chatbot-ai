@@ -1,4 +1,16 @@
+import { existsSync, readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { defineConfig, devices } from "@playwright/test";
+
+// The local Worker reads .env, and with credentials it calls a real, billed model.
+if (existsSync(".env")) {
+  const env = parseEnv(readFileSync(".env", "utf8"));
+  if (env.AI_ACCOUNT_ID || env.AI_API_TOKEN || env.AI_GATEWAY_ID) {
+    throw new Error(
+      "Clear the AI_* values in .env and restart the dev servers before the e2e tests.",
+    );
+  }
+}
 
 export default defineConfig({
   testDir: "./tests/e2e",

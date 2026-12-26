@@ -72,14 +72,19 @@ export const getMockModel = (): LanguageModelV4 => ({
   },
 });
 
+/** The model is not configured. The message names settings, never their values. */
+export class ModelSetupError extends Error {
+  override name = "ModelSetupError";
+}
+
 export function getModel(env: ModelEnv, modelId: string): LanguageModelV4 {
   const { AI, AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } = env;
   const model = (modelId === DEFAULT_MODEL_ID ? DEFAULT_MODEL : modelId) as typeof DEFAULT_MODEL;
 
   // A deployed Worker uses its binding and never the mock.
   if (env.ENVIRONMENT !== "local") {
-    if (!AI) throw new Error("The AI binding is missing");
-    if (!AI_GATEWAY_ID) throw new Error("AI_GATEWAY_ID is missing");
+    if (!AI) throw new ModelSetupError("The AI binding is missing");
+    if (!AI_GATEWAY_ID) throw new ModelSetupError("AI_GATEWAY_ID is missing");
     return createAI({ binding: AI, id: AI_GATEWAY_ID })(model);
   }
 
@@ -90,7 +95,7 @@ export function getModel(env: ModelEnv, modelId: string): LanguageModelV4 {
 
   if (missing.length === 3) return getMockModel();
   if (!AI_ACCOUNT_ID || !AI_API_TOKEN || !AI_GATEWAY_ID) {
-    throw new Error(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
+    throw new ModelSetupError(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
   }
   return createAI({ accountId: AI_ACCOUNT_ID, apiToken: AI_API_TOKEN, id: AI_GATEWAY_ID })(model);
 }
