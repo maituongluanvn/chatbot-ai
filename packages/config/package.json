@@ -1,9 +1,13 @@
 {
   "name": "@chatbot-ai/config",
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "exports": {
     "./tsconfig": "./tsconfig.json",
-    "./biome": "./biome.json"
+    "./biome": "./biome.base.json"
+  },
+  "scripts": {
+    "lint": "biome check ."
   }
 }

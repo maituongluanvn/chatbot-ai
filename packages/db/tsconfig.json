@@ -1,7 +1,4 @@
 {
   "extends": "@chatbot-ai/config/tsconfig",
-  "compilerOptions": {
-    "outDir": "./dist"
-  },
-  "include": ["src/**/*.ts"]
+  "include": ["src"]
 }

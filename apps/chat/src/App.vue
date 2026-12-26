@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { ref, onMounted } from "vue";
 import { Button, Card, TopBar } from "@chatbot-ai/ui/components";
+import { onMounted, ref } from "vue";
 
 interface HealthResponse {
   status: string;

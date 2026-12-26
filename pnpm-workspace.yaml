@@ -1,3 +1,30 @@
 packages:
   - apps/*
   - packages/*
+
+# Lets package scripts use ${VAR:-default} on every operating system.
+shellEmulator: true
+
+# pnpm blocks install scripts unless they are approved here.
+allowBuilds:
+  esbuild: true
+  sharp: true
+  workerd: true
+
+catalog:
+  "@biomejs/biome": ^2.6.12
+  "@cloudflare/workers-types": ^5.20261223.1
+  "@playwright/test": ^1.66.1
+  "@tailwindcss/vite": ^4.3.5
+  "@types/node": ^24.0.0
+  "@vitejs/plugin-vue": ^6.1.2
+  drizzle-orm: ^0.45.4
+  hono: ^5.0.0
+  tailwindcss: ^4.3.5
+  typescript: ^6.0.3
+  vite: ^8.4.6
+  vue: ^3.5.48
+  vue-router: ^5.7.7
+  vue-tsc: ^3.4.0
+  wrangler: ^4.177.0
+  zod: ^4.6.7

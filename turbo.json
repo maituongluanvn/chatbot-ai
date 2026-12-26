@@ -1,28 +1,32 @@
 {
   "$schema": "https://turbo.build/schema.json",
   "tasks": {
-    "lint": {
-      "outputs": [],
-      "cache": false
-    },
-    "typecheck": {
-      "outputs": [],
-      "cache": false
-    },
-    "test": {
-      "outputs": [],
-      "cache": false
-    },
+    "lint": {},
+    "//#lint:root": {},
+    "typecheck": {},
+    "test": {},
     "build": {
-      "outputs": ["dist", "build"],
-      "inputs": ["src/**", "package.json", "tsconfig.json", "vite.config.ts", "wrangler.jsonc"],
-      "dependsOn": ["^build"]
+      "dependsOn": ["^build"],
+      "outputs": ["dist/**"]
+    },
+    "api#build": {
+      "dependsOn": ["^build", "chat#build"]
     },
     "dev": {
       "cache": false,
-      "persistent": true
+      "persistent": true,
+      "env": ["DEV_HOST", "CHAT_PORT", "ADMIN_PORT", "WATCH_POLLING"]
+    },
+    "api#dev": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["chat#build"],
+      "env": ["DEV_HOST"]
+    },
+    "admin#dev:worker": {
+      "cache": false,
+      "persistent": true,
+      "dependsOn": ["admin#build"]
     }
   }
 }
-
-

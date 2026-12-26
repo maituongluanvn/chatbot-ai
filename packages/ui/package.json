@@ -1,13 +1,23 @@
 {
   "name": "@chatbot-ai/ui",
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "exports": {
     "./components": "./src/components/index.ts",
-    "./styles": "./src/styles.css"
+    "./styles.css": "./src/styles.css"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "vue-tsc"
   },
   "dependencies": {
-    "vue": "^3.3.0",
-    "tailwindcss": "^3.3.0"
+    "tailwindcss": "catalog:",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@chatbot-ai/config": "workspace:*",
+    "typescript": "catalog:",
+    "vue-tsc": "catalog:"
   }
 }

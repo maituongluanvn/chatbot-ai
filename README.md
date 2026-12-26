@@ -6,12 +6,12 @@ A multi-user AI chat application with an admin dashboard for model switching.
 
 ### Prerequisites
 - Docker and Docker Compose
-- For local development (without Docker): Node 20+, npm
+- For local development (without Docker): Node 24 and pnpm (through Corepack)
 
 ### Local Development with Docker
 
 ```bash
-docker compose up
+docker compose up --build
 ```
 
 This will start:
@@ -22,8 +22,9 @@ This will start:
 ### Local Development without Docker
 
 ```bash
-npm install
-npm run dev
+corepack enable
+pnpm install
+pnpm run dev
 ```
 
 Then navigate to:
@@ -46,11 +47,11 @@ Leave blank for local development with mock model, or set all three for AI Gatew
 ### Available Commands
 
 ```bash
-npm run lint       # Run linter
-npm run typecheck  # Type check
-npm run test       # Run tests
-npm run build      # Build all apps
-npm run dev        # Start development servers
+pnpm run lint       # Run linter
+pnpm run typecheck  # Type check
+pnpm run test       # Run tests
+pnpm run build      # Build all apps
+pnpm run dev        # Start development servers
 ```
 
 ## Architecture
@@ -69,13 +70,13 @@ npm run dev        # Start development servers
 ### Staging
 
 ```bash
-npm run deploy:staging
+pnpm run deploy:staging
 ```
 
 ### Production
 
 ```bash
-npm run deploy:production
+pnpm run deploy:production
 ```
 
 Requires Cloudflare Access configuration for both chat and admin applications.
