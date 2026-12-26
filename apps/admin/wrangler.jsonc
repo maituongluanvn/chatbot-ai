@@ -1,0 +1,51 @@
+{
+  "name": "admin",
+  "main": "src/index.ts",
+  "site": {
+    "bucket": "./dist"
+  },
+  "build": {
+    "command": "npm run build:app",
+    "cwd": "."
+  },
+  "env": {
+    "local": {
+      "name": "admin-local",
+      "service_bindings": [
+        {
+          "binding": "ADMIN_API",
+          "service": "api-local",
+          "environment": "local"
+        }
+      ]
+    },
+    "staging": {
+      "name": "admin-staging",
+      "service_bindings": [
+        {
+          "binding": "ADMIN_API",
+          "service": "api-staging",
+          "environment": "staging"
+        }
+      ],
+      "vars": {
+        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+        "ADMIN_POLICY_AUD": "your-admin-aud"
+      }
+    },
+    "production": {
+      "name": "admin-production",
+      "service_bindings": [
+        {
+          "binding": "ADMIN_API",
+          "service": "api-production",
+          "environment": "production"
+        }
+      ],
+      "vars": {
+        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+        "ADMIN_POLICY_AUD": "your-admin-aud"
+      }
+    }
+  }
+}

@@ -5,8 +5,8 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M0, not started
-- **Next step:** run `/start-milestone M0`
+- **Milestone:** M0 Foundation, in progress
+- **Branch:** claude/m0-foundation
 - **Blocked by:** nothing
 
 ## Milestones

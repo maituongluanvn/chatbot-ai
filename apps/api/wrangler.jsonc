@@ -1,0 +1,84 @@
+{
+  "name": "api",
+  "main": "src/index.ts",
+  "site": {
+    "bucket": "./dist"
+  },
+  "build": {
+    "command": "npm run build",
+    "cwd": "../..",
+    "watch_paths": ["apps/chat/dist/**/*"]
+  },
+  "env": {
+    "local": {
+      "name": "api-local",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "chatbot-ai",
+          "database_id": "local-db"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "BUCKET",
+          "bucket_name": "chatbot-ai"
+        }
+      ],
+      "ai": {
+        "binding": "AI"
+      }
+    },
+    "staging": {
+      "name": "api-staging",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "chatbot-ai-staging",
+          "database_id": "staging-db"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "BUCKET",
+          "bucket_name": "chatbot-ai-staging"
+        }
+      ],
+      "ai": {
+        "binding": "AI"
+      },
+      "vars": {
+        "ENVIRONMENT": "staging",
+        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+        "CHAT_POLICY_AUD": "your-chat-aud"
+      }
+    },
+    "production": {
+      "name": "api-production",
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "chatbot-ai-production",
+          "database_id": "production-db"
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "BUCKET",
+          "bucket_name": "chatbot-ai-production"
+        }
+      ],
+      "ai": {
+        "binding": "AI"
+      },
+      "vars": {
+        "ENVIRONMENT": "production",
+        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+        "CHAT_POLICY_AUD": "your-chat-aud"
+      }
+    }
+  },
+  "observability": {
+    "enabled": true
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "name": "@chatbot-ai/config",
+  "version": "0.1.0",
+  "type": "module",
+  "exports": {
+    "./tsconfig": "./tsconfig.json",
+    "./biome": "./biome.json"
+  }
+}

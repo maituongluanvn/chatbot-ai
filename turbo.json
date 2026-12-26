@@ -1,0 +1,35 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "version": "2",
+  "tasks": {
+    "lint": {
+      "outputs": [],
+      "cache": false
+    },
+    "typecheck": {
+      "outputs": [],
+      "cache": false
+    },
+    "test": {
+      "outputs": [],
+      "cache": false
+    },
+    "build": {
+      "outputs": ["dist", "build"],
+      "inputs": ["src/**", "package.json", "tsconfig.json", "vite.config.ts", "wrangler.jsonc"]
+    },
+    "dev": {
+      "cache": false,
+      "persistent": true
+    }
+  },
+  "globalDependencies": ["**/.env", ".env.example", "pnpm-workspace.yaml"],
+  "pipeline": {
+    "build": {
+      "dependsOn": ["^build"]
+    },
+    "apps/api#build": {
+      "dependsOn": ["apps/chat#build", "^build"]
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "extends": "@chatbot-ai/config/tsconfig",
+  "compilerOptions": {
+    "jsx": "preserve",
+    "types": ["vue/macros"]
+  },
+  "include": ["src/**/*.ts", "src/**/*.vue"],
+  "vueCompilerOptions": {
+    "experimentalInlineUnionProps": true
+  }
+}
