@@ -3,7 +3,7 @@ import { Card, TopBar } from "@chatbot-ai/ui/components";
 </script>
 
 <template>
-  <div class="min-h-screen bg-surface">
+  <div class="min-h-screen bg-canvas">
     <TopBar title="Admin" />
     <div class="p-4">
       <Card class="p-4">

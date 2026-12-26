@@ -46,14 +46,14 @@ const startNewChat = async () => {
 </script>
 
 <template>
-  <div v-if="route.path === '/' && !route.params.id" class="min-h-screen bg-surface">
+  <div v-if="route.path === '/' && !route.params.id" class="min-h-screen bg-canvas">
     <TopBar title="Chat" />
     <div class="p-4">
       <Card class="mb-4">
         <div class="p-4">
           <h2 class="text-lg font-semibold mb-4 text-ink">Model Information</h2>
           <div v-if="loading" class="text-ink-muted">Loading...</div>
-          <div v-else-if="error" class="text-red-600">{{ error }}</div>
+          <div v-else-if="error" class="text-danger">{{ error }}</div>
           <div v-else-if="health" class="space-y-2 text-sm">
             <p><span class="font-semibold text-ink">Status:</span> {{ health.status }}</p>
             <p><span class="font-semibold text-ink">Version:</span> {{ health.version }}</p>
