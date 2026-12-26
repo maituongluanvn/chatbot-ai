@@ -1,38 +1,25 @@
-import { Context } from "hono";
-import { jwtVerify } from "jose";
+import type { Context } from "hono";
+import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
 
 interface AccessConfig {
   teamDomain?: string;
   audience: string;
 }
 
-export async function verifyAccessJwt(
-  ctx: Context,
-  config: AccessConfig
-): Promise<boolean> {
+export async function verifyAccessJwt(ctx: Context, config: AccessConfig): Promise<boolean> {
   const token = ctx.req.header("Cf-Access-Jwt-Assertion");
 
-  if (!token) {
-    return false;
-  }
-
-  if (!config.teamDomain) {
+  if (!token || !config.teamDomain || !config.audience) {
     return false;
   }
 
   try {
-    const url = new URL(
-      `https://${config.teamDomain}/cdn-cgi/access/certs`
-    );
-    const response = await fetch(url);
-    const { keys } = await response.json();
-    const keyLike = { keys };
+    const issuer = `https://${config.teamDomain}`;
+    const response = await fetch(`${issuer}/cdn-cgi/access/certs`);
+    const keys = createLocalJWKSet(await response.json<JSONWebKeySet>());
 
-    const verified = await jwtVerify(token, keyLike as never, {
-      audience: config.audience,
-    });
-
-    return !!verified;
+    await jwtVerify(token, keys, { issuer, audience: config.audience });
+    return true;
   } catch (error) {
     console.error("Access JWT verification failed:", error);
     return false;

@@ -5,10 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M0 Foundation, in progress  
+- **Milestone:** M0 Foundation, in progress
 - **Branch:** claude/m0-foundation
-- **Next step:** Set up lint/typecheck tooling (Biome), get Docker working, run tests
-- **Blocked by:** pnpm build script approval issue in development env
+- **Next step:** finish the open tasks below, starting with AdminApi
+- **Blocked by:** nothing
 
 ## Milestones
 
@@ -17,7 +17,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
-| M0 Foundation | in progress | claude/m0-foundation |
+| M0 Foundation | in progress | #2 |
 | M1 Streaming chat | not started | |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
@@ -30,22 +30,22 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Unfinished work in the current milestone, and failing or skipped checks.
 
-- Install Biome linter for apps
-- Run lint, typecheck, test via turbo (currently 0 tasks execute)
-- Build with wrangler for Worker apps
-- Get Playwright e2e tests running in Docker
-- Ensure fresh clone can docker compose up and start both apps
-- Create D1 migration setup
-- Implement AdminApi worker entrypoint in apps/admin
-- Write tests for Access JWT verification
-- Confirm staging deploy path works
+- AdminApi entrypoint in apps/api. Until then the admin Worker is bound to the public app.
+- The admin Worker does not verify Access yet. The Access check in apps/api skips itself
+  when TEAM_DOMAIN is missing; a deployed Worker must fail closed instead.
+- getModel returns the mock even when all three gateway settings are set
+- Tests for Access: valid, expired, wrong-audience and missing token
+- D1 migration setup; DESIGN.md tokens in packages/ui; the /styles page; streaming a mock
+  answer from the test prompt
+- Staging deploy: the `deploy-staging` job runs on every push to master and will fail. It
+  needs a root deploy:staging script, real D1 IDs and hostnames, and Cloudflare secrets.
 
 ## Decisions
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
-- 2026-12-26: Use npm instead of pnpm for local dev due to build script approval
-  issues in pnpm 12. Docker will use npm --legacy-peer-deps.
+- 2026-12-26: pnpm everywhere, including Docker, as CLAUDE.md says. The version comes only
+  from packageManager in package.json. This replaces the earlier switch to npm.
 - 2026-12-26: The admin site is a separate app on its own hostname, so its API needs
   no public address.
 - 2026-12-26: Claude reviews pull requests in its own workflow, claude-code-review.yml,

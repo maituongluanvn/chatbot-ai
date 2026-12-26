@@ -1,13 +1,15 @@
 {
   "name": "api",
   "main": "src/index.ts",
-  "site": {
-    "bucket": "./dist"
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "../chat/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/agents/*"]
   },
-  "build": {
-    "command": "npm run build",
-    "cwd": "../..",
-    "watch_paths": ["apps/chat/dist/**/*"]
+  "observability": {
+    "enabled": true
   },
   "env": {
     "local": {
@@ -25,8 +27,8 @@
           "bucket_name": "chatbot-ai"
         }
       ],
-      "ai": {
-        "binding": "AI"
+      "vars": {
+        "ENVIRONMENT": "local"
       }
     },
     "staging": {
@@ -77,8 +79,5 @@
         "CHAT_POLICY_AUD": "your-chat-aud"
       }
     }
-  },
-  "observability": {
-    "enabled": true
   }
 }

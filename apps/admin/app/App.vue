@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { TopBar, Card } from "@chatbot-ai/ui/components";
+import { Card, TopBar } from "@chatbot-ai/ui/components";
 </script>
 
 <template>

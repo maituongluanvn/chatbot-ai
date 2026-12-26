@@ -1,8 +1,7 @@
 {
-  "extends": "../../packages/config/tsconfig.json",
+  "extends": "@chatbot-ai/config/tsconfig",
   "compilerOptions": {
-    "jsx": "preserve",
-    "types": ["vue/macros"]
+    "types": ["vite/client", "node", "@cloudflare/workers-types"]
   },
-  "include": ["app/**/*.ts", "app/**/*.vue", "src/**/*.ts"]
+  "include": ["app", "src", "vite.config.ts"]
 }

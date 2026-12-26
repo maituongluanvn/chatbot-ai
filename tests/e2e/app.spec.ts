@@ -1,14 +1,13 @@
-import { test, expect } from "@playwright/test";
+import { expect, test } from "@playwright/test";
 
 test.describe("Chat and Admin apps", () => {
   test("chat app loads and displays model info", async ({ page }) => {
     await page.goto("http://localhost:5173");
-    await expect(page.getByText("Chat")).toBeVisible();
-    await expect(page.getByText("Model Information")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Model Information" })).toBeVisible();
     // Wait for health check to complete
-    await expect(page.getByText(/Status|Version|Environment/)).toBeVisible({
-      timeout: 10000,
-    });
+    await expect(page.getByText("Status: ok")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText("Database: connected")).toBeVisible();
   });
 
   test("chat app can send test prompt", async ({ page }) => {
@@ -21,16 +20,12 @@ test.describe("Chat and Admin apps", () => {
 
   test("admin app loads", async ({ page }) => {
     await page.goto("http://localhost:5174");
-    await expect(page.getByText("Admin")).toBeVisible();
-    await expect(page.getByText("Admin Dashboard")).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
   });
 
-  test("admin path on public hostname returns 404", async ({ page }) => {
-    // This test would need proper routing setup
-    // For now, it's a placeholder
-    const response = await page.goto("http://localhost:5173/admin");
-    if (response) {
-      expect([404, 200]).toContain(response.status());
-    }
+  test("admin path on public hostname returns 404", async ({ request }) => {
+    const response = await request.get("http://localhost:8787/api/admin/models");
+    expect(response.status()).toBe(404);
   });
 });

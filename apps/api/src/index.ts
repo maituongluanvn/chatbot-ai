@@ -1,7 +1,6 @@
 import { Hono } from "hono";
-import { serveStatic } from "hono/cloudflare-workers";
-import { CloudflareEnv, version, environment } from "./types";
 import { verifyAccessJwt } from "./access";
+import { type CloudflareEnv, version } from "./types";
 
 const app = new Hono<{ Bindings: CloudflareEnv["Bindings"] }>();
 
@@ -22,35 +21,19 @@ app.get("/api/health", async (c) => {
   }
 
   // Check database status
-  let dbStatus = "unknown";
+  let dbStatus = "connected";
   try {
-    if (c.env.DB) {
-      dbStatus = "connected";
-    }
-  } catch (error) {
+    await c.env.DB.prepare("SELECT 1").first();
+  } catch {
     dbStatus = "error";
   }
 
   return c.json({
     status: "ok",
     version,
-    environment,
+    environment: c.env.ENVIRONMENT || "development",
     database: dbStatus,
   });
 });
-
-// Serve chat build with SPA fallback
-app.get(
-  "*",
-  serveStatic({
-    root: "./dist",
-    rewriteRequestPath: (path) => {
-      if (path === "/" || !path.includes(".")) {
-        return "/index.html";
-      }
-      return path;
-    },
-  })
-);
 
 export default app;

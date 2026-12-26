@@ -1,14 +1,21 @@
 {
   "name": "@chatbot-ai/db",
   "version": "0.1.0",
+  "private": true,
   "type": "module",
   "exports": {
     "./schema": "./src/schema.ts"
   },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc"
+  },
   "dependencies": {
-    "drizzle-orm": "^0.37.0"
+    "drizzle-orm": "catalog:"
   },
   "devDependencies": {
-    "drizzle-kit": "^0.20.0"
+    "@chatbot-ai/config": "workspace:*",
+    "drizzle-kit": "^0.31.11",
+    "typescript": "catalog:"
   }
 }

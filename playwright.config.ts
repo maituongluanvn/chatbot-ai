@@ -20,8 +20,9 @@ export default defineConfig({
   ],
 
   webServer: {
-    command: "docker compose up --wait",
-    timeout: 60000,
-    reuseExistingServer: !process.env.CI,
+    command: "docker compose up --build",
+    url: "http://localhost:5173/api/health",
+    timeout: 300000,
+    reuseExistingServer: true,
   },
 });

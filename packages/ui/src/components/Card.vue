@@ -3,7 +3,7 @@ export interface CardProps {
   class?: string;
 }
 
-defineProps<CardProps>();
+const props = defineProps<CardProps>();
 </script>
 
 <template>

@@ -1,10 +1,14 @@
-import { defineConfig } from "vite";
+import tailwindcss from "@tailwindcss/vite";
 import vue from "@vitejs/plugin-vue";
+import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [vue()],
+  plugins: [vue(), tailwindcss()],
   server: {
-    port: 5173,
+    host: process.env.DEV_HOST || "127.0.0.1",
+    port: Number(process.env.CHAT_PORT || 5173),
+    strictPort: true,
+    watch: { usePolling: process.env.WATCH_POLLING === "true" },
     proxy: {
       "/api": "http://127.0.0.1:8787",
       "/agents": {

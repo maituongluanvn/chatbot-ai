@@ -1,11 +1,10 @@
+import { cloudflareTest } from "@cloudflare/vitest-plugin";
 import { defineConfig } from "vitest/config";
-import { getViteConfig } from "@cloudflare/vitest-plugin";
 
-export default defineConfig(
-  getViteConfig({
-    test: {
-      globals: true,
-      environment: "cloudflare",
-    },
-  })
-);
+export default defineConfig({
+  plugins: [
+    cloudflareTest({
+      wrangler: { configPath: "./wrangler.jsonc", environment: "local" },
+    }),
+  ],
+});

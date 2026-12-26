@@ -1,8 +1,8 @@
 {
-  "extends": "../../packages/config/tsconfig.json",
+  "extends": "@chatbot-ai/config/tsconfig",
   "compilerOptions": {
-    "lib": ["ES2020", "DOM", "DOM.Iterable"],
-    "types": ["@cloudflare/workers-types"]
+    "lib": ["ES2023"],
+    "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src/**/*.ts"]
+  "include": ["src", "vitest.config.ts"]
 }
