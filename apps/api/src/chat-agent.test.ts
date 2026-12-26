@@ -2,12 +2,10 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ChatAgent } from "./chat-agent";
 import type { CloudflareEnv } from "./types";
 
-vi.mock("./models", () => ({
-  getModel: vi.fn().mockResolvedValue({
-    id: "test-model",
-    provider: "mock",
-  }),
-}));
+vi.mock("./models", async () => {
+  const { MockLanguageModelV4 } = await import("ai/test");
+  return { getModel: vi.fn().mockResolvedValue(new MockLanguageModelV4()) };
+});
 
 describe("ChatAgent", () => {
   let chatAgent: ChatAgent;

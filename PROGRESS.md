@@ -8,7 +8,8 @@ instead of adding to it. Git history holds the details.
 - **Milestone:** M1 Streaming chat, in review
 - **Branch:** claude/m1-streaming-chat
 - **Next step:** Finish remaining PR #6 review findings: move message text out of D1 to a Durable Object/AIChatAgent flow.
-- **Blocked by:** Local Node is v20.18.1; workspace requires >=24 and vitest/build currently fail with rolldown native-binding errors in this environment.
+- **Blocked by:** nothing in the code. The owner's Mac still defaults to Node 20.18.1; switch to Node 24, then
+  reinstall node_modules, or rolldown fails with "Cannot find native binding".
 
 ## Milestones
 
@@ -29,8 +30,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Open tasks
 
 - PR #6: Some Copilot comments are still open for architecture-level work (AIChatAgent + Durable Object message storage and resume protocol).
-- `pnpm run test` fails in this environment with rolldown native-binding startup errors under Node 20.
-- `pnpm run build` was not rerun this session after code changes because the same rolldown native-binding issue is still blocking test runner startup.
+- `apps/api/src/chat-agent.test.ts` only checks that a stream is returned; it never reads the stream.
+- `chat-agent.ts` always logs null `inputTokens` and `outputTokens` (rule 9); this also causes 2 lint warnings.
 
 ## Decisions
 
