@@ -42,3 +42,4 @@ pnpm-debug.log*
 .turbo/
 playwright-report/
 test-results/
+node_modules

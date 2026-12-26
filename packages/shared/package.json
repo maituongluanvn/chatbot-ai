@@ -4,18 +4,25 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./schemas": "./src/schemas.ts",
-    "./types": "./src/types.ts"
+    "./types": "./src/types.ts",
+    "./composables": "./src/composables/index.ts"
   },
   "scripts": {
     "lint": "biome check .",
-    "typecheck": "tsc"
+    "typecheck": "tsc",
+    "test": "vitest run"
   },
   "dependencies": {
+    "vue": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {
     "@chatbot-ai/config": "workspace:*",
-    "typescript": "catalog:"
+    "@vue/test-utils": "^2.4.6",
+    "jsdom": "^26.1.0",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
   }
 }

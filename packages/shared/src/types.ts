@@ -1,6 +1,1 @@
-export type HealthResponse = {
-  status: "ok";
-  version: string;
-  environment: string;
-  database: string;
-};
+export type { HealthResponse } from "./schemas";

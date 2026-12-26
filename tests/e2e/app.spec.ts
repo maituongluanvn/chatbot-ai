@@ -10,12 +10,11 @@ test.describe("Chat and Admin apps", () => {
     await expect(page.getByText("Database: connected")).toBeVisible();
   });
 
-  test("chat app can send test prompt", async ({ page }) => {
+  test("chat app shows chat entry point", async ({ page }) => {
     await page.goto("http://localhost:5173");
-    const input = page.getByPlaceholder("Enter a test prompt...");
-    await expect(input).toBeVisible();
-    const button = page.getByRole("button", { name: "Send" });
+    const button = page.getByRole("button", { name: "Start New Chat" });
     await expect(button).toBeVisible();
+    await expect(button).toBeEnabled();
   });
 
   test("admin app loads", async ({ page }) => {

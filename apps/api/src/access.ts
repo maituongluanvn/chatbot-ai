@@ -7,10 +7,18 @@ interface AccessConfig {
 }
 
 export async function verifyAccessJwt(ctx: Context, config: AccessConfig): Promise<boolean> {
+  const identity = await verifyAccessJwtAndGetIdentity(ctx, config);
+  return identity !== null;
+}
+
+export async function verifyAccessJwtAndGetIdentity(
+  ctx: Context,
+  config: AccessConfig,
+): Promise<string | null> {
   const token = ctx.req.header("Cf-Access-Jwt-Assertion");
 
   if (!token || !config.teamDomain || !config.audience) {
-    return false;
+    return null;
   }
 
   try {
@@ -18,10 +26,11 @@ export async function verifyAccessJwt(ctx: Context, config: AccessConfig): Promi
     const response = await fetch(`${issuer}/cdn-cgi/access/certs`);
     const keys = createLocalJWKSet(await response.json<JSONWebKeySet>());
 
-    await jwtVerify(token, keys, { issuer, audience: config.audience });
-    return true;
+    const result = await jwtVerify(token, keys, { issuer, audience: config.audience });
+    const subject = result.payload.sub;
+    return typeof subject === "string" && subject.length > 0 ? subject : null;
   } catch (error) {
     console.error("Access JWT verification failed:", error);
-    return false;
+    return null;
   }
 }

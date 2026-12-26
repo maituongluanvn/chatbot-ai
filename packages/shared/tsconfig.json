@@ -1,4 +1,5 @@
 {
   "extends": "@chatbot-ai/config/tsconfig",
-  "include": ["src"]
+  "include": ["src"],
+  "exclude": ["src/**/*.test.ts"]
 }

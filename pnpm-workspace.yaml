@@ -7,9 +7,12 @@ shellEmulator: true
 
 # pnpm blocks install scripts unless they are approved here.
 allowBuilds:
+  core-js-pure: true
   esbuild: true
   sharp: true
   workerd: true
+  ai: true
+  vue-router: true
 
 catalog:
   "@biomejs/biome": ^2.6.12

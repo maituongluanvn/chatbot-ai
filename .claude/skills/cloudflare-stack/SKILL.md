@@ -51,6 +51,10 @@ something here does not match what you see, then correct this file.
   `apps/api` keeps local data.
 - The Workers runtime needs glibc. Use a Debian image, not Alpine.
 - Docker on Windows drives may miss file changes. Turn on `WATCH_POLLING`.
+- Playwright browsers in Docker: `pnpm exec playwright install --with-deps` needs
+  passwordless sudo/system-package access. The GitHub-hosted runner provides that, so
+  keep browser installation in `.github/workflows/test.yml`; the dev container does
+  not need browsers. Avoid adding a Playwright cache volume or installing them in the entrypoint.
 
 ## Tooling
 
@@ -60,5 +64,7 @@ something here does not match what you see, then correct this file.
 - pnpm 12 stops with ERR_PNPM_IGNORED_BUILDS when a package has an unapproved install
   script. Add it to `allowBuilds` in `pnpm-workspace.yaml`; `.npmrc` and `.pnpmrc` are not
   read for this.
+- Vitest 5 / Vite 8 on this repo needs Node 24+ and the rolldown native optional package.
+  On Node 20, `pnpm run test`/`build` can fail at startup with "Cannot find native binding".
 - A new named volume in `docker-compose.yml` is owned by root, so the container's `node`
   user gets EACCES. Create the folder in the Dockerfile as `node` first.

@@ -1,6 +1,10 @@
 <script setup lang="ts">
 import { Button, Card, TopBar } from "@chatbot-ai/ui/components";
 import { onMounted, ref } from "vue";
+import { useRoute, useRouter } from "vue-router";
+
+const router = useRouter();
+const route = useRoute();
 
 interface HealthResponse {
   status: string;
@@ -24,10 +28,25 @@ onMounted(async () => {
     loading.value = false;
   }
 });
+
+const startNewChat = async () => {
+  try {
+    const response = await fetch("/api/conversations", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({}),
+    });
+    if (!response.ok) throw new Error("Failed to create conversation");
+    const { id } = await response.json();
+    router.push(`/c/${id}`);
+  } catch (e) {
+    error.value = e instanceof Error ? e.message : "Unknown error";
+  }
+};
 </script>
 
 <template>
-  <div class="min-h-screen bg-surface">
+  <div v-if="route.path === '/' && !route.params.id" class="min-h-screen bg-surface">
     <TopBar title="Chat" />
     <div class="p-4">
       <Card class="mb-4">
@@ -45,16 +64,15 @@ onMounted(async () => {
       </Card>
 
       <Card class="p-4">
-        <h2 class="text-lg font-semibold mb-4 text-ink">Test Prompt</h2>
+        <h2 class="text-lg font-semibold mb-4 text-ink">Start Chat</h2>
         <div class="space-y-3">
-          <input
-            type="text"
-            placeholder="Enter a test prompt..."
-            class="w-full px-3 py-2 border rounded-md bg-surface border-border text-ink focus:outline-none focus:ring-2 focus:ring-primary"
-          />
-          <Button class="w-full">Send</Button>
+          <p class="text-sm text-ink-muted">Click below to start a new conversation</p>
+          <Button @click="startNewChat" class="w-full">Start New Chat</Button>
         </div>
       </Card>
     </div>
+  </div>
+  <div v-else>
+    <router-view :key="String(route.fullPath)" />
   </div>
 </template>

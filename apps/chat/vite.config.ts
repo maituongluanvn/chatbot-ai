@@ -4,6 +4,9 @@ import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [vue(), tailwindcss()],
+  ssr: {
+    noExternal: ["@chatbot-ai/shared"],
+  },
   server: {
     host: process.env.DEV_HOST || "127.0.0.1",
     port: Number(process.env.CHAT_PORT || 5173),
@@ -15,6 +18,11 @@ export default defineConfig({
         target: "http://127.0.0.1:8787",
         ws: true,
       },
+    },
+  },
+  build: {
+    rollupOptions: {
+      external: [],
     },
   },
 });
