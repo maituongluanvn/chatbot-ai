@@ -15,8 +15,10 @@ see it pass.
 
 ## 2. Update PROGRESS.md
 
-- **Now:** the milestone, the single next step, and anything blocking it.
-- **Milestones:** status and pull request link. "Done" needs a merged pull request.
+- **Now:** the milestone, the single next step, and anything blocking it. Write it as it
+  will be once this work is merged, or it is out of date the moment it reaches master.
+- **Milestones:** status and pull request link. "Done" needs a merged pull request
+  and every "Done when" check seen to pass.
 - **Open tasks:** unfinished work and failing checks. Remove finished items.
 - **Decisions:** only choices a later session could undo by mistake, with the reason.
 - **Waiting for the owner:** questions only the owner can answer. Remove answered ones.
