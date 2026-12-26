@@ -1,11 +1,11 @@
 services:
   dev:
-    image: node:24-bookworm
+    image: node:20-bookworm
     working_dir: /workspace
     user: node
     volumes:
       - .:/workspace
-      - pnpm-store:/home/node/.pnpm-store
+      - npm-cache:/home/node/.npm
       - node-modules-root:/workspace/node_modules
       - node-modules-apps-api:/workspace/apps/api/node_modules
       - node-modules-apps-chat:/workspace/apps/chat/node_modules
@@ -16,8 +16,6 @@ services:
       - node-modules-packages-ui:/workspace/packages/ui/node_modules
       - wrangler-state:/home/node/.wrangler
     environment:
-      PNPM_HOME: /home/node/.pnpm
-      PATH: /home/node/.pnpm:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
       CHAT_PORT: "5173"
       ADMIN_PORT: "5174"
     ports:
@@ -33,12 +31,12 @@ services:
       start_period: 30s
     command: >
       sh -c "
-        pnpm install --frozen-lockfile || pnpm install &&
-        pnpm run dev
+        npm install --legacy-peer-deps &&
+        npm run dev
       "
 
 volumes:
-  pnpm-store:
+  npm-cache:
   node-modules-root:
   node-modules-apps-api:
   node-modules-apps-chat:
@@ -48,3 +46,4 @@ volumes:
   node-modules-packages-db:
   node-modules-packages-ui:
   wrangler-state:
+
