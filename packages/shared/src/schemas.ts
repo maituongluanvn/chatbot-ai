@@ -8,3 +8,33 @@ export const HealthResponseSchema = z.object({
 });
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
+
+export const CreateConversationSchema = z.object({
+  modelId: z.string().optional(),
+});
+
+export type CreateConversation = z.infer<typeof CreateConversationSchema>;
+
+export const ChatRequestSchema = z.object({
+  conversationId: z.string(),
+  modelId: z.string().optional(),
+  text: z.string(),
+});
+
+export type ChatRequest = z.infer<typeof ChatRequestSchema>;
+
+export const MessageSchema = z.object({
+  id: z.string(),
+  role: z.enum(["user", "assistant"]),
+  content: z.string(),
+  createdAt: z.number().optional(),
+});
+
+export type Message = z.infer<typeof MessageSchema>;
+
+export const ConversationSchema = z.object({
+  id: z.string(),
+  messages: z.array(MessageSchema),
+});
+
+export type Conversation = z.infer<typeof ConversationSchema>;

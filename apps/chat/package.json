@@ -11,6 +11,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@chatbot-ai/shared": "workspace:*",
     "@chatbot-ai/ui": "workspace:*",
     "pinia": "^4.1.1",
     "vue": "catalog:",
