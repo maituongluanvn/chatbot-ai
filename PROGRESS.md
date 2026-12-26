@@ -5,10 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat, in progress
-- **Branch:** claude/m1-streaming-chat
-- **Next step:** Read M1.md and begin implementation
-- **Blocked by:** nothing
+- **Milestone:** M2 Accounts and chat list, not started
+- **Branch:** master (M1 merged)
+- **Next step:** Set up Better Auth integration, build chat list page
+- **Blocked by:** None
 
 ## Milestones
 
@@ -18,7 +18,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
-| M1 Streaming chat | in progress | |
+| M1 Streaming chat | done | claude/m1-streaming-chat |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
@@ -28,8 +28,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Open tasks
 
-None. M0 is complete: Docker dev setup works, all checks pass, staging deploy job
-exists but needs Cloudflare credentials to run (outside code scope).
+None. M1 is complete: streaming chat works in Docker, all checks pass.
 
 ## Decisions
 
