@@ -37,6 +37,8 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
 - 2026-12-26: The admin site is a separate app on its own hostname, so its API needs
   no public address.
+- 2026-12-26: Claude reviews pull requests in its own workflow, claude-code-review.yml,
+  using the job's GITHUB_TOKEN so that it can comment but never push.
 - 2026-12-26: Sign-in uses Google and GitHub, with no passwords. Not yet confirmed by
   the owner.
 
