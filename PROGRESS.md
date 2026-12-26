@@ -5,9 +5,9 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat, code complete. Its pull request is not open yet.
-- **Branch:** claude/m1-durable-chat, which contains claude/fix-chat-reliability.
-- **Next step:** Open and merge the M1 pull request, then set up staging and check M1's "Done when" there.
+- **Milestone:** M1 Streaming chat, code complete and merged (#9). Not done until it is checked on staging.
+- **Branch:** none in progress. Start the next one from master.
+- **Next step:** Set up staging and check M1's "Done when" there.
 - **Blocked by:** staging does not exist yet (see "Waiting for the owner"). The owner's Mac defaults to Node 20; run
   checks with `docker compose exec dev pnpm run ...`, or switch to Node 24 and reinstall node_modules.
 
@@ -19,7 +19,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
-| M1 Streaming chat | in progress | #6 (merged, incomplete) |
+| M1 Streaming chat | in progress | #6, #9 (merged; staging check open) |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
@@ -60,3 +60,5 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
   Mentioning `@claude` in a pull request (claude.yml) has the same limits.
 - 2026-12-26: Sign-in uses Google and GitHub, with no passwords. Not yet confirmed by
   the owner.
+- 2026-12-26: Project memory stays in plain files in this repository, with a session-start check, not in
+  a memory server such as ai-memory. One person uses one agent here, so a server adds upkeep and no gain.
