@@ -5,12 +5,11 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat. PR #6 is merged, but M1 is not done: chat runs over plain HTTP, not the
-  Durable Object design in docs/milestones/M1.md.
-- **Branch:** claude/fix-chat-reliability (bug fixes on top of #6, no pull request yet)
-- **Next step:** Make ChatAgent extend AIChatAgent and move message text out of D1 (rule 1), before M2.
-- **Blocked by:** nothing in the code. The owner's Mac defaults to Node 20; run checks with
-  `docker compose exec dev pnpm run ...`, or switch to Node 24 and reinstall node_modules.
+- **Milestone:** M1 Streaming chat, code complete. Its pull request is not open yet.
+- **Branch:** claude/m1-durable-chat, which contains claude/fix-chat-reliability.
+- **Next step:** Open and merge the M1 pull request, then set up staging and check M1's "Done when" there.
+- **Blocked by:** staging does not exist yet (see "Waiting for the owner"). The owner's Mac defaults to Node 20; run
+  checks with `docker compose exec dev pnpm run ...`, or switch to Node 24 and reinstall node_modules.
 
 ## Milestones
 
@@ -30,17 +29,27 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Open tasks
 
-- M1: message text is still in `messages.metadata` in D1 (breaks rule 1). Missing: AIChatAgent, resume after
-  reload, tab sync, context trimming.
-- `getModel()` returns the mock even when all three AI Gateway credentials are set.
-- CI `deploy-staging` runs `pnpm run deploy:staging`, which the root package.json does not define. The staging
-  IDs in `wrangler.jsonc` are placeholders, and no step applies D1 migrations remotely.
+- M1 "Done when": reloading during a long answer was seen to pass in Docker (tests/e2e/chat.spec.ts), not on staging.
+- No real model has answered yet: every check used the mock. `getModel()` now supports the binding and the REST API,
+  but nothing passes the root `.env` to the local Worker, so credentials there have no effect.
+- CI `deploy-staging` runs `pnpm run deploy:staging`, which the root package.json does not define, and no step
+  applies D1 migrations remotely.
+- Drop the unused D1 `messages` table once no deployed code writes to it.
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
+
+## Waiting for the owner
+
+- Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
+  `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
+- Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
 
 ## Decisions
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-26: Reload, reconnect and other tabs all use one path: ask the server for the running answer and replay it
+  from its first chunk. Do not append other tabs' live chunks directly; that is how text gets lost or repeated.
+- 2026-12-26: `Chat` from @ai-sdk/vue is used as CLAUDE.md says, although 4.0.210 marks it deprecated for `useChat`.
 - 2026-12-26: pnpm everywhere, including Docker, as CLAUDE.md says. The version comes only
   from packageManager in package.json. This replaces the earlier switch to npm.
 - 2026-12-26: Keep e2e assertions aligned with the current chat entry flow (`Start New Chat`) instead of expecting composer controls on `/`.
