@@ -1,6 +1,6 @@
 ---
 name: cloudflare-stack
-description: Known problems and required patterns for this project's Workers, Durable Objects, D1, R2, AI Gateway, Access, Better Auth and Docker setup. Use when writing, testing, debugging or deploying anything in apps/api, apps/admin/worker or packages/db.
+description: Known problems and required patterns for this project's Workers, Durable Objects, D1, R2, AI Gateway, Access, Better Auth and Docker setup. Use when writing, testing, debugging or deploying anything in apps/api, apps/admin/src or packages/db.
 ---
 
 # Cloudflare stack notes
@@ -11,7 +11,9 @@ something here does not match what you see, then correct this file.
 ## Models and AI Gateway
 
 - Workers AI has no local simulation. Locally, `getModel()` uses a mock, or the AI
-  Gateway REST API when `.env` has credentials.
+  Gateway REST API when the Worker has all three credentials. Nothing passes the root
+  `.env` to the Worker yet, and `wrangler dev --env-file` fails when the file is missing,
+  which would break rule 12. A deployed Worker never uses the mock.
 - `fallback` in `createAI` works only before the first output. After that, a failure
   must reach the user as an error.
 - Retired models return HTTP 410. The pricing page can still list them, so check the
@@ -30,7 +32,10 @@ something here does not match what you see, then correct this file.
   `onBeforeRequest`.
 - `AIChatAgent` does not send the saved messages on connect; load them from `get-messages`. By default it also lets
   a client replace or clear the transcript, so `client-frames.ts` allows only the frames this app uses.
-- A stored row can hold at most 2 MB. Store file IDs, never file content.
+- A SQLite row in a Durable Object holds up to 8 MB (agents 0.38), and longer messages are
+  split across rows. Still store file IDs, never file content (rule 7).
+- `agents/chat` and the `MessageType` enum import Node modules. In browser code, import
+  only their types, as `chat-session.ts` does.
 
 ## Access
 

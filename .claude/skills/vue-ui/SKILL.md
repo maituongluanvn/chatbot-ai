@@ -9,8 +9,9 @@ description: How to build and check screens in this project with Vue, Tailwind a
    `docs/design/apple-reference.md`. `DESIGN.md` wins when they differ.
 2. Look in `packages/ui` first. Extend a shared component instead of copying it. Put a
    component there once both apps need it.
-3. Use Tailwind token names such as `bg-surface` and `text-ink-muted`. No hex values and
-   no arbitrary colors.
+3. Use the token names in `packages/ui/src/styles.css`: `bg-canvas` for the page,
+   `bg-surface` for raised areas, then `text-ink`, `border-hairline` and so on. No hex
+   values, no Tailwind palette colors such as `bg-blue-50`, and no `dark:` classes.
 4. Build every state: empty, loading, error, disabled, long text and no connection.
 5. Keep server calls in composables or an API module, not in components. Validate
    responses with the Zod schemas in `packages/shared`.
@@ -25,9 +26,10 @@ looks right.
 - 390px and 1280px wide, light and dark
 - Keyboard only: visible focus, sensible order, Escape closes menus and dialogs
 - Streaming does not move the page when the user has scrolled up
-- axe reports no serious findings
+- axe reports no serious findings (it is not installed yet, so say so if you did not run it)
 - One blue pill per view, no shadows, no gradients
 
 ## Lessons
 
-None yet. The `wrap-up` skill adds them here.
+- Dark text on dark bubbles: `dark:` classes followed the system setting while the color
+  tokens did not. The tokens now switch with `prefers-color-scheme`, so use only tokens.

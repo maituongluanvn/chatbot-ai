@@ -15,8 +15,10 @@ If no milestone is named above, use the one under "Now" in PROGRESS.md.
    and nothing from later milestones.
 2. Check that earlier milestones are done in PROGRESS.md. M4 and M5 may run in either
    order after M3. If one is not done, say so and stop.
-3. Look at the branch, `git log` and any open pull request. If work exists, continue it
-   from "Open tasks" in PROGRESS.md.
+3. Run `git fetch`, then look at the branch, `git log` and any open pull request. The owner
+   merges and switches branches between sessions, so do not assume the last branch is still
+   checked out. If work exists, continue it from "Open tasks" in PROGRESS.md. Otherwise
+   branch from `origin/master`.
 4. Load the skills that fit: `cloudflare-stack` for Worker code, `vue-ui` for screens.
 5. Read the current docs for each API the milestone uses. Package versions move fast in
    this stack.

@@ -5,11 +5,11 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat, code complete and merged (#9). Not done until it is checked on staging.
-- **Branch:** none in progress. Start the next one from master.
-- **Next step:** Set up staging and check M1's "Done when" there.
-- **Blocked by:** staging does not exist yet (see "Waiting for the owner"). The owner's Mac defaults to Node 20; run
-  checks with `docker compose exec dev pnpm run ...`, or switch to Node 24 and reinstall node_modules.
+- **Milestone:** M1 Streaming chat. The code is merged (#9); only its "Done when" check on staging is left.
+- **Branch:** none. Start the next work from master.
+- **Next step:** Pass the root `.env` to the local Worker and get a first answer from a real model. Then set up
+  staging and check M1 there, before M2.
+- **Blocked by:** staging does not exist yet (see "Waiting for the owner").
 
 ## Milestones
 
@@ -19,7 +19,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
-| M1 Streaming chat | in progress | #6, #9 (merged; staging check open) |
+| M1 Streaming chat | in progress | #6, #7, #9 (merged) |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
@@ -42,6 +42,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
+- Confirm sign-in with Google and GitHub only, before M2 starts.
 
 ## Decisions
 
@@ -58,7 +59,6 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-26: Claude reviews pull requests in its own workflow, claude-code-review.yml,
   using the job's GITHUB_TOKEN so that it can comment but never push.
   Mentioning `@claude` in a pull request (claude.yml) has the same limits.
-- 2026-12-26: Sign-in uses Google and GitHub, with no passwords. Not yet confirmed by
-  the owner.
+- 2026-12-26: Sign-in uses Google and GitHub, with no passwords.
 - 2026-12-26: Project memory stays in plain files in this repository, with a session-start check, not in
   a memory server such as ai-memory. One person uses one agent here, so a server adds upkeep and no gain.
