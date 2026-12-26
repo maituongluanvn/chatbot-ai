@@ -16,7 +16,7 @@
         </div>
 
         <!-- Error state -->
-        <div v-if="error" class="p-4 bg-red-50 dark:bg-red-950 rounded-lg border border-red-200 dark:border-red-800">
+        <div v-if="error" role="alert" class="p-4 bg-red-50 dark:bg-red-950 rounded-lg border border-red-200 dark:border-red-800">
           <p class="text-red-800 dark:text-red-200">Error: {{ error.message }}</p>
         </div>
 
@@ -40,13 +40,8 @@
           <div class="p-4 rounded-lg bg-gray-100 dark:bg-gray-800 ml-0 mr-12">
             <p class="text-sm font-semibold text-ink mb-2">Assistant</p>
             <p class="text-ink whitespace-pre-wrap">{{ streamingMessage }}</p>
-            <div class="mt-2 text-ink-muted text-sm">Streaming...</div>
+            <div role="status" class="mt-2 text-ink-muted text-sm">{{ streamingStatus }}</div>
           </div>
-        </div>
-
-        <!-- Connecting state -->
-        <div v-if="isConnecting && !isStreaming" class="flex items-center justify-center py-4">
-          <div class="text-ink-muted text-sm">Connecting...</div>
         </div>
 
         <!-- Empty state -->
@@ -67,12 +62,14 @@
             v-model="inputText"
             type="text"
             placeholder="Type a message..."
-            :disabled="isConnecting || isStreaming || isLoading"
+            aria-label="Message"
+            :maxlength="MAX_MESSAGE_LENGTH"
+            :disabled="isStreaming || isLoading"
             class="flex-1 px-4 py-2 rounded-lg border border-border bg-surface text-ink placeholder-ink-muted disabled:opacity-50"
           />
           <button
             type="submit"
-            :disabled="isConnecting || isLoading || (!isStreaming && !inputText.trim())"
+            :disabled="!isStreaming && (isLoading || !inputText.trim())"
             class="px-6 py-2 rounded-lg bg-blue-600 text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed hover:bg-blue-700"
           >
             {{ isStreaming ? 'Stop' : 'Send' }}
@@ -84,7 +81,7 @@
 </template>
 
 <script setup lang="ts">
-import { useConversation } from "@chatbot-ai/shared";
+import { MAX_MESSAGE_LENGTH, useConversation } from "@chatbot-ai/shared";
 import { computed, ref } from "vue";
 import { useRoute } from "vue-router";
 
@@ -108,12 +105,18 @@ const {
   },
 });
 
+const streamingStatus = computed(() => {
+  if (isConnecting.value) return "Connecting...";
+  return streamingMessage.value ? "Streaming..." : "Thinking...";
+});
+
 const handleSend = async () => {
   if (isStreaming.value) {
     stop();
   } else if (inputText.value.trim()) {
-    await sendMessage(inputText.value);
+    const text = inputText.value;
     inputText.value = "";
+    await sendMessage(text);
   }
 };
 </script>

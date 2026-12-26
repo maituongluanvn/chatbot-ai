@@ -4,7 +4,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8787",
+    "dev": "pnpm run db:migrate:local && wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8787",
+    "db:migrate:local": "wrangler d1 migrations apply DB --local --env local --force",
     "typecheck": "tsc",
     "lint": "biome check .",
     "test": "vitest run",

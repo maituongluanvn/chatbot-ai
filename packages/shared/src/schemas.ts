@@ -13,10 +13,15 @@ export const CreateConversationSchema = z.object({}).strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
+export const MAX_MESSAGE_LENGTH = 32_000;
+
 export const ChatRequestSchema = z
   .object({
-    conversationId: z.string(),
-    text: z.string(),
+    conversationId: z.uuid(),
+    text: z
+      .string()
+      .max(MAX_MESSAGE_LENGTH)
+      .refine((text) => text.trim().length > 0),
   })
   .strict();
 

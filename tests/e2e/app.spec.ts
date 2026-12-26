@@ -17,6 +17,24 @@ test.describe("Chat and Admin apps", () => {
     await expect(button).toBeEnabled();
   });
 
+  test("a sent message is answered and survives a reload", async ({ page }) => {
+    await page.goto("http://localhost:5173");
+    await page.getByRole("button", { name: "Start New Chat" }).click();
+    await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}$/);
+
+    const composer = page.getByRole("textbox", { name: "Message" });
+    await composer.fill("Hello there");
+    await page.getByRole("button", { name: "Send" }).click();
+
+    const answer = page.getByText("Mock response to: Hello there...");
+    await expect(answer).toBeVisible();
+    await expect(composer).toHaveValue("");
+
+    await page.reload();
+    await expect(page.getByText("Hello there", { exact: true })).toBeVisible();
+    await expect(answer).toHaveCount(1);
+  });
+
   test("admin app loads", async ({ page }) => {
     await page.goto("http://localhost:5174");
     await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
