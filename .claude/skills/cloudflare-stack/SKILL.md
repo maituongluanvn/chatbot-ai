@@ -51,6 +51,10 @@ something here does not match what you see, then correct this file.
   `apps/api` keeps local data.
 - The Workers runtime needs glibc. Use a Debian image, not Alpine.
 - Docker on Windows drives may miss file changes. Turn on `WATCH_POLLING`.
+- Playwright browsers in Docker: `pnpm exec playwright install --with-deps` requires
+  root escalation and system dependencies. Let GitHub Actions install them (it runs as
+  root); the dev container doesn't need browsers. Avoid adding a Playwright cache volume
+  or running playwright install in the entrypoint.
 
 ## Tooling
 
