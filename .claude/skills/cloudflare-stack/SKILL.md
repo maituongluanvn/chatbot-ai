@@ -57,3 +57,6 @@ something here does not match what you see, then correct this file.
 - `vue-tsc` 3.4.4 fails with `ERR_PACKAGE_PATH_NOT_EXPORTED` on TypeScript 7. Stay on 6.
 - `@cloudflare/vite-plugin` 2.x ignores `wrangler.jsonc`. This project uses
   `wrangler dev` and does not need the plugin.
+- pnpm 12 requires explicit build script approval (ERR_PNPM_IGNORED_BUILDS). Use
+  `allow-builds=*` in .pnpmrc or switch to npm. For Docker, use npm with
+  `--legacy-peer-deps`.
