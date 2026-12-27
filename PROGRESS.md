@@ -26,7 +26,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M7 Public launch | in progress | #23, #24 (merged) |
 | M8 Admin upgrade | in progress | #29, #30 (merged) |
 | M9 Admin roles | in review | #36 |
-| M10 Languages, step 1 | in review | branch claude/i18n-chat |
+| M10 Languages, step 1 | in review | #47 |
 
 ## Open tasks
 
@@ -57,7 +57,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Replace the Google and GitHub client secrets, because the first ones were pasted into a chat.
-
 ## Decisions
 
 Not in CLAUDE.md or DESIGN.md, newest first, with the reason.
