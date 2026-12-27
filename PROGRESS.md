@@ -5,7 +5,7 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat. The code is merged (#9); only its "Done when" check on staging is left.
+- **Milestone:** M1 Streaming chat. The code is merged (#9, #12); only its "Done when" check on staging is left.
 - **Branch:** none. Start the next work from master.
 - **Next step:** Get a first answer from a real model with AI Gateway credentials in `.env`. Then set up staging
   and check M1 there, before M2.
@@ -19,7 +19,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | Milestone | Status | Pull request |
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
-| M1 Streaming chat | in progress | #6, #7, #9 (merged) |
+| M1 Streaming chat | in progress | #6, #7, #9, #12 (merged) |
 | M2 Accounts and chat list | not started | |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
@@ -34,6 +34,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
   the missing setting or the HTTP status.
 - `pnpm run deploy:staging` applies the D1 migrations and deploys the API, but has only been dry-run. It fails until
   the real IDs are in `wrangler.jsonc`. The CI smoke test still calls a placeholder hostname.
+- CI on master is red only in `deploy-staging`, because `CLOUDFLARE_API_TOKEN` is not set. The test and Playwright
+  jobs pass, so check which job failed before treating it as a code problem.
 - The staging deploy leaves out the admin app on purpose, until its Worker verifies Access.
 - Drop the unused D1 `messages` table once no deployed code writes to it.
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
@@ -41,7 +43,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
-- The staging hostname, and the `CLOUDFLARE_API_TOKEN` and `CF_ACCESS_TOKEN` secrets in GitHub, if not set yet.
+- The staging hostname, and the `CLOUDFLARE_API_TOKEN` and `CF_ACCESS_TOKEN` secrets in GitHub. Neither was set on
+  2026-12-27.
 - Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
