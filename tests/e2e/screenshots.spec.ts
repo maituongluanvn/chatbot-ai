@@ -71,7 +71,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         }
         await page.context().clearCookies();
         await page.goto("/sign-in");
-        await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+        await expect(page.getByText("New accounts are closed at the moment.")).toBeVisible();
+        const button = page.getByRole("button", { name: "Continue with Google" });
+        await expect(button).toHaveCSS("opacity", "1");
         await shoot(page, "sign-in");
       });
     });

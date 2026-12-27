@@ -91,6 +91,10 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
   });
 }
 
+/** Sessions hold an IP address, and Better Auth keeps them after they end. */
+export const clearOldSessions = ({ DB }: Pick<Env, "DB">, now = Date.now()) =>
+  DB.prepare("DELETE FROM session WHERE expires_at < ?").bind(now).run();
+
 /** Whoever used it. Keeps the site's sums right after an account is gone. */
 const DELETED_USER = "deleted";
 
@@ -132,7 +136,7 @@ export async function deleteAccount(
       DELETED_USER,
     ),
     run("DELETE FROM user_quotas WHERE user_id = ?1"),
-    run("DELETE FROM rate_limit WHERE key IN ('message:' || ?1, 'upload:' || ?1, 'export:' || ?1)"),
+    run("DELETE FROM rate_limit WHERE substr(key, instr(key, ':') + 1) = ?1"),
     run("DELETE FROM session WHERE user_id = ?1"),
     run("DELETE FROM account WHERE user_id = ?1"),
     run("DELETE FROM user WHERE id = ?1"),

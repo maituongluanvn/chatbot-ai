@@ -207,3 +207,16 @@ test("the settings page saves a limit", async ({ page }) => {
   await page.reload();
   await expect(limit).toHaveValue(next);
 });
+
+test("sign-ups open and close from the settings page", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "Settings" }).click();
+  const options = async () => (await page.request.get("/api/sign-in-options")).json();
+  await expect(page.getByRole("heading", { name: "New accounts: closed" })).toBeVisible();
+  await page.getByRole("button", { name: "Open sign-ups" }).click();
+  await expect(page.getByRole("heading", { name: "New accounts: open" })).toBeVisible();
+  expect((await options()).allowsSignUps).toBe(true);
+  await page.getByRole("button", { name: "Close sign-ups" }).click();
+  await expect(page.getByRole("heading", { name: "New accounts: closed" })).toBeVisible();
+  expect((await options()).allowsSignUps).toBe(false);
+});

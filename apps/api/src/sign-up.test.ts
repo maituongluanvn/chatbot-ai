@@ -3,6 +3,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allowsSignUps, createAuth, signUpProblem } from "./auth";
 import worker from "./index";
+import { MAX_UPLOADS_A_DAY, mayUpload } from "./rate-limit";
 import { env, fetchWorker, ORIGIN, request, signIn } from "./test-chat";
 import type { Env } from "./types";
 
@@ -167,4 +168,73 @@ it("sends security headers with every answer of the API", async () => {
     expect(response.headers.get("Strict-Transport-Security")).toBeTruthy();
     expect(response.headers.get("X-Request-Id")).toBeTruthy();
   }
+});
+
+describe("Better Auth's own routes", () => {
+  const call = (method: string, path: string) =>
+    request(`/api/auth/${path}`, "mallory", {
+      method,
+      ...(method === "POST" && {
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "x".repeat(100_000), provider: "github" }),
+      }),
+    });
+
+  it("are missing when the app does not use them, however the path is written", async () => {
+    for (const path of [
+      "update-user",
+      "delete-user",
+      "link-social",
+      "sign-in/email",
+      "sign-in/social/",
+      "/sign-in/social",
+      "sign-in%2fsocial",
+      "SIGN-IN/social",
+      "admin/set-role",
+    ]) {
+      expect((await call("POST", path)).status, path).toBe(404);
+    }
+    expect((await call("GET", "list-accounts")).status).toBe(404);
+    const user = await env.DB.prepare("SELECT name FROM user WHERE id = 'mallory'").first();
+    expect(String(user?.name).length).toBeLessThan(100);
+  });
+
+  it("work when the app needs them", async () => {
+    const session = await call("GET", "get-session");
+    expect((await session.json<{ user: { id: string } }>()).user.id).toBe("mallory");
+    expect((await call("POST", "sign-out")).status).toBe(200);
+    const lost = await worker.fetch(
+      new Request(`${ORIGIN}/api/auth/callback/github?code=c&state=unknown`),
+      { ...env, ...github },
+      {} as ExecutionContext,
+    );
+    expect(lost.status).toBe(302);
+    expect(new URL(lost.headers.get("Location") ?? "", ORIGIN).pathname).toBe("/sign-in");
+  });
+});
+
+describe("limits for one user", () => {
+  const countOf = async (key: string) =>
+    (await env.DB.prepare("SELECT count FROM rate_limit WHERE key = ?").bind(key).first())?.count;
+
+  it("stops endless new chats, without a write for each refusal", async () => {
+    const create = (user: string) =>
+      request("/api/conversations", user, { method: "POST", body: "{}" });
+    const statuses = await Promise.all(Array.from({ length: 34 }, () => create("busy")));
+    expect(statuses.filter(({ status }) => status === 201)).toHaveLength(30);
+    expect(statuses.filter(({ status }) => status === 429)).toHaveLength(4);
+    expect(await countOf("create:busy")).toBe(30);
+    expect((await create("calm")).status).toBe(201);
+  });
+
+  it("stops uploads at the daily number, also when each minute is quiet", async () => {
+    await env.DB.prepare(
+      "INSERT INTO rate_limit (id, key, count, last_request) VALUES ('u', 'upload-day:busy', ?, ?)",
+    )
+      .bind(MAX_UPLOADS_A_DAY - 1, Date.now())
+      .run();
+    expect(await mayUpload(env, "busy")).toBe(true);
+    expect(await mayUpload(env, "busy")).toBe(false);
+    expect(await mayUpload(env, "calm")).toBe(true);
+  });
 });

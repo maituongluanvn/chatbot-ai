@@ -14,7 +14,7 @@ import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { verifyAccessJwt } from "./access";
-import { deleteAccount, exportAccount } from "./account";
+import { clearOldSessions, deleteAccount, exportAccount } from "./account";
 import { sendAlert } from "./alerts";
 import { allowsSignUps, createAuth, getAppOrigin, hasTurnstile, isBanned } from "./auth";
 import {
@@ -29,9 +29,10 @@ import {
   updateConversation,
 } from "./conversations";
 import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFile } from "./files";
+import { addSecurityHeaders } from "./headers";
 import { checkModels } from "./health";
 import { log } from "./log";
-import { clearOldRates, mayExport, mayUpload } from "./rate-limit";
+import { clearOldRates, mayCreate, mayExport, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
 import { cleanUsage } from "./usage";
@@ -45,14 +46,6 @@ interface AppEnv {
 }
 
 const app = new Hono<AppEnv>();
-
-/** For the API. The pages have theirs in apps/chat/public/_headers. */
-const API_HEADERS = {
-  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
-  "X-Content-Type-Options": "nosniff",
-  "Referrer-Policy": "no-referrer",
-  "Strict-Transport-Security": "max-age=31536000",
-};
 
 const notFound = (c: Context<AppEnv>) => c.json({ error: "Not found" }, 404);
 const invalid = (c: Context<AppEnv>) => c.json({ error: "Invalid request" }, 400);
@@ -77,10 +70,7 @@ app.use(async (c, next) => {
   // The response of a WebSocket upgrade cannot be changed.
   if (c.res.webSocket) return;
   c.header("X-Request-Id", c.var.requestId);
-  for (const [name, value] of Object.entries(API_HEADERS)) {
-    // A file has a policy of its own.
-    if (!c.res.headers.has(name)) c.header(name, value);
-  }
+  addSecurityHeaders(c);
 });
 
 // Cloudflare Access, until the public launch. A deploy without its settings stays closed.
@@ -129,9 +119,19 @@ app.get("/api/health", async (c) => {
   });
 });
 
-// The admin plugin also serves its API here. Admin routes belong only in AdminApi (rule 13).
-app.all("/api/auth/admin/*", notFound);
-app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+// Better Auth and its plugins serve many more routes, such as the admin plugin's (rule 13).
+// Only what the app uses gets through.
+const AUTH_ROUTES = new Set([
+  "GET /api/auth/get-session",
+  "GET /api/auth/callback/google",
+  "GET /api/auth/callback/github",
+  "POST /api/auth/sign-in/social",
+  "POST /api/auth/sign-out",
+]);
+
+app.all("/api/auth/*", async (c) => {
+  const { pathname } = new URL(c.req.url);
+  if (!AUTH_ROUTES.has(`${c.req.method} ${pathname}`)) return notFound(c);
   const { settings } = await loadModels(c.var.db);
   const canSignUp = allowsSignUps(c.env, settings);
   return createAuth(c.env, c.var.db, { canSignUp }).handler(c.req.raw);
@@ -175,6 +175,9 @@ app.use("/api/conversations/*", requireUser);
 
 app.post("/api/conversations", async (c) => {
   if (!CreateConversationSchema.safeParse(await readJson(c)).success) return invalid(c);
+  if (!(await mayCreate(c.env, c.var.userId))) {
+    return c.json({ error: "Too many new chats. Please try again later." }, 429);
+  }
   const conversation = await createConversation(c.var.db, c.var.userId);
   return conversation ? c.json(conversation, 201) : c.json({ error: "Unauthorized" }, 401);
 });
@@ -226,7 +229,7 @@ app.post("/api/conversations/:id/files", async (c) => {
   // Before the body is read, so nobody can make the Worker work for a chat that is not theirs.
   if (!(await isOwner(db, userId, conversationId))) return notFound(c);
   if (!(await mayUpload(c.env, userId))) {
-    return c.json({ error: "Too many files in a short time. Wait a minute and try again." }, 429);
+    return c.json({ error: "Too many files. Please try again later." }, 429);
   }
   try {
     const owner = { userId, conversationId };
@@ -289,6 +292,7 @@ async function runDaily(env: Env, db: AppEnv["Variables"]["db"]): Promise<void> 
     "files.unsent.removed": async () => ({ count: await removeUnsentFiles(db, env) }),
     "usage.cleaned": () => cleanUsage(env),
     "rates.cleaned": async () => ({ count: (await clearOldRates(env)).meta.changes }),
+    "sessions.cleaned": async () => ({ count: (await clearOldSessions(env)).meta.changes }),
     "models.checked": () => checkModels(db, env),
   };
   const failed: string[] = [];

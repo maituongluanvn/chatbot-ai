@@ -65,6 +65,8 @@
       },
       "vars": {
         "ENVIRONMENT": "production",
+        // "true" stops asking for Cloudflare Access. See docs/launch.md before changing it.
+        "IS_PUBLIC": "false",
         "APP_ORIGIN": "https://chat-staging.mailuan-aus.workers.dev",
         "AI_GATEWAY_ID": "chatbot-ai",
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",

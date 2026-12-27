@@ -2,7 +2,7 @@ import { test as anonymous } from "@playwright/test";
 import { expect, type Page, test } from "./signed-in";
 
 const sidebar = (page: Page) => page.getByRole("navigation", { name: "Chats" });
-const chats = (page: Page) => sidebar(page).getByRole("link");
+const chats = (page: Page) => sidebar(page).getByRole("list").getByRole("link");
 
 const startChat = async (page: Page) => {
   const before = page.url();

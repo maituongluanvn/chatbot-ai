@@ -72,6 +72,8 @@ export function createAuth(
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     socialProviders: { ...(google && { google }), ...(github && { github }) },
     account: { encryptOAuthTokens: true },
+    // For a callback that Better Auth cannot match to a sign-in, such as one opened twice.
+    onAPIError: { errorURL: `${getAppOrigin(env)}/sign-in` },
     // Only reached through the browser's own origin, so only this header is trusted.
     advanced: { ipAddress: { ipAddressHeaders: ["cf-connecting-ip"] } },
     rateLimit: {

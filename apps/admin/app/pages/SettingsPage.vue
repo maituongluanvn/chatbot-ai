@@ -109,7 +109,7 @@ async function save(change: UpdateSettings) {
   try {
     settings.value = await patchSettings(change);
     if ("systemPrompt" in change) systemPrompt.value = settings.value.systemPrompt;
-    notice.value = "Saved. It applies to the next message.";
+    notice.value = "allowsSignUps" in change ? "Saved." : "Saved. It applies to the next message.";
   } catch (cause) {
     error.value = messageOf(cause);
   } finally {
@@ -193,6 +193,28 @@ async function save(change: UpdateSettings) {
         Save
       </Button>
     </form>
+
+    <section aria-labelledby="sign-ups">
+      <h3 id="sign-ups" class="text-sm font-semibold text-ink">
+        New accounts: {{ settings.allowsSignUps ? "open" : "closed" }}
+      </h3>
+      <p class="mt-1 text-sm text-ink-muted">
+        {{
+          settings.allowsSignUps
+            ? "Anyone with a Google or GitHub account can join."
+            : "Only people who already have an account can sign in."
+        }}
+      </p>
+      <Button
+        variant="secondary"
+        size="sm"
+        class="mt-3"
+        :disabled="isSaving"
+        @click="save({ allowsSignUps: !settings.allowsSignUps })"
+      >
+        {{ settings.allowsSignUps ? "Close sign-ups" : "Open sign-ups" }}
+      </Button>
+    </section>
 
     <section aria-labelledby="alerts">
       <h3 id="alerts" class="text-sm font-semibold text-ink">Alerts</h3>

@@ -9,6 +9,8 @@ import {
   type FileLimits,
   type ModelOption,
   ModelOptionsSchema,
+  type SignInOptions,
+  SignInOptionsSchema,
   type UpdateConversation,
 } from "@chatbot-ai/shared";
 import { goToSignIn } from "./auth";
@@ -35,6 +37,37 @@ export async function fetchConversations(cursor: string | null, q = ""): Promise
 
 export async function fetchConversation(id: string): Promise<Conversation> {
   return ConversationSchema.parse(await read(await call(`/conversations/${id}`)));
+}
+
+export async function fetchSignInOptions(): Promise<SignInOptions> {
+  return SignInOptionsSchema.parse(await read(await call("/sign-in-options")));
+}
+
+/** Throws an Error whose message can be shown to the user. */
+async function expectOk(response: Response): Promise<Response> {
+  if (response.ok) return response;
+  const body = ErrorSchema.safeParse(await response.json().catch(() => undefined));
+  throw new Error(body.success ? body.data.error : "Something went wrong. Please try again.");
+}
+
+const offline = () => {
+  throw new Error("The server did not answer. Check your connection and try again.");
+};
+
+/** Saves the file through a link, as a click on one would. */
+export async function exportData(): Promise<void> {
+  const response = await expectOk(await call("/account/export").catch(offline));
+  const url = URL.createObjectURL(await response.blob());
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "my-chat-data.json";
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
+}
+
+export async function deleteAccount(email: string): Promise<void> {
+  const init = { method: "DELETE", body: JSON.stringify({ email }) };
+  await expectOk(await call("/account", init).catch(offline));
 }
 
 export async function fetchModels(): Promise<{ models: ModelOption[]; files: FileLimits }> {

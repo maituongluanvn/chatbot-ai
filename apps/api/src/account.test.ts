@@ -3,6 +3,7 @@ import { schema } from "@chatbot-ai/db/schema";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createConversation as createRow } from "./conversations";
+import worker from "./index";
 import { resetModels } from "./test-admin";
 import { createConversation, env, fetchWorker, openTab, request } from "./test-chat";
 import { settleUsage } from "./usage";
@@ -161,4 +162,15 @@ describe("deleting an account", () => {
     // A request that was already on its way must not leave a chat behind.
     expect(await createRow(db, "quick")).toBeNull();
   });
+});
+
+it("the daily job removes sessions that have ended, and no others", async () => {
+  await request("/api/models", "old-session");
+  await env.DB.prepare("UPDATE session SET expires_at = 1 WHERE user_id = 'old-session'").run();
+  await request("/api/models", "live-session");
+  await worker.scheduled({ cron: "17 3 * * *" } as ScheduledController, env);
+  const { results } = await env.DB.prepare(
+    "SELECT user_id FROM session WHERE user_id IN ('old-session', 'live-session')",
+  ).all();
+  expect(results).toEqual([{ user_id: "live-session" }]);
 });

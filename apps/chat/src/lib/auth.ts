@@ -27,15 +27,22 @@ export async function getUser(): Promise<User | null> {
 }
 
 /** Leaves for the provider's page. Resolves only when that did not work. */
-export async function signIn(provider: Provider, returnTo: string): Promise<string | null> {
-  const { error } = await client.signIn.social({
-    provider,
-    callbackURL: returnTo,
-    errorCallbackURL: "/sign-in",
-  });
+export async function signIn(
+  provider: Provider,
+  returnTo: string,
+  /** From Turnstile, when the site uses it. */
+  token: string | null,
+): Promise<string | null> {
+  const { error } = await client.signIn.social(
+    { provider, callbackURL: returnTo, errorCallbackURL: "/sign-in" },
+    token ? { headers: { "x-captcha-response": token } } : undefined,
+  );
   if (!error) return null;
   if (error.status === 404) return "This sign-in option is not set up here.";
   if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
+  if (error.status === 400 || error.status === 403) {
+    return "The security check did not pass. Please try again.";
+  }
   return "Sign-in did not start. Please try again.";
 }
 

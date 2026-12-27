@@ -5,10 +5,9 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M7 Public launch, on a branch that starts from M6.
-- **Branch:** `claude/m7-launch`.
-- **Next step:** Merge M6, then deploy it when the owner agrees. Then the owner sets the alert webhook and sends a test alert.
-- **Blocked by:** nothing.
+- **Milestone:** M7 Public launch. The code is done; what is left are the open boxes in `docs/launch.md`.
+- **Next step:** Deploy M6 and M7 when the owner agrees. The site stays behind Access (`IS_PUBLIC` is "false").
+- **Blocked by:** the owner, see "Waiting for the owner".
 
 ## Milestones
 
@@ -23,22 +22,22 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M3 Admin and model switching | in progress | #17, #18, #19 (merged) |
 | M4 Chat experience | done | #20 (merged) |
 | M5 Files | in progress | #21 (merged, deployed) |
-| M6 Limits and operations | in review | see the M6 pull request |
-| M7 Public launch | not started | |
+| M6 Limits and operations | in progress | #22 |
+| M7 Public launch | in progress | see the M7 pull request |
 
 ## Open tasks
 
-- M1 "Done when": the owner tested the deployed site on 2026-12-27 and reported that it works. The log of that session shows
-  one real answer from gpt-oss-120b.
 - M2 "Done when": still open. Production had only one account on 2026-12-27, so two accounts were not compared there. Seen
   to pass only locally, with seeded sessions.
 - M3 "Done when": an open chat used a new default in Docker (tests/e2e/admin.spec.ts), with the mock model, not deployed.
-- Only gpt-oss-120b has answered for real. Test Gemma and Qwen on the admin site before enabling them. DeepSeek and GLM
+- In chats only gpt-oss-120b has answered. Gemma passed its test on the admin site and is not enabled. DeepSeek and GLM
   need the Workers Paid plan or AI Gateway credits, says their docs page; the owner will upgrade later.
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
   All five sign-in secrets are set. The GitHub deploy workflow has not been tried.
 - The mock model wrote every title, edit and reasoning section so far. Check them with a real model on the deployed site.
 - M5 "Done when": not checked on the deployed site. On 2026-12-27 it had no file at all, in D1 or R2.
+- M6 "Done when": no alert has reached a real webhook. Real 410 and 429 answers of a model were only imitated.
+- M7 "Done when": closing sign-ups was seen in Docker only. No restore drill was done, because there is no staging.
 - PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
 - Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
 - On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
@@ -48,7 +47,9 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
-- A second account on the deployed chat site, for the M2 check.
+- A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
+- Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.
+- Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Replace the Google and GitHub client secrets, because the first ones were pasted into a chat.
 
@@ -56,6 +57,9 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: Only the five Better Auth routes that the app uses are open (`AUTH_ROUTES`). A new feature must add its own.
+- 2026-12-27: A deleted account's usage moves to the user "deleted", so the site's daily cost limit still counts it.
+- 2026-12-27: Sign-ups are off until an admin opens them, and a deployed site also needs Turnstile keys for that.
 - 2026-12-27: The owner put off the M5 live check (an image and a PDF with real models) to go on with M6 and M7.
 - 2026-12-27: A turn is reserved before its message is saved, with the key `conversation:request`, so a refusal changes
   nothing. The framework can repeat a turn after a restart; it then finds its reservation and does not count twice.
@@ -72,12 +76,10 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-27: Markdown becomes Vue elements from a parsed tree, with no HTML string and no sanitizer to keep up to date.
 - 2026-12-27: The owner wants a login page on the admin site: `admin` / `adminadmin` locally, and only a strong password when
   deployed. It replaces Access there. The chat site keeps Access. "No passwords" below is about the chat app.
-- 2026-12-27: M3 seeds gpt-oss-120b as the default with Gemma as its fallback, the reverse of the milestone file, because
-  only gpt-oss-120b has answered on this account. All other models start disabled, until a test passes.
 - 2026-12-27: Admin rules are conditions in the SQL of the write itself, and the audit row depends on changes(). A check
   before the write is only for the message: D1 has no transaction around both.
-- 2026-12-27: The default model is `@cf/openai/gpt-oss-120b`, because the account is on the Workers Free plan, which
-  refuses the earlier default, DeepSeek V4.1 Flash.
+- 2026-12-27: The default model is `@cf/openai/gpt-oss-120b` with Gemma as its fallback, because the Workers Free plan
+  refuses DeepSeek V4.1 Flash, the earlier default. Other models start disabled, until a test passes.
 - 2026-12-27: The owner wants one deployed environment, production, and no staging. Where a milestone says "staging",
   check it on the deployed site. Merging does not deploy; the workflow is started by hand.
 - 2026-12-27: The address is `chat-staging.mailuan-aus.workers.dev`, because the owner does not want to buy a domain now.
@@ -87,13 +89,10 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-26: Reload, reconnect and other tabs all use one path: ask the server for the running answer and replay it
   from its first chunk. Do not append other tabs' live chunks directly; that is how text gets lost or repeated.
 - 2026-12-26: `Chat` from @ai-sdk/vue is used as CLAUDE.md says, although 4.0.210 marks it deprecated for `useChat`.
-- 2026-12-26: pnpm everywhere, including Docker, as CLAUDE.md says. The version comes only
-  from packageManager in package.json. This replaces the earlier switch to npm.
-- 2026-12-26: The admin site is a separate app on its own hostname, so its API needs
-  no public address.
-- 2026-12-26: Claude reviews pull requests in its own workflow, claude-code-review.yml,
-  using the job's GITHUB_TOKEN so that it can comment but never push.
-  Mentioning `@claude` in a pull request (claude.yml) has the same limits.
+- 2026-12-26: pnpm everywhere, including Docker. The version comes only from packageManager in package.json.
+- 2026-12-26: The admin site is a separate app on its own hostname, so its API needs no public address.
+- 2026-12-26: Claude reviews pull requests in claude-code-review.yml with the job's GITHUB_TOKEN, so it can comment but
+  never push. Mentioning `@claude` in a pull request (claude.yml) has the same limits.
 - 2026-12-26: Sign-in uses Google and GitHub, with no passwords.
 - 2026-12-26: Project memory stays in plain files in this repository, with a session-start check, not in
   a memory server such as ai-memory. One person uses one agent here, so a server adds upkeep and no gain.

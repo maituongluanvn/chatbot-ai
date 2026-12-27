@@ -136,7 +136,7 @@ test("names a chat after the first answer, and finds it by title", async ({ page
   const search = page.getByRole("searchbox", { name: "Search chats" });
   await expect(search).toBeFocused();
   await page.keyboard.type("mock");
-  const links = page.getByRole("navigation", { name: "Chats" }).getByRole("link");
+  const links = page.getByRole("navigation", { name: "Chats" }).getByRole("list").getByRole("link");
   await expect(links).toHaveText(["Mock title"]);
   await search.fill("nothing like it");
   await expect(page.getByText("No chat has this in its title.")).toBeVisible();

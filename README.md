@@ -85,7 +85,9 @@ alerts, create a Slack or Discord webhook and set its address, which is a secret
 pnpm --filter api run set-alert-webhook
 ```
 
-What to do when something breaks is in [docs/runbook.md](docs/runbook.md).
+What to do when something breaks is in [docs/runbook.md](docs/runbook.md). How to open the site to everyone is in
+[docs/launch.md](docs/launch.md). New accounts are closed until an admin opens them in Settings, locally too; the
+sessions that the tests use do not need that.
 
 ### Available Commands
 
