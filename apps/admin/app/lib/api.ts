@@ -6,11 +6,18 @@ import {
   AdminModelsSchema,
   type AdminSettings,
   AdminSettingsSchema,
+  type AdminUser,
+  type AdminUserPage,
+  AdminUserPageSchema,
+  AdminUserSchema,
   type AuditPage,
   AuditPageSchema,
   type CreateModel,
   type UpdateModel,
   type UpdateSettings,
+  type UpdateUser,
+  type UsageReport,
+  UsageReportSchema,
 } from "@chatbot-ai/shared/admin";
 
 const UNREACHABLE = "The server did not answer. Check your connection and try again.";
@@ -60,6 +67,24 @@ export const patchSettings = async (change: UpdateSettings): Promise<AdminSettin
 
 export const fetchAudit = async (before: number | null): Promise<AuditPage> =>
   AuditPageSchema.parse(await call(`/audit${before ? `?before=${before}` : ""}`));
+
+export const sendTestAlert = async (): Promise<void> => {
+  await call("/alerts/test", "POST");
+};
+
+export const fetchUsage = async (days: number): Promise<UsageReport> =>
+  UsageReportSchema.parse(await call(`/usage?days=${days}`));
+
+export const fetchUsers = async (search: string, after: string | null): Promise<AdminUserPage> => {
+  const query = new URLSearchParams({ search, ...(after && { after }) });
+  return AdminUserPageSchema.parse(await call(`/users?${query}`));
+};
+
+export const patchUser = async (id: string, change: UpdateUser): Promise<AdminUser> =>
+  AdminUserSchema.parse(await call(`/users/${encodeURIComponent(id)}`, "PATCH", change));
+
+export const signOutUser = async (id: string): Promise<AdminUser> =>
+  AdminUserSchema.parse(await call(`/users/${encodeURIComponent(id)}/sessions`, "DELETE"));
 
 export const messageOf = (error: unknown): string =>
   error instanceof Error && error.name === "Error" ? error.message : "Something went wrong.";

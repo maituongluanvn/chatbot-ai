@@ -34,6 +34,7 @@ export function useConversation(
     status: computed(() => session.value.status.value),
     error: computed(() => session.value.error.value),
     isReconnecting: computed(() => session.value.isReconnecting.value),
+    unsent: computed(() => session.value.unsent.value),
     title: computed(() => session.value.title.value),
     send: (text: string, files?: FileInfo[]) => session.value.send(text, files),
     edit: (messageId: string, text: string) => session.value.edit(messageId, text),

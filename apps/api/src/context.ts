@@ -7,7 +7,7 @@ const encoder = new TextEncoder();
 // There is no tokenizer for every open model. Three bytes a token errs on the high side.
 export const BYTES_PER_TOKEN = 3;
 // Models scale an image down, so its size in bytes says little about its tokens.
-const IMAGE_TOKENS = 1500;
+export const IMAGE_TOKENS = 1500;
 
 const estimateTokens = ({ content }: ModelMessage): number => {
   const parts = typeof content === "string" ? [] : content;

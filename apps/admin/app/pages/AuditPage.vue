@@ -30,6 +30,11 @@ const ACTIONS: Record<string, string> = {
   "model.disable": "Disabled model",
   "model.test": "Tested model",
   "setting.edit": "Changed setting",
+  "user.ban": "Banned user",
+  "user.unban": "Unbanned user",
+  "user.role": "Changed role of user",
+  "user.quota": "Changed limits of user",
+  "user.sign-out": "Signed out user",
 };
 
 const show = (value: unknown) =>

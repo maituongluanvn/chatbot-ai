@@ -73,6 +73,7 @@ describe("the automatic title", () => {
     await vi.waitFor(() => expect(logger.error).toHaveBeenCalledOnce(), { timeout: 8000 });
     expect(logger.error).toHaveBeenCalledWith("chat.title.failed", {
       conversationId: id,
+      requestId: "r1",
       error: "Error",
     });
 

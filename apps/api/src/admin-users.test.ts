@@ -1,0 +1,212 @@
+import type { AdminUser, AdminUserPage, UsageReport } from "@chatbot-ai/shared/admin";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { adminApp } from "./admin-api";
+import { createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
+import { sendAlert } from "./alerts";
+import { ADMIN_ORIGIN, callAdmin, resetModels } from "./test-admin";
+import { createConversation, env, openTab, request, signIn } from "./test-chat";
+import { dayOf } from "./usage";
+
+const users = async (query = "") =>
+  (await callAdmin(`/users${query}`)).json<AdminUserPage>().then((page) => page.users);
+const find = async (id: string) => (await users(`?search=${id}@`))[0] as AdminUser;
+const change = (id: string, body: unknown) => callAdmin(`/users/${id}`, "PATCH", body);
+const actions = async () =>
+  (
+    await env.DB.prepare("SELECT action FROM admin_audit ORDER BY id").all<{ action: string }>()
+  ).results.map(({ action }) => action);
+
+beforeEach(async () => {
+  await resetModels();
+  await env.DB.batch(["DELETE FROM session", "DELETE FROM user"].map((sql) => env.DB.prepare(sql)));
+  for (const id of ["ann", "bea", "cat"]) await signIn(id);
+});
+
+describe("the list of users", () => {
+  it("searches names and addresses, and goes on after the last one shown", async () => {
+    expect((await users()).map(({ id }) => id)).toEqual(["ann", "bea", "cat"]);
+    expect((await users("?search=BEA")).map(({ id }) => id)).toEqual(["bea"]);
+    expect(await users("?search=%25")).toEqual([]);
+    const first = await (await callAdmin("/users?limit=2")).json<AdminUserPage>();
+    expect(first.nextAfter).toBe("bea");
+    expect((await users("?limit=2&after=bea")).map(({ id }) => id)).toEqual(["cat"]);
+  });
+});
+
+describe("banning", () => {
+  it("ends the user's sessions and open chats, and no one else's", async () => {
+    const id = await createConversation("ann");
+    const tab = await openTab(id, "ann");
+    expect((await change("ann", { isBanned: true })).status).toBe(200);
+    expect(await find("ann")).toMatchObject({ isBanned: true, sessions: 0 });
+    expect((await find("bea")).sessions).toBe(1);
+
+    tab.send("r1", "Hello");
+    expect((await tab.waitForEnd("r1")).error).toBe(true);
+    expect((await request("/api/conversations", "ann")).status).toBe(403);
+
+    await change("ann", { isBanned: false });
+    expect((await request("/api/conversations", "ann")).status).toBe(200);
+    expect(await actions()).toEqual(["user.ban", "user.unban"]);
+  });
+});
+
+describe("the last admin", () => {
+  it("cannot lose the role or be banned, until there is another", async () => {
+    await change("ann", { role: "admin" });
+    for (const body of [{ role: "user" }, { isBanned: true }]) {
+      const response = await change("ann", body);
+      expect(response.status).toBe(409);
+      expect((await response.json<{ error: string }>()).error).toContain("last admin");
+    }
+    expect(await find("ann")).toMatchObject({ role: "admin", isBanned: false, sessions: 1 });
+    expect(await actions()).toEqual(["user.role"]);
+
+    await change("bea", { role: "admin" });
+    expect((await change("ann", { role: "user" })).status).toBe(200);
+  });
+
+  it("does not count a banned admin as another, and survives two removals at once", async () => {
+    await change("ann", { role: "admin" });
+    await change("bea", { role: "admin" });
+    const results = await Promise.all([
+      change("ann", { role: "user" }),
+      change("bea", { isBanned: true }),
+    ]);
+    expect(results.map(({ status }) => status).sort()).toEqual([200, 409]);
+  });
+});
+
+describe("limits and sessions", () => {
+  it("sets a user's own limits and takes them away again", async () => {
+    await change("ann", { dailyMessages: 5, dailyTokens: null });
+    expect(await find("ann")).toMatchObject({ dailyMessages: 5, dailyTokens: null });
+    await change("ann", { dailyMessages: null, dailyTokens: null });
+    expect((await find("ann")).dailyMessages).toBeNull();
+  });
+
+  it("signs a user out, which also stops a chat that is open", async () => {
+    const tab = await openTab(await createConversation("ann"), "ann");
+    expect((await callAdmin("/users/ann/sessions", "DELETE")).status).toBe(200);
+    tab.send("r1", "Hello");
+    expect((await tab.waitForEnd("r1")).error).toBe(true);
+  });
+
+  it("refuses unknown users and values", async () => {
+    expect((await change("nobody", { role: "admin" })).status).toBe(404);
+    expect((await callAdmin("/users/nobody/sessions", "DELETE")).status).toBe(404);
+    for (const body of [
+      {},
+      { role: "owner" },
+      { role: "admin", isBanned: false },
+      { dailyMessages: -1, dailyTokens: null },
+      { dailyMessages: 1 },
+      { email: "x@example.test" },
+    ]) {
+      expect((await change("ann", body)).status, JSON.stringify(body)).toBe(400);
+    }
+  });
+});
+
+describe("the usage report", () => {
+  it("adds up days, models and users, and shows days without usage", async () => {
+    const today = dayOf(Date.now());
+    const old = dayOf(Date.now() - 6 * 24 * 60 * 60 * 1000);
+    const tooOld = dayOf(Date.now() - 7 * 24 * 60 * 60 * 1000);
+    const add = (day: string, user: string, model: string) =>
+      env.DB.prepare("INSERT INTO usage_daily VALUES (?, ?, ?, 2, 1, 100, 500000)")
+        .bind(day, user, model)
+        .run();
+    await add(today, "ann", "gpt-oss-120b");
+    await add(today, "bea", "qwen3.8-27b");
+    await add(old, "ann", "gpt-oss-120b");
+    await add(old, "gone", "gpt-oss-120b");
+    await add(tooOld, "ann", "gpt-oss-120b");
+
+    const report = await (await callAdmin("/usage?days=7")).json<UsageReport>();
+    expect(report.days).toHaveLength(7);
+    expect(report.days[0]).toEqual({ day: old, messages: 4, failures: 2, tokens: 200, costUsd: 1 });
+    expect(report.days[1].messages).toBe(0);
+    expect(report.models.map(({ label, messages }) => [label, messages])).toEqual([
+      ["GPT-OSS 120B", 6],
+      ["Qwen 3.8 27B", 2],
+    ]);
+    expect(report.users.map(({ label, costUsd }) => [label, costUsd])).toEqual(
+      expect.arrayContaining([
+        ["ann", 1],
+        ["bea", 0.5],
+        ["Deleted user", 0.5],
+      ]),
+    );
+    expect(report.otherUsers).toMatchObject({ count: 0, messages: 0 });
+    expect(report.today).toEqual({ costUsd: 1, reservedUsd: 0, limitUsd: 2 });
+    expect((await callAdmin("/usage?days=8")).status).toBe(400);
+  });
+
+  it("puts users outside the top ten together", async () => {
+    await env.DB.batch(
+      Array.from({ length: 12 }, (_, index) =>
+        env.DB.prepare("INSERT INTO usage_daily VALUES (?, ?, 'm', 1, 0, 10, 100)").bind(
+          dayOf(Date.now()),
+          `user-${index}`,
+        ),
+      ),
+    );
+    const report = await (await callAdmin("/usage")).json<UsageReport>();
+    expect(report.users).toHaveLength(10);
+    expect(report.otherUsers).toMatchObject({ count: 2, messages: 2, tokens: 20 });
+  });
+});
+
+describe("alerts", () => {
+  const withFetch = async <T>(respond: () => Promise<Response>, run: () => Promise<T>) => {
+    const fetch = vi.spyOn(globalThis, "fetch").mockImplementation(respond);
+    try {
+      return { result: await run(), calls: fetch.mock.calls };
+    } finally {
+      fetch.mockRestore();
+    }
+  };
+  const hook = { ALERT_WEBHOOK_URL: "https://hooks.example/secret" };
+
+  it("go to the webhook, and a failure there does no harm", async () => {
+    const sent = await withFetch(
+      async () => new Response(null, { status: 204 }),
+      () => sendAlert(hook, "Problem"),
+    );
+    expect(sent.result).toBe(true);
+    expect(sent.calls[0][0]).toBe(hook.ALERT_WEBHOOK_URL);
+    expect(JSON.parse(sent.calls[0][1]?.body as string)).toEqual({
+      text: "Problem",
+      content: "Problem",
+    });
+    const failed = await withFetch(
+      () => Promise.reject(new Error("offline")),
+      () => sendAlert(hook, "Problem"),
+    );
+    expect(failed.result).toBe(false);
+    expect(await sendAlert({}, "Problem")).toBe(false);
+  });
+
+  it("can be tested from the admin site, which never shows the address", async () => {
+    expect((await callAdmin("/alerts/test", "POST")).status).toBe(409);
+    const headers = {
+      Origin: ADMIN_ORIGIN,
+      Cookie: `admin_session=${await createAdminSession(env, LOCAL_ADMIN_PASSWORD)}`,
+    };
+    const call = (path: string, method: string) =>
+      adminApp.request(
+        `${ADMIN_ORIGIN}/api/admin${path}`,
+        { method, headers },
+        { ...env, ...hook },
+      );
+    const { result } = await withFetch(
+      async () => new Response(null, { status: 204 }),
+      async () => call("/alerts/test", "POST"),
+    );
+    expect(result.status).toBe(204);
+    const settings = await (await call("/settings", "GET")).text();
+    expect(settings).toContain('"hasAlertWebhook":true');
+    expect(settings).not.toContain("hooks.example");
+  });
+});

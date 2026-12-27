@@ -1,6 +1,7 @@
 import type { LanguageModelV4 } from "@ai-sdk/provider";
 import { type ChatMessage, MAX_TITLE_LENGTH } from "@chatbot-ai/shared/schemas";
 import { generateText } from "ai";
+import type { Tokens } from "./usage";
 
 const TIMEOUT_MS = 20_000;
 // Enough for a model that reasons first.
@@ -20,11 +21,14 @@ const excerpt = (message?: ChatMessage): string =>
     .join("")
     .slice(0, EXCERPT_LENGTH);
 
-/** Returns an empty string when the model gave nothing to use. */
-export async function writeTitle(model: LanguageModelV4, messages: ChatMessage[]): Promise<string> {
+/** The title is an empty string when the model gave nothing to use. */
+export async function writeTitle(
+  model: LanguageModelV4,
+  messages: ChatMessage[],
+): Promise<{ title: string; tokens: Tokens }> {
   const question = excerpt(messages.find(({ role }) => role === "user"));
   const answer = excerpt(messages.find(({ role }) => role === "assistant"));
-  const { text } = await generateText({
+  const { text, usage } = await generateText({
     model,
     instructions: INSTRUCTIONS,
     prompt: `User: ${question}\n\nAssistant: ${answer}`,
@@ -32,10 +36,11 @@ export async function writeTitle(model: LanguageModelV4, messages: ChatMessage[]
     maxRetries: 1,
     abortSignal: AbortSignal.timeout(TIMEOUT_MS),
   });
-  return text
+  const title = text
     .replace(/\s+/g, " ")
     .trim()
     .replace(/^["'“”*#\s]+|["'“”*.\s]+$/g, "")
     .slice(0, MAX_TITLE_LENGTH)
     .trim();
+  return { title, tokens: { input: usage.inputTokens ?? 0, output: usage.outputTokens ?? 0 } };
 }

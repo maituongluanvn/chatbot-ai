@@ -22,6 +22,11 @@ const ROUTES = [
   ["GET", "/settings"],
   ["PATCH", "/settings"],
   ["GET", "/audit"],
+  ["GET", "/usage"],
+  ["GET", "/users"],
+  ["PATCH", "/users/alice"],
+  ["DELETE", "/users/alice/sessions"],
+  ["POST", "/alerts/test"],
   ["GET", "/nothing-here"],
 ] as const;
 

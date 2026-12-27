@@ -76,6 +76,17 @@ signs everyone out.
 pnpm --filter api run set-admin-password
 ```
 
+### Alerts and limits
+
+The admin site has the daily limits for messages, tokens and cost, and shows usage by day, model and user. To receive
+alerts, create a Slack or Discord webhook and set its address, which is a secret:
+
+```bash
+pnpm --filter api run set-alert-webhook
+```
+
+What to do when something breaks is in [docs/runbook.md](docs/runbook.md).
+
 ### Available Commands
 
 ```bash

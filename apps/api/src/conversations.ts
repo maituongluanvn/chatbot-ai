@@ -8,6 +8,7 @@ import { getAgentByName } from "agents";
 import { and, desc, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { deleteFiles } from "./files";
+import { log } from "./log";
 import { DEFAULT_MODEL_ID } from "./models";
 import type { Env } from "./types";
 
@@ -163,7 +164,7 @@ export async function retryDeletes(
       await finishDelete(db, env, id);
     } catch (error) {
       failed += 1;
-      console.error("conversation.delete.failed", {
+      log.error("conversation.delete.failed", {
         conversationId: id,
         error: error instanceof Error ? error.name : typeof error,
       });

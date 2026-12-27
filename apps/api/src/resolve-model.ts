@@ -6,7 +6,7 @@ import { DEFAULT_MODEL_ID, ModelSetupError } from "./models";
 
 export type Db = DrizzleD1Database<typeof schema>;
 export type ModelRow = typeof models.$inferSelect;
-type SettingKey = typeof settings.$inferSelect.key;
+export type SettingValues = Partial<Record<typeof settings.$inferSelect.key, string>>;
 
 /** Every model and setting, read together so that they agree with each other. */
 export async function loadModels(db: Db) {
@@ -14,14 +14,14 @@ export async function loadModels(db: Db) {
     db.select().from(models).orderBy(asc(models.label)),
     db.select({ key: settings.key, value: settings.value }).from(settings),
   ]);
-  const values: Partial<Record<SettingKey, string>> = Object.fromEntries(
+  const values: SettingValues = Object.fromEntries(
     settingRows.map(({ key, value }) => [key, value]),
   );
   return { rows, settings: values };
 }
 
 /** The limits for uploads, with the defaults that hold until an admin changes them. */
-export const fileLimits = (values: Partial<Record<SettingKey, string>>): FileLimits => ({
+export const fileLimits = (values: SettingValues): FileLimits => ({
   maxFileMb: Number(values.max_file_mb ?? 10),
   maxFilesPerMessage: Number(values.max_files_per_message ?? 5),
 });
@@ -30,7 +30,7 @@ export const findModel = async (db: Db, id: string): Promise<ModelRow | undefine
   db.select().from(models).where(eq(models.id, id)).get();
 
 /** The fallbacks that would be tried after a model, in order. Stops at a loop. */
-function followFallbacks(rows: ModelRow[], first: ModelRow): ModelRow[] {
+export function followFallbacks(rows: ModelRow[], first: ModelRow): ModelRow[] {
   const chain: ModelRow[] = [];
   let next = rows.find(({ id }) => id === first.fallbackModelId);
   while (next && next.id !== first.id && !chain.includes(next)) {
@@ -63,6 +63,7 @@ export interface ResolvedModel {
   /** The label of the conversation's own model, when it is turned off. */
   unavailableModel?: string;
   systemPrompt?: string;
+  settings: SettingValues;
   /** Set when the messages hold an image and this model cannot read it. */
   imageProblem?: string;
 }
@@ -98,5 +99,6 @@ export async function resolveModel(
     ),
     unavailableModel: pinned && !pinned.enabled ? pinned.label : undefined,
     systemPrompt: values.system_prompt || undefined,
+    settings: values,
   };
 }
