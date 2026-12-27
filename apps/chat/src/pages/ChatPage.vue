@@ -6,6 +6,7 @@ import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
 import { goToSignIn } from "../lib/auth";
 import { useConversations } from "../lib/use-conversations";
+import { useModels } from "../lib/use-models";
 import { useOnline } from "../lib/use-online";
 import { useStickToBottom } from "../lib/use-stick-to-bottom";
 
@@ -14,6 +15,7 @@ const { messages, status, error, isReconnecting, unsent, title, send, edit, rege
   useConversation(() => props.id);
 const { touch, applyTitle } = useConversations();
 const isOnline = useOnline();
+const { load: loadModels } = useModels();
 
 const scroller = useTemplateRef<HTMLElement>("scroller");
 const content = useTemplateRef<HTMLElement>("content");
@@ -50,6 +52,8 @@ watch(status, (value, before) => {
   if (value === "signed-out") goToSignIn();
   if (value === "ready" && before === "streaming") announcement.value = "The answer is complete.";
   else if (value !== "ready") announcement.value = "";
+  // The answer may have come from a new default, which the model menu should name.
+  if (before === "thinking" || before === "streaming") loadModels();
 });
 watch(title, (value) => value && applyTitle(props.id, value));
 
