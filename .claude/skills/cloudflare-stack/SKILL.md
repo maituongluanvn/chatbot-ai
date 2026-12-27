@@ -20,6 +20,9 @@ something here does not match what you see, then correct this file.
   model's own page and the Workers AI changelog.
 - DeepSeek V4.1 Flash and GLM-5.3 allow 20 requests a minute for the whole account, or
   50 with prepaid AI Gateway credits.
+- The Workers Free plan refuses some models with 403 and code 5035. `createAI` reports only `code: "auth"`; the number
+  is in `error.data.internalCode` (agents 0.38).
+- Without `maxOutputTokens`, Workers AI stops an answer at 256 tokens, reasoning included, with finish reason `length`.
 - GLM-5.3 and Qwen 3.8 use their highest reasoning effort by default. Set it explicitly.
 
 ## Agents and Durable Objects
