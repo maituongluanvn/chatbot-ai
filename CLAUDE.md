@@ -20,8 +20,9 @@ Workers AI. Every model call goes through Cloudflare AI Gateway.
 
 # Layout
 apps/chat        Vue chat app. Static build, served by apps/api.
-apps/admin       Vue admin app and a small Worker: verifies Access, serves the
-                 app, forwards /api/* to AdminApi through a service binding
+apps/admin       Vue admin app and a small Worker: serves the app and
+                 forwards /api/* to AdminApi through a service binding. AdminApi
+                 checks the admin login
 apps/api         The API Worker: public Hono routes, ChatAgent, the AdminApi
                  entrypoint, scheduled jobs
 packages/db      Drizzle schema and D1 migrations

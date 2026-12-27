@@ -5,11 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M3 Admin and model switching. The code is done; its "Done when" check needs the admin site deployed.
-- **Branch:** none open once the admin deploy change is merged.
-- **Next step:** Deploy the API and the admin app, make the owner's account an admin (`make-admin`), test a second model on
-  the admin site, and switch the default with a chat open.
-- **Blocked by:** the owner's approval to deploy.
+- **Milestone:** M3 Admin and model switching. The code is done; its "Done when" check needs the deployed site.
+- **Branch:** none open once the admin login change is merged.
+- **Next step:** Deploy, then on the admin site test a second model, enable it and make it the default with a chat open.
+- **Blocked by:** the owner setting the admin password (`pnpm --filter api run set-admin-password`).
 
 ## Milestones
 
@@ -21,7 +20,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | done | #6, #7, #9, #12 (merged) |
 | M2 Accounts and chat list | in progress | #14 (merged) |
-| M3 Admin and model switching | in progress | #17 (merged) |
+| M3 Admin and model switching | in progress | #17, #18 (merged) |
 | M4 Chat experience | not started | |
 | M5 Files | not started | |
 | M6 Limits and operations | not started | |
@@ -46,7 +45,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
-- The admin site's Access application must let in the same email as the owner's chat account: AdminApi matches the two.
 - A second account on the deployed chat site, for the M2 check.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Replace the Google and GitHub client secrets, because the first ones were pasted into a chat.
@@ -55,6 +53,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: The owner wants a login page on the admin site: `admin` / `adminadmin` locally, and only a strong password when
+  deployed. It replaces Access there. The chat site keeps Access. "No passwords" below is about the chat app.
 - 2026-12-27: M3 seeds gpt-oss-120b as the default with Gemma as its fallback, the reverse of the milestone file, because
   only gpt-oss-120b has answered on this account. All other models start disabled, until a test passes.
 - 2026-12-27: Admin rules are conditions in the SQL of the write itself, and the audit row depends on changes(). A check

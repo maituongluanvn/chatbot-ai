@@ -30,7 +30,8 @@ export function getAppOrigin(env: AuthEnv): string {
   return `http://localhost:${env.CHAT_PORT || 5173}`;
 }
 
-function getSecret(env: AuthEnv): string {
+/** Signs cookies. A deployed Worker needs a secret of its own. */
+export function getSecret(env: AuthEnv): string {
   if (env.ENVIRONMENT === "local") return env.BETTER_AUTH_SECRET || LOCAL_AUTH_SECRET;
   if (!env.BETTER_AUTH_SECRET || env.BETTER_AUTH_SECRET === LOCAL_AUTH_SECRET) {
     throw new AuthSetupError("BETTER_AUTH_SECRET is missing");

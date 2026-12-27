@@ -63,15 +63,18 @@ browser's developer tools (Application, then Cookies) and reload.
 To use real sign-in, create an OAuth app, set its ID and secret in `.env`, and restart. The redirect
 URLs are `http://localhost:5173/api/auth/callback/google` and `.../callback/github`.
 
-### The first admin
+### The admin site
 
-After that person has signed in once:
+Open `http://localhost:5174` and sign in as `admin` with the password `adminadmin`. To use another
+password locally, set `ADMIN_PASSWORD` in `.env` and restart.
+
+A deployed site refuses `adminadmin` and any password shorter than 16 characters. Set its password with
+the command below, which asks for it without showing it. Run it again to change the password: that also
+signs everyone out.
 
 ```bash
-pnpm --filter api run make-admin someone@example.com production
+pnpm --filter api run set-admin-password
 ```
-
-It works only while there is no admin. For the local database, use `local` and run it in the container.
 
 ### Available Commands
 
@@ -109,4 +112,5 @@ these secrets with `wrangler secret put <name> --env production` in `apps/api`: 
 `GITHUB_CLIENT_SECRET`. The OAuth redirect URLs are `<APP_ORIGIN>/api/auth/callback/google` and
 `<APP_ORIGIN>/api/auth/callback/github`.
 
-Requires Cloudflare Access configuration for both chat and admin applications.
+The chat site needs a Cloudflare Access application. The admin site does not use Access: set its password
+as described in "The admin site", and its address as `ADMIN_ORIGIN` in `apps/api/wrangler.jsonc`.

@@ -2,6 +2,12 @@ import { z } from "zod";
 
 /** What AdminApi and the admin app send each other. */
 
+export const AdminLoginSchema = z
+  .object({ username: z.string().min(1).max(100), password: z.string().min(1).max(200) })
+  .strict();
+
+export type AdminLogin = z.infer<typeof AdminLoginSchema>;
+
 export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
 
 export const MAX_SYSTEM_PROMPT_LENGTH = 8000;

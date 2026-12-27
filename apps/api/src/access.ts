@@ -6,8 +6,8 @@ interface AccessConfig {
 }
 
 /**
- * The outer gate of a deployed site. Returns the token's claims, or null when it is not
- * valid. The chat app takes the user from their session instead, the admin app from here.
+ * The outer gate of the deployed chat site. Returns the token's claims, or null when it is
+ * not valid. Who the user is comes from their session instead.
  */
 export async function verifyAccessJwt(
   token: string | undefined,

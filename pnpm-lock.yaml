@@ -300,9 +300,6 @@ importers:
       '@vitejs/plugin-vue':
         specifier: 'catalog:'
         version: 6.1.2(vite@8.4.6(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.16)(yaml@2.9.1))(vue@3.5.48(typescript@6.0.3))
-      jose:
-        specifier: 'catalog:'
-        version: 6.3.1
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -461,9 +458,6 @@ importers:
       ai:
         specifier: 'catalog:'
         version: 7.1.20(zod@4.6.7)
-      jose:
-        specifier: 'catalog:'
-        version: 6.3.1
       vue:
         specifier: 'catalog:'
         version: 3.5.48(typescript@6.0.3)

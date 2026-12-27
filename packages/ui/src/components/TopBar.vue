@@ -7,7 +7,8 @@ defineProps<TopBarProps>();
 </script>
 
 <template>
-  <div class="bg-canvas border-b border-hairline px-4 py-3">
-    <h1 class="text-lg font-semibold text-ink">{{ title }}</h1>
+  <div class="flex min-h-14 items-center gap-2 border-b border-hairline bg-canvas px-4">
+    <h1 class="mr-auto text-lg font-semibold text-ink">{{ title }}</h1>
+    <slot />
   </div>
 </template>
