@@ -17,7 +17,8 @@ const partialAnswer: LanguageModelV4StreamPart[] = [
 
 describe("ChatAgent", () => {
   let id: string;
-  const logger = { info: vi.fn(), error: vi.fn() };
+  const createLogger = () => ({ info: vi.fn(), error: vi.fn() });
+  let logger = createLogger();
 
   const summary = async () =>
     (await savedMessages(id)).map((message) => [message.role, textOf(message)]);
@@ -32,7 +33,9 @@ describe("ChatAgent", () => {
     });
 
   beforeEach(async () => {
-    vi.clearAllMocks();
+    // A new one for each test: the title of the last answer is written in the background, and can
+    // still fail and log after its test has ended.
+    logger = createLogger();
     id = await createConversation();
     await withAgent(id, (agent) => {
       agent.logger = logger;

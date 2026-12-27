@@ -42,7 +42,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - M8 "Done when": seen with the mock only. With a real token, confirm that "Workers AI Read" is enough, that the model
   list loads, and that `explainProbe` in `connection.ts` names the right value (codes 2001 and 7003 are not in a doc).
 - M9 "Done when": one person of each role signing in was seen locally only, not on the deployed site.
-- API test "logs which setting is missing" sometimes gets two error logs, so CI can fail. Cause unknown.
 - PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
 - Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
 - On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
