@@ -6,8 +6,8 @@ instead of adding to it. Git history holds the details.
 ## Now
 
 - **Milestone:** M8 Admin upgrade, code done. What is open in M2 to M8 are live checks, below and in `docs/launch.md`.
-- **Next step:** Deploy the gateway URL change when the owner agrees. M8 itself is deployed. `IS_PUBLIC` stays "false".
-- **Blocked by:** the owner's answer about the deploy, and a real gateway and token for the M8 "Done when" check.
+- **Next step:** The owner saves a real gateway URL and token on the deployed Connection page. `IS_PUBLIC` stays "false".
+- **Blocked by:** that real gateway and token, for the M8 "Done when" check.
 
 ## Milestones
 
@@ -41,6 +41,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - M7 "Done when": closing sign-ups was seen in Docker only. No restore drill was done, because there is no staging.
 - M8 "Done when": seen with the mock only. With a real token, confirm that "Workers AI Read" is enough, that the model
   list loads, and that `explainProbe` in `connection.ts` names the right value (codes 2001 and 7003 are not in a doc).
+- The API test "logs which setting is missing" sometimes sees two error logs instead of one. It failed twice in CI and
+  once in 8 full local runs. The cause is not known.
 - PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
 - Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
 - On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
@@ -48,7 +50,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Waiting for the owner
 
-- For M8: a real gateway URL and token on the Connection page, after the deploy of the URL field.
+- For M8: a real gateway URL and token on the Connection page.
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
 - Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.
