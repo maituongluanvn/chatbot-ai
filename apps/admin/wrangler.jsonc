@@ -26,6 +26,7 @@
     },
     "production": {
       "name": "admin-production",
+      "workers_dev": true,
       "preview_urls": false,
       "services": [
         {
@@ -34,11 +35,11 @@
           "entrypoint": "AdminApi"
         }
       ],
-      // Closed until ADMIN_POLICY_AUD is added, here and in apps/api, from the admin
-      // hostname's own Access application.
       "vars": {
         "ENVIRONMENT": "production",
-        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com"
+        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
+        // The same value as in apps/api, which checks the token again.
+        "ADMIN_POLICY_AUD": "595a54314812cace2e9656a7482f475a7213f2cabc6d1c5a302dbeda42d40d81"
       }
     }
   }

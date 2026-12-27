@@ -17,6 +17,11 @@
       "dependsOn": ["build"],
       "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]
     },
+    "admin#deploy:production": {
+      "cache": false,
+      "dependsOn": ["build", "api#deploy:production"],
+      "env": ["CLOUDFLARE_API_TOKEN", "CLOUDFLARE_ACCOUNT_ID"]
+    },
     "dev": {
       "cache": false,
       "persistent": true,
