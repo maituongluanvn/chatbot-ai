@@ -49,8 +49,8 @@
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "chatbot-ai-staging",
-          "database_id": "a140e321-2e48-40d7-a089-9b26f79885ae",
+          "database_name": "chatbot-ai",
+          "database_id": "6f5f8b56-3b9f-4da4-afb5-63bdc847850a",
           "migrations_dir": "../../packages/db/migrations"
         }
       ],

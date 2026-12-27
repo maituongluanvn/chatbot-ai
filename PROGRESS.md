@@ -7,9 +7,8 @@ instead of adding to it. Git history holds the details.
 
 - **Milestone:** M2 Accounts and chat list. The code is done; its "Done when" check needs the deployed site, like M1's.
 - **Branch:** claude/single-production, for the deploy configuration.
-- **Next step:** Make the first production deploy, with the owner's approval. Then set up Google and GitHub sign-in and
-  check M1 and M2 there, before M3.
-- **Blocked by:** the approval, then the owner's OAuth apps (see "Waiting for the owner").
+- **Next step:** Set up GitHub and Google sign-in in production, then check M1 and M2 there, before M3.
+- **Blocked by:** the owner's OAuth apps (see "Waiting for the owner").
 
 ## Milestones
 
@@ -34,7 +33,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
   sessions. No real Google or GitHub sign-in has been tried yet.
 - No real model has answered yet: every check used the mock. If one fails, `chat.turn.failed` in the dev log gives
   the missing setting or the HTTP status.
-- `pnpm run deploy:production` applies the D1 migrations and deploys the API, but has only been dry-run.
+- Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
+  `BETTER_AUTH_SECRET` is not set yet, so signing in cannot work. The GitHub deploy workflow has not been tried.
 - The deploy leaves out the admin app on purpose, until its Worker verifies Access.
 - axe is not installed, so no accessibility scan was run on the M2 screens (M4 adds it).
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
