@@ -272,7 +272,7 @@ describe("a message with files", () => {
     tab.send("r1", "", message("m1", "What is it?", image));
     expect(await tab.waitForEnd("r1")).toMatchObject({
       error: true,
-      body: "GPT-OSS 120B cannot read images. Choose Gemma 4 26B.",
+      body: "GPT-OSS 120B cannot read images. Choose Gemma 4 26B or Qwen 3.8 27B.",
     });
     expect(await savedMessages(id)).toEqual([]);
     expect(await statusOf(image.id)).toBe("ready");

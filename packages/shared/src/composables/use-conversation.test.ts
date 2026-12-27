@@ -196,6 +196,37 @@ describe("useConversation", () => {
     expect(chat.error.value).toBe("The message was not accepted.");
   });
 
+  const file = {
+    id: crypto.randomUUID(),
+    name: "a.png",
+    mime: "image/png" as const,
+    size: 3,
+  };
+
+  it("sends files without text, and keeps them when the message is edited", async () => {
+    stored = [
+      { id: "u1", role: "user", parts: [{ type: "data-file", data: file }] },
+      message("a1", "assistant", "A cat"),
+    ];
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    chat.edit("u1", "What is it?");
+    const body = bodyOf(socket, await requestId(socket));
+    expect(body.messages[0].parts).toEqual([
+      { type: "data-file", data: file },
+      { type: "text", text: "What is it?" },
+    ]);
+  });
+
+  it("takes back a message that the server refuses", async () => {
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    expect(chat.send("", [file])).toBe(true);
+    socket.end(await requestId(socket), "This model cannot read images.");
+    await vi.waitFor(() => expect(chat.messages.value).toEqual([]));
+    expect(chat.error.value).toBe("This model cannot read images.");
+  });
+
   it("changes nothing while an answer is written", async () => {
     stored = conversation;
     const chat = await open();

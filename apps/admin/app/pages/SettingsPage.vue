@@ -5,6 +5,7 @@ import {
   MAX_SYSTEM_PROMPT_LENGTH,
   type UpdateSettings,
 } from "@chatbot-ai/shared/admin";
+import { MAX_FILES } from "@chatbot-ai/shared/schemas";
 import { Button, Field, Select, Textarea } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
 import { fetchModels, fetchSettings, messageOf, patchSettings } from "../lib/api";
@@ -40,6 +41,12 @@ const titleModels = computed(() => {
   ];
 });
 
+const sizes = [1, 2, 5, 10, 15, 20].map((mb) => ({ value: String(mb), label: `${mb} MB` }));
+const counts = Array.from({ length: MAX_FILES }, (_, index) => ({
+  value: String(index + 1),
+  label: String(index + 1),
+}));
+
 const isPromptChanged = computed(() => systemPrompt.value.trim() !== settings.value?.systemPrompt);
 
 async function save(change: UpdateSettings) {
@@ -70,13 +77,29 @@ async function save(change: UpdateSettings) {
   <p v-if="!settings && !error" role="status" class="text-ink-muted">Loading...</p>
 
   <div v-if="settings" class="max-w-2xl space-y-6">
-    <Field label="Title model" hint="Will name new chats in a later version.">
+    <Field label="Title model" hint="Names new chats after the first answer.">
       <Select
         :key="String(settings.titleModelId)"
         :model-value="settings.titleModelId ?? ''"
         :options="titleModels"
         :disabled="isSaving"
         @update:model-value="save({ titleModelId: $event || null })"
+      />
+    </Field>
+    <Field label="Largest file" hint="For each file that a user attaches.">
+      <Select
+        :model-value="String(settings.maxFileMb)"
+        :options="sizes"
+        :disabled="isSaving"
+        @update:model-value="save({ maxFileMb: Number($event) })"
+      />
+    </Field>
+    <Field label="Files in a message">
+      <Select
+        :model-value="String(settings.maxFilesPerMessage)"
+        :options="counts"
+        :disabled="isSaving"
+        @update:model-value="save({ maxFilesPerMessage: Number($event) })"
       />
     </Field>
     <form class="space-y-3" @submit.prevent="save({ systemPrompt })">

@@ -16,7 +16,17 @@ const ANSWER = [
 ].join("\n\n");
 
 const saved = [
-  { id: "u1", role: "user", parts: [{ type: "text", text: QUESTION }] },
+  {
+    id: "u1",
+    role: "user",
+    parts: [
+      {
+        type: "data-file",
+        data: { id: crypto.randomUUID(), name: "plans.pdf", mime: "application/pdf", size: 48_000 },
+      },
+      { type: "text", text: QUESTION },
+    ],
+  },
   {
     id: "a1",
     role: "assistant",
@@ -40,15 +50,18 @@ for (const colorScheme of ["light", "dark"] as const) {
         });
 
       test("main screens", async ({ page }) => {
+        test.setTimeout(60_000); // The first page of a run loads slowly.
         await page.route("**/get-messages", (route) => route.fulfill({ json: [] }));
         await page.goto("/");
         await page.getByRole("button", { name: "Start New Chat" }).click();
-        await expect(page.getByText("Type a message below to start.")).toBeVisible();
+        await expect(page.getByText("Type a message below to start.")).toBeVisible({
+          timeout: 15_000,
+        });
         await shoot(page, "empty");
 
         await page.route("**/get-messages", (route) => route.fulfill({ json: saved }));
         await page.reload();
-        await expect(page.locator(".hljs-keyword")).toBeVisible();
+        await expect(page.locator(".hljs-keyword")).toBeVisible({ timeout: 15_000 });
         await expect(page.getByRole("status").filter({ hasText: "Loading" })).toHaveCount(0);
         await shoot(page, "chat");
 

@@ -10,6 +10,8 @@ export const HealthResponseSchema = z.object({
 
 export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
+export const ErrorSchema = z.object({ error: z.string() });
+
 export const CreateConversationSchema = z.object({}).strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;

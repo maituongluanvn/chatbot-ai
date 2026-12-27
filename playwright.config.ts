@@ -24,7 +24,7 @@ export default defineConfig({
   reporter: "html",
   // One set of pictures, made with the Linux browser that CI uses (scripts/update-screenshots.sh).
   snapshotPathTemplate: "{testDir}/screenshots/{arg}{ext}",
-  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.0005, animations: "disabled" } },
   use: {
     baseURL: chatUrl,
     trace: "on-first-retry",
@@ -37,7 +37,7 @@ export default defineConfig({
     },
     {
       name: "phone",
-      testMatch: "chat.spec.ts",
+      testMatch: ["chat.spec.ts", "files.spec.ts"],
       use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
   ],
