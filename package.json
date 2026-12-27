@@ -15,7 +15,7 @@
     "test": "turbo run test",
     "build": "turbo run build",
     "e2e": "playwright test",
-    "deploy:staging": "turbo run deploy:staging"
+    "deploy:production": "turbo run deploy:production"
   },
   "devDependencies": {
     "@biomejs/biome": "catalog:",

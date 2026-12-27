@@ -12,10 +12,9 @@
     "typecheck": "tsc",
     "lint": "biome check .",
     "test": "vitest run",
-    "build": "wrangler deploy --dry-run --env staging",
-    "db:migrate:staging": "wrangler d1 migrations apply DB --remote --env staging",
-    "deploy:staging": "pnpm run db:migrate:staging && wrangler deploy --env staging",
-    "deploy:production": "wrangler deploy --env production"
+    "build": "wrangler deploy --dry-run --env production",
+    "db:migrate:production": "wrangler d1 migrations apply DB --remote --env production",
+    "deploy:production": "pnpm run db:migrate:production && wrangler deploy --env production"
   },
   "dependencies": {
     "@ai-sdk/provider": "^4.0.43",

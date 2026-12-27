@@ -4,7 +4,7 @@ export const version = "0.1.0";
 
 export interface Env {
   DB: D1Database;
-  /** Missing on staging until M5. */
+  /** Not bound in production until M5. */
   BUCKET?: R2Bucket;
   ChatAgent: DurableObjectNamespace<ChatAgent>;
   AI?: Ai;

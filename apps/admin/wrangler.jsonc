@@ -18,8 +18,8 @@
         }
       ]
     },
-    "staging": {
-      "name": "admin-staging",
+    "production": {
+      "name": "admin-production",
       "services": [
         {
           "binding": "ADMIN_API",
@@ -28,19 +28,6 @@
       ],
       "vars": {
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
-        "ADMIN_POLICY_AUD": "your-admin-aud"
-      }
-    },
-    "production": {
-      "name": "admin-production",
-      "services": [
-        {
-          "binding": "ADMIN_API",
-          "service": "api-production"
-        }
-      ],
-      "vars": {
-        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
         "ADMIN_POLICY_AUD": "your-admin-aud"
       }
     }

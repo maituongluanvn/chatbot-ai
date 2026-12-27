@@ -37,7 +37,7 @@ describe("a deployed Worker", () => {
 
   it("refuses a signed-in user who did not come through Access", async () => {
     const headers = await signIn("alice");
-    const deployed = { ...env, ...access, ENVIRONMENT: "staging", APP_ORIGIN: ORIGIN };
+    const deployed = { ...env, ...access, ENVIRONMENT: "production", APP_ORIGIN: ORIGIN };
     const response = await callWorker("/api/conversations", deployed, { headers });
     expect(response.status).toBe(401);
   });
