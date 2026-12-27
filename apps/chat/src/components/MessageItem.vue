@@ -1,0 +1,125 @@
+<script setup lang="ts">
+import { type ChatMessage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
+import { Button, Textarea } from "@chatbot-ai/ui/components";
+import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { useCopy } from "../lib/copy-text";
+import MarkdownText from "./MarkdownText.vue";
+
+const props = defineProps<{ message: ChatMessage; isWriting: boolean; canChange: boolean }>();
+const emit = defineEmits<{ edit: [text: string]; regenerate: [] }>();
+
+const { label: copyLabel, copy } = useCopy();
+const isUser = computed(() => props.message.role === "user");
+
+const join = (type: "text" | "reasoning") =>
+  props.message.parts.map((part) => (part.type === type ? part.text : "")).join("");
+const text = computed(() => join("text"));
+const reasoning = computed(() => join("reasoning").trim());
+
+const draft = ref<string | null>(null);
+const editor = useTemplateRef<HTMLFormElement>("editor");
+const editButton = useTemplateRef<HTMLButtonElement>("editButton");
+
+const startEdit = async () => {
+  draft.value = text.value;
+  await nextTick();
+  editor.value?.querySelector("textarea")?.focus();
+};
+const cancelEdit = async () => {
+  draft.value = null;
+  await nextTick();
+  editButton.value?.focus();
+};
+const saveEdit = () => {
+  if (draft.value?.trim() && props.canChange) emit("edit", draft.value);
+};
+
+const ACTION =
+  "rounded-lg px-2 py-1 text-sm text-ink-muted enabled:hover:text-ink disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-focus";
+</script>
+
+<template>
+  <article
+    :data-role="message.role"
+    :aria-label="isUser ? 'You' : 'Assistant'"
+    :class="['message', isUser && 'flex flex-col items-end']"
+  >
+    <form v-if="draft !== null" ref="editor" class="w-full space-y-2" @submit.prevent="saveEdit">
+      <Textarea
+        v-model="draft"
+        aria-label="Edit message"
+        rows="3"
+        :maxlength="MAX_MESSAGE_LENGTH"
+        class="field-sizing-content max-h-80"
+        @keydown.esc.exact.stop="cancelEdit"
+      />
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" @click="cancelEdit">Cancel</Button>
+        <Button
+          type="submit"
+          variant="secondary"
+          size="sm"
+          class="border border-control"
+          :disabled="!draft.trim() || !canChange"
+        >
+          Save and send
+        </Button>
+      </div>
+    </form>
+
+    <template v-else>
+      <p
+        v-if="isUser"
+        data-text
+        class="max-w-[85%] rounded-card bg-surface px-4 py-2.5 text-ink whitespace-pre-wrap wrap-anywhere"
+      >{{ text }}</p>
+      <template v-else>
+        <details v-if="reasoning" class="mb-3 text-sm">
+          <summary
+            class="w-fit cursor-pointer rounded-lg text-ink-muted focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {{ isWriting && !text ? "Reasoning..." : "Reasoning" }}
+          </summary>
+          <p class="mt-2 border-l-2 border-hairline pl-4 text-ink-muted whitespace-pre-wrap wrap-anywhere">{{ reasoning }}</p>
+        </details>
+        <MarkdownText data-text :text="text" class="text-ink" />
+        <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
+          {{ message.metadata.unavailableModel }} is not available now, so the default model answered.
+        </p>
+      </template>
+
+      <div v-if="!isWriting" class="-mx-2 mt-1 flex">
+        <button type="button" :class="ACTION" @click="copy(text)">
+          <span aria-live="polite">{{ copyLabel }}</span>
+        </button>
+        <button
+          v-if="isUser"
+          ref="editButton"
+          type="button"
+          :class="ACTION"
+          :disabled="!canChange"
+          @click="startEdit"
+        >
+          Edit
+        </button>
+        <button
+          v-else
+          type="button"
+          :class="ACTION"
+          :disabled="!canChange"
+          @click="emit('regenerate')"
+        >
+          Regenerate
+        </button>
+      </div>
+    </template>
+  </article>
+</template>
+
+<style scoped>
+/* The browser skips messages that are off the screen, which keeps long chats smooth. */
+.message {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 8rem;
+}
+</style>

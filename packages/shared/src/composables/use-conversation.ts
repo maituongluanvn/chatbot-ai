@@ -32,7 +32,11 @@ export function useConversation(
     messages: computed(() => session.value.messages.value),
     status: computed(() => session.value.status.value),
     error: computed(() => session.value.error.value),
+    isReconnecting: computed(() => session.value.isReconnecting.value),
+    title: computed(() => session.value.title.value),
     send: (text: string) => session.value.send(text),
+    edit: (messageId: string, text: string) => session.value.edit(messageId, text),
+    regenerate: (messageId: string) => session.value.regenerate(messageId),
     stop: () => session.value.stop(),
   };
 }

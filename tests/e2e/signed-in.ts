@@ -5,8 +5,9 @@ import { type BrowserContext, test as base } from "@playwright/test";
 export { expect, type Page } from "@playwright/test";
 
 export const COOKIES_FILE = join(import.meta.dirname, "../../test-results/.sessions.json");
-export const USER_COUNT = 100;
-const USERS_PER_WORKER = 10;
+// CI runs every test in one worker, and starts a new worker after each failure.
+const USERS_PER_WORKER = 60;
+export const USER_COUNT = USERS_PER_WORKER * 10;
 
 let nextUser = 0;
 

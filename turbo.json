@@ -1,5 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalPassThroughEnv": ["SCREENSHOTS"],
   "tasks": {
     "lint": {},
     "//#lint:root": {},

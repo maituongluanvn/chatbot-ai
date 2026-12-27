@@ -4,7 +4,7 @@ import { expect, type Page, test } from "./signed-in";
 const LONG_TEXT = Array.from({ length: 200 }, (_, index) => `word${index}`).join(" ");
 const LONG_ANSWER = `Mock response to: ${LONG_TEXT}`;
 
-const answer = (page: Page) => page.locator('[data-role="assistant"] p').nth(1);
+const answer = (page: Page) => page.locator('[data-role="assistant"] [data-text]').last();
 const send = async (page: Page, text: string) => {
   await page.getByRole("textbox", { name: "Message" }).fill(text);
   await page.getByRole("button", { name: "Send" }).click();
@@ -95,7 +95,7 @@ test("a lost connection during an answer recovers by itself", async ({ page }) =
   await expect(answer(page)).toContainText("word20");
   await sockets[0].close();
 
-  await expect(page.getByText("Connecting...")).toBeVisible();
+  await expect(page.getByText("Reconnecting...")).toBeVisible();
   await expect(answer(page)).toHaveText(LONG_ANSWER, { timeout: 20_000 });
   await expect(page.locator("[data-role]")).toHaveCount(2);
   expect(sockets).toHaveLength(2);

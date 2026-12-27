@@ -151,6 +151,66 @@ describe("useConversation", () => {
     await vi.waitFor(() => expect(chat.status.value).toBe("ready"));
   });
 
+  const bodyOf = (socket: FakeSocket, id: string) => {
+    const request = socket.received.find((frame) => frame.id === id) as unknown as {
+      init: { body: string };
+    };
+    return JSON.parse(request.init.body);
+  };
+  const conversation = [
+    message("u1", "user", "One"),
+    message("a1", "assistant", "First"),
+    message("u2", "user", "Two"),
+    message("a2", "assistant", "Second"),
+  ];
+
+  it("edits a message by naming it, without sending the history", async () => {
+    stored = conversation;
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    expect(chat.edit("u1", "ONE")).toBe(true);
+    const body = bodyOf(socket, await requestId(socket));
+    expect(body).toMatchObject({ trigger: "submit-message", replaces: "u1" });
+    expect(body.messages).toHaveLength(1);
+    expect(texts(chat)).toEqual(["ONE"]);
+  });
+
+  it("regenerates an answer by naming it", async () => {
+    stored = conversation;
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    expect(chat.regenerate("a2")).toBe(true);
+    const body = bodyOf(socket, await requestId(socket));
+    expect(body).toMatchObject({ trigger: "regenerate-message", messageId: "a2" });
+    expect(body.messages).toBeUndefined();
+    expect(texts(chat)).toEqual(["One", "First", "Two"]);
+  });
+
+  it("shows the messages again when the server refuses an edit", async () => {
+    stored = conversation;
+    const chat = await open();
+    const [socket] = FakeSocket.open();
+    chat.edit("u1", "ONE");
+    socket.end(await requestId(socket), "The message was not accepted.");
+    await vi.waitFor(() => expect(texts(chat)).toEqual(["One", "First", "Two", "Second"]));
+    expect(chat.error.value).toBe("The message was not accepted.");
+  });
+
+  it("changes nothing while an answer is written", async () => {
+    stored = conversation;
+    const chat = await open();
+    chat.send("Three");
+    expect(chat.edit("u1", "ONE")).toBe(false);
+    expect(chat.regenerate("a1")).toBe(false);
+    expect(chat.edit("nope", "x")).toBe(false);
+  });
+
+  it("passes on the title that the server gives", async () => {
+    const chat = await open();
+    FakeSocket.open()[0].reply({ type: "chatbot_title", title: "Baking" });
+    expect(chat.title.value).toBe("Baking");
+  });
+
   it("continues a running answer after a lost connection, with its text once", async () => {
     const chat = await open();
     const [first] = FakeSocket.open();
@@ -163,6 +223,7 @@ describe("useConversation", () => {
 
     first.close(1006);
     await vi.waitFor(() => expect(chat.status.value).toBe("connecting"));
+    expect(chat.isReconnecting.value).toBe(true);
     expect(chat.error.value).toBeNull();
     running.chunks.push(delta("three "));
 

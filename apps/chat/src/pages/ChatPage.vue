@@ -1,102 +1,141 @@
 <script setup lang="ts">
-import { type ChatMessage, MAX_MESSAGE_LENGTH, useConversation } from "@chatbot-ai/shared";
-import { Button, Input } from "@chatbot-ai/ui/components";
-import { computed, ref, watch } from "vue";
+import { type ChatMessage, useConversation } from "@chatbot-ai/shared";
+import { Button, Dialog } from "@chatbot-ai/ui/components";
+import { computed, ref, useTemplateRef, watch } from "vue";
+import MessageComposer from "../components/MessageComposer.vue";
+import MessageItem from "../components/MessageItem.vue";
 import { goToSignIn } from "../lib/auth";
 import { useConversations } from "../lib/use-conversations";
+import { useOnline } from "../lib/use-online";
+import { useStickToBottom } from "../lib/use-stick-to-bottom";
 
 const props = defineProps<{ id: string }>();
-const { messages, status, error, send, stop } = useConversation(() => props.id);
-const { touch } = useConversations();
+const { messages, status, error, isReconnecting, title, send, edit, regenerate, stop } =
+  useConversation(() => props.id);
+const { touch, applyTitle } = useConversations();
+const isOnline = useOnline();
 
-watch(status, (value) => {
-  if (value === "signed-out") goToSignIn();
-});
-
-const inputText = ref("");
+const scroller = useTemplateRef<HTMLElement>("scroller");
+const content = useTemplateRef<HTMLElement>("content");
+const { isAtBottom, toBottom } = useStickToBottom(scroller, content);
 
 const isAnswering = computed(() => status.value === "thinking" || status.value === "streaming");
 const canSend = computed(() => status.value === "ready" || status.value === "error");
+const lastQuestion = computed(() => messages.value.findLast(({ role }) => role === "user"));
+
+const announcement = ref("");
+watch(status, (value, before) => {
+  if (value === "signed-out") goToSignIn();
+  if (value === "ready" && before === "streaming") announcement.value = "The answer is complete.";
+  else if (value !== "ready") announcement.value = "";
+});
+watch(title, (value) => value && applyTitle(props.id, value));
 
 const progress = computed(() => {
-  if (status.value === "connecting") return "Connecting...";
+  if (!isOnline.value) return "You are offline. The chat continues when you are back.";
+  if (isReconnecting.value) return "Reconnecting...";
+  if (status.value === "connecting") return "Loading...";
   if (status.value === "thinking") return "Thinking...";
   if (status.value === "streaming") return "Answering...";
   return "";
 });
 
-const textOf = (message: ChatMessage) =>
-  message.parts.map((part) => (part.type === "text" ? part.text : "")).join("");
-
-const handleSubmit = () => {
-  if (isAnswering.value) void stop();
-  else if (send(inputText.value)) {
-    inputText.value = "";
+const sent = (isSent: boolean) => {
+  if (isSent) {
     touch(props.id);
+    toBottom();
   }
+  return isSent;
+};
+
+/** A change that waits for a yes, because it removes more than one exchange. */
+const pending = ref<{ removed: number; run: () => void } | null>(null);
+const change = (removed: number, allowed: number, run: () => void) => {
+  if (removed > allowed) pending.value = { removed, run };
+  else run();
+};
+const confirm = () => {
+  pending.value?.run();
+  pending.value = null;
+};
+
+// An edit normally removes the message and its answer, and a regenerate only the answer.
+const editMessage = (index: number, { id }: ChatMessage, text: string) =>
+  change(messages.value.length - index, 2, () => sent(edit(id, text)));
+const regenerateAnswer = (index: number, { id }: ChatMessage) =>
+  change(messages.value.length - index, 1, () => sent(regenerate(id)));
+const tryAgain = () => {
+  if (lastQuestion.value) sent(regenerate(lastQuestion.value.id));
 };
 </script>
 
 <template>
-  <div class="flex min-h-0 flex-1 flex-col">
-    <main class="flex-1 overflow-y-auto">
-      <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
+  <div class="relative flex min-h-0 flex-1 flex-col">
+    <main ref="scroller" class="flex-1 overflow-y-auto" tabindex="-1">
+      <div ref="content" class="mx-auto max-w-3xl space-y-6 px-4 py-6 text-[17px] leading-[1.47] tracking-[-0.374px]">
         <div v-if="status === 'not-found'" class="py-12 text-center">
-          <p class="text-ink mb-2">Conversation not found</p>
+          <p class="mb-2 text-ink">Conversation not found</p>
           <RouterLink to="/" class="text-link">Back to start</RouterLink>
         </div>
 
         <div v-else-if="messages.length === 0 && status === 'ready'" class="py-12 text-center">
-          <p class="text-ink-muted mb-2">No messages yet</p>
-          <p class="text-ink-muted text-sm">Start a conversation by typing below</p>
+          <h2 class="text-[28px] font-semibold text-ink md:text-[40px] md:leading-tight">
+            What can I help with?
+          </h2>
+          <p class="mt-2 text-ink-muted">Type a message below to start.</p>
         </div>
 
-        <div
-          v-for="message in messages"
+        <MessageItem
+          v-for="(message, index) in messages"
           :key="message.id"
-          :data-role="message.role"
-          :class="[
-            'p-4 rounded-card border border-hairline',
-            message.role === 'user' ? 'bg-surface ml-12' : 'bg-canvas mr-12',
-          ]"
-        >
-          <p class="text-sm font-semibold text-ink mb-2">
-            {{ message.role === "user" ? "You" : "Assistant" }}
-          </p>
-          <p class="text-ink whitespace-pre-wrap wrap-anywhere">{{ textOf(message) }}</p>
-          <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
-            {{ message.metadata.unavailableModel }} is not available now, so the default model
-            answered.
-          </p>
-        </div>
+          :message="message"
+          :is-writing="isAnswering && index === messages.length - 1"
+          :can-change="canSend"
+          @edit="editMessage(index, message, $event)"
+          @regenerate="regenerateAnswer(index, message)"
+        />
 
-        <p role="status" class="text-ink-muted text-sm">{{ progress }}</p>
+        <p role="status" class="text-sm text-ink-muted">
+          {{ progress }}<span class="sr-only">{{ announcement }}</span>
+        </p>
 
-        <div v-if="error" role="alert" class="p-4 rounded-card border border-danger">
-          <p class="text-danger">Error: {{ error }}</p>
+        <div v-if="error" role="alert" class="rounded-card border border-danger p-4">
+          <p class="text-danger">{{ error }}</p>
+          <Button v-if="lastQuestion" variant="secondary" size="sm" class="mt-3" @click="tryAgain">
+            Try again
+          </Button>
         </div>
       </div>
     </main>
 
-    <footer class="border-t border-hairline bg-canvas">
-      <div class="max-w-4xl mx-auto px-4 py-4">
-        <form class="flex gap-2" @submit.prevent="handleSubmit">
-          <Input
-            v-model="inputText"
-            placeholder="Type a message..."
-            aria-label="Message"
-            :maxlength="MAX_MESSAGE_LENGTH"
-            :disabled="!canSend"
-            class="flex-1"
-          />
-          <Button
-            type="submit"
-            :disabled="!isAnswering && (!canSend || !inputText.trim())"
-          >
-            {{ isAnswering ? "Stop" : "Send" }}
-          </Button>
-        </form>
+    <footer v-if="status !== 'not-found'" class="relative border-t border-hairline bg-canvas">
+      <Button
+        v-if="!isAtBottom"
+        variant="secondary"
+        size="sm"
+        class="absolute -top-12 left-1/2 -translate-x-1/2 border border-control"
+        @click="toBottom"
+      >
+        Go to latest
+      </Button>
+      <div class="mx-auto max-w-3xl px-4 py-3">
+        <MessageComposer
+          :is-answering="isAnswering"
+          :can-send="canSend"
+          :send="(text) => sent(send(text))"
+          @stop="stop"
+        />
       </div>
     </footer>
+
+    <Dialog title="Remove later messages?" :open="pending !== null" @close="pending = null">
+      <p class="text-ink-muted">
+        This replaces {{ pending?.removed }} messages, up to the end of the chat. You cannot undo this.
+      </p>
+      <div class="mt-4 flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" autofocus @click="pending = null">Cancel</Button>
+        <Button type="button" size="sm" @click="confirm">Continue</Button>
+      </div>
+    </Dialog>
   </div>
 </template>

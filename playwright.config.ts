@@ -22,6 +22,9 @@ export default defineConfig({
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : 4,
   reporter: "html",
+  // One set of pictures, made with the Linux browser that CI uses (scripts/update-screenshots.sh).
+  snapshotPathTemplate: "{testDir}/screenshots/{arg}{ext}",
+  expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.01, animations: "disabled" } },
   use: {
     baseURL: chatUrl,
     trace: "on-first-retry",
@@ -31,6 +34,11 @@ export default defineConfig({
     {
       name: "chromium",
       use: { ...devices["Desktop Chrome"] },
+    },
+    {
+      name: "phone",
+      testMatch: "chat.spec.ts",
+      use: { ...devices["Desktop Chrome"], viewport: { width: 390, height: 844 } },
     },
   ],
 

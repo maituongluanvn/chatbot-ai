@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Button } from "@chatbot-ai/ui/components";
-import { computed, ref, watch } from "vue";
+import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import ConversationSidebar from "./ConversationSidebar.vue";
@@ -9,6 +9,8 @@ import ModelPicker from "./ModelPicker.vue";
 const route = useRoute();
 const { find, open } = useConversations();
 
+const sidebar = useTemplateRef("sidebar");
+
 /** Only on narrow screens: the sidebar covers the chat until something is picked. */
 const isMenuOpen = ref(false);
 watch(
@@ -16,6 +18,31 @@ watch(
   () => {
     isMenuOpen.value = false;
   },
+);
+
+const listeners = new AbortController();
+onScopeDispose(() => listeners.abort());
+window.addEventListener(
+  "keydown",
+  async (event) => {
+    // An open dialog keeps the keyboard to itself.
+    if (event.isComposing || document.querySelector("dialog[open]")) return;
+    const mod = event.metaKey || event.ctrlKey;
+    const key = event.key.toLowerCase();
+    if (mod && !event.shiftKey && !event.altKey && key === "k") {
+      event.preventDefault();
+      isMenuOpen.value = true;
+      await nextTick();
+      sidebar.value?.focusSearch();
+    } else if (mod && event.shiftKey && key === "o") {
+      event.preventDefault();
+      void sidebar.value?.startChat();
+    } else if (event.shiftKey && key === "escape") {
+      event.preventDefault();
+      document.querySelector<HTMLElement>("textarea[aria-label=Message]")?.focus();
+    }
+  },
+  { signal: listeners.signal },
 );
 
 const id = computed(() => (typeof route.params.id === "string" ? route.params.id : null));
@@ -35,7 +62,7 @@ const title = computed(() => (id.value ? titleOf(conversation.value) : "Chat"));
         !isMenuOpen && 'max-md:hidden',
       ]"
     >
-      <ConversationSidebar />
+      <ConversationSidebar ref="sidebar" />
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">

@@ -18,6 +18,10 @@ Components never contain a hex value.
   link           #0066cc    #2997ff
   focus ring     #0071e3    #2997ff
   danger text    #b3261e    #ff6961
+  code keyword   #9b2393    #ff8cc0   (highlighted code, on surface)
+  code string    #146c2e    #8be08b
+  code value     #8a4600    #ffb870
+  code comment   #5d6470    #a9afb7
 
 # Type
 - Stack: system-ui, -apple-system, BlinkMacSystemFont, "Inter", sans-serif.

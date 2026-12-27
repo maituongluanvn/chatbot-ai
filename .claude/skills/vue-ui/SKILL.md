@@ -26,7 +26,9 @@ looks right.
 - 390px and 1280px wide, light and dark
 - Keyboard only: visible focus, sensible order, Escape closes menus and dialogs
 - Streaming does not move the page when the user has scrolled up
-- axe reports no serious findings (it is not installed yet, so say so if you did not run it)
+- axe reports no findings (`tests/e2e/experience.spec.ts`; add new screens to it)
+- `scripts/update-screenshots.sh` passes. After a wanted change, add `--update-snapshots` and look at the pictures.
+  It needs the default ports: on others the origin check refuses the WebSocket
 - One blue pill per view, no shadows, no gradients
 
 ## Lessons
