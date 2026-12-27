@@ -14,6 +14,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import ModelCard from "../components/ModelCard.vue";
 import ModelForm from "../components/ModelForm.vue";
 import { messageOf } from "../lib/api";
+import { may } from "../lib/session";
 import { useModels } from "../lib/use-models";
 
 const list = useModels();
@@ -89,24 +90,26 @@ async function disableInstead() {
 
 <template>
   <PageHeader title="Models" description="A model must pass a test before chats can use it.">
-    <Button
-      v-if="progress"
-      variant="secondary"
-      size="sm"
-      @click="list.stopTests"
-    >
-      Stop after this test
-    </Button>
-    <Button
-      v-else
-      variant="secondary"
-      size="sm"
-      :disabled="busy !== null || models.length === 0"
-      @click="list.testAll"
-    >
-      Test all
-    </Button>
-    <Button size="sm" :disabled="status !== 'ready'" @click="isAdding = true">Add model</Button>
+    <template v-if="may('models.edit')">
+      <Button
+        v-if="progress"
+        variant="secondary"
+        size="sm"
+        @click="list.stopTests"
+      >
+        Stop after this test
+      </Button>
+      <Button
+        v-else
+        variant="secondary"
+        size="sm"
+        :disabled="busy !== null || models.length === 0"
+        @click="list.testAll"
+      >
+        Test all
+      </Button>
+      <Button size="sm" :disabled="status !== 'ready'" @click="isAdding = true">Add model</Button>
+    </template>
   </PageHeader>
 
   <div class="mb-4 flex flex-wrap gap-3">
@@ -127,6 +130,7 @@ async function disableInstead() {
         v-for="model in shown"
         :key="model.id"
         :model="model"
+        :editable="may('models.edit')"
         :fallback="fallbackOf(model)"
         :testing="busy?.id === model.id && busy.action === 'test'"
         :busy="busy !== null || progress !== null"

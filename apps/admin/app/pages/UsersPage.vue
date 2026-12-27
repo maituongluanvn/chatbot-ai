@@ -12,6 +12,7 @@ import {
 import { onMounted, ref } from "vue";
 import { fetchUsers, messageOf, patchUser, signOutUser } from "../lib/api";
 import { number, plural } from "../lib/format";
+import { may } from "../lib/session";
 import { say } from "../lib/toast";
 
 const users = ref<AdminUser[]>([]);
@@ -58,6 +59,9 @@ async function run(id: string, change: () => Promise<AdminUser>): Promise<boolea
 }
 const update = (id: string, change: UpdateUser) => run(id, () => patchUser(id, change));
 
+const maySuspend = ({ role }: AdminUser) =>
+  may("users.suspend") && (role !== "admin" || may("users.edit"));
+
 const banning = ref<AdminUser | null>(null);
 async function ban() {
   const user = banning.value;
@@ -100,7 +104,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
 <template>
   <PageHeader
     title="Users"
-    description="The admin role does not open this site, which has its own username and password."
+    description="People who chat. The admin role does not open this site: that is on the Team page."
   />
   <form role="search" class="mb-4 flex gap-3" @submit.prevent="load()">
     <Input v-model="search" type="search" placeholder="Name or email" aria-label="Search users" />
@@ -144,10 +148,17 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
         </div>
       </dl>
       <div class="-ml-3 mt-3 flex flex-wrap gap-1">
-        <Button variant="ghost" size="sm" :disabled="busyId !== null" @click="openLimits(user)">
+        <Button
+          v-if="may('users.edit')"
+          variant="ghost"
+          size="sm"
+          :disabled="busyId !== null"
+          @click="openLimits(user)"
+        >
           Limits
         </Button>
         <Button
+          v-if="maySuspend(user)"
           variant="ghost"
           size="sm"
           :disabled="busyId !== null || user.sessions === 0"
@@ -156,6 +167,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
           Sign out everywhere
         </Button>
         <Button
+          v-if="may('users.edit')"
           variant="ghost"
           size="sm"
           :disabled="busyId !== null"
@@ -164,6 +176,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
           {{ user.role === "admin" ? "Remove admin role" : "Make admin" }}
         </Button>
         <Button
+          v-if="maySuspend(user)"
           variant="ghost"
           size="sm"
           :disabled="busyId !== null"

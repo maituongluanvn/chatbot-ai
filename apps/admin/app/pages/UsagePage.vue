@@ -6,6 +6,7 @@ import DayChart from "../components/DayChart.vue";
 import UsageBars from "../components/UsageBars.vue";
 import { fetchUsage, messageOf } from "../lib/api";
 import { number, plural, shortDay, usd } from "../lib/format";
+import { may } from "../lib/session";
 
 const report = ref<UsageReport | null>(null);
 const error = ref<string | null>(null);
@@ -92,7 +93,7 @@ const isEmpty = computed(
           :format="(value) => plural(value, 'message')"
         />
         <UsageBars title="By model" :groups="report.models" />
-        <UsageBars title="By user" :groups="users" />
+        <UsageBars v-if="may('users.view')" title="By user" :groups="users" />
       </div>
       <details>
         <summary

@@ -37,6 +37,10 @@ const ACTIONS: Record<string, string> = {
   "user.unban": "Unbanned user",
   "user.role": "Changed role of user",
   "user.quota": "Changed limits of user",
+  "team.add": "Added to the team",
+  "team.role": "Changed role in the team of",
+  "team.password": "Created a new password for",
+  "team.remove": "Removed from the team",
   "user.sign-out": "Signed out user",
 };
 

@@ -1,4 +1,6 @@
 import { exports } from "cloudflare:workers";
+import type { AdminRole, TeamMemberPassword } from "@chatbot-ai/shared/admin";
+import { hashPassword } from "./admin-accounts";
 import { createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
 import { env } from "./test-chat";
 
@@ -15,6 +17,7 @@ export async function resetModels() {
       "DELETE FROM settings",
       "INSERT INTO settings (key, value, updated_at) VALUES ('default_model_id', 'gpt-oss-120b', 1)",
       "DELETE FROM admin_audit",
+      "DELETE FROM admin_accounts",
       "DELETE FROM rate_limit",
       "DELETE FROM usage_events",
       "DELETE FROM usage_daily",
@@ -24,13 +27,32 @@ export async function resetModels() {
   );
 }
 
-/** What the signed-in admin app sends to the AdminApi entrypoint. */
-export const callAdmin = async (path: string, method = "GET", body?: unknown) =>
+const send = async (session: string, path: string, method: string, body: unknown) =>
   (exports as unknown as { AdminApi: Fetcher }).AdminApi.fetch(`${ADMIN_ORIGIN}/api/admin${path}`, {
     method,
-    headers: {
-      Origin: ADMIN_ORIGIN,
-      Cookie: `admin_session=${await createAdminSession(env, LOCAL_ADMIN_PASSWORD)}`,
-    },
+    headers: { Origin: ADMIN_ORIGIN, Cookie: `admin_session=${session}` },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+
+/** What the admin app sends to the AdminApi entrypoint for the built-in owner. */
+export const callAdmin = async (path: string, method = "GET", body?: unknown) =>
+  send(await createAdminSession(env, LOCAL_ADMIN_PASSWORD), path, method, body);
+
+/** Adds an account with this role and returns what its owner can do with it. */
+export async function signInAs(role: AdminRole, username = `the-${role}`) {
+  const added = await callAdmin("/team", "POST", {
+    username,
+    role,
+    password: LOCAL_ADMIN_PASSWORD,
+  });
+  if (added.status !== 201) throw new Error(`Could not add ${username}: ${added.status}`);
+  const { member, password } = await added.json<TeamMemberPassword>();
+  const session = await createAdminSession(env, hashPassword(password), member.id);
+  return {
+    id: member.id,
+    username,
+    password,
+    session,
+    call: (path: string, method = "GET", body?: unknown) => send(session, path, method, body),
+  };
+}

@@ -319,7 +319,8 @@ test("the admin site works on a small phone, with the keyboard", async ({ page }
   await signInAsAdmin(page);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   const menu = page.getByRole("button", { name: "Menu" });
-  for (const name of ["Models", "Connection", "Usage", "Users", "Settings", "Audit", "Overview"]) {
+  const names = ["Models", "Connection", "Usage", "Users", "Team", "Settings", "Audit", "Overview"];
+  for (const name of names) {
     await menu.focus();
     await page.keyboard.press("Enter");
     await page.getByRole("link", { name, exact: true }).focus();

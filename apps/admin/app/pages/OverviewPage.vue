@@ -13,6 +13,7 @@ import { computed, onMounted, ref } from "vue";
 import { fetchConnection, fetchUsage, messageOf } from "../lib/api";
 import { number, usd } from "../lib/format";
 import { isReady, testResult } from "../lib/model-text";
+import { may } from "../lib/session";
 import { useModels } from "../lib/use-models";
 
 const list = useModels();
@@ -29,7 +30,7 @@ async function load() {
   status.value = "loading";
   try {
     [connection.value, usage.value] = await Promise.all([
-      fetchConnection(),
+      may("connection.manage") ? fetchConnection() : null,
       fetchUsage(7),
       list.load(),
     ]);
@@ -64,11 +65,13 @@ const SOURCES = {
 const today = computed(() => usage.value?.days.at(-1));
 
 const steps = computed(() => {
+  if (!may("models.edit")) return [];
   const all = [
     {
       isDone: connection.value?.source !== "mock" && !connection.value?.problem,
       to: "/connection",
       label: "Connect an AI Gateway",
+      isHidden: !may("connection.manage"),
     },
     {
       isDone: models.value.some(({ health }: AdminModel) => health === "ok"),
@@ -80,7 +83,7 @@ const steps = computed(() => {
       to: "/models",
       label: "Set a model that passed as the default",
     },
-  ];
+  ].filter(({ isHidden }) => !isHidden);
   return all.every(({ isDone }) => isDone) ? [] : all;
 });
 </script>
@@ -111,7 +114,7 @@ const steps = computed(() => {
         <p class="mt-1 text-sm text-ink-muted">
           Answers every chat that has no model of its own, from the next message on.
         </p>
-        <form class="mt-3 flex flex-wrap items-end gap-3" @submit.prevent="switchDefault">
+        <form v-if="may('models.edit')" class="mt-3 flex flex-wrap items-end gap-3" @submit.prevent="switchDefault">
           <Field label="Model" class="min-w-0 flex-1 basis-56">
             <Select v-model="chosenId" :options="options" :disabled="busy !== null" />
           </Field>

@@ -1,7 +1,7 @@
 ---
 name: start-milestone
 description: Start or resume a milestone of this project, such as M0 or M3.
-argument-hint: "[M0-M8]"
+argument-hint: "[M0-M9]"
 disable-model-invocation: true
 ---
 

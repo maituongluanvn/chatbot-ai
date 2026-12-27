@@ -1,4 +1,10 @@
-import type { AdminUser, AdminUserPage, UpdateUser } from "@chatbot-ai/shared/admin";
+import {
+  type AdminMe,
+  type AdminUser,
+  type AdminUserPage,
+  can,
+  type UpdateUser,
+} from "@chatbot-ai/shared/admin";
 import { AdminRuleError, writeWithAudit } from "./admin-models";
 import type { Env } from "./types";
 import { dayOf } from "./usage";
@@ -77,9 +83,18 @@ const KEEPS_AN_ADMIN = `(COALESCE(role, 'user') <> 'admin' OR EXISTS (
   SELECT 1 FROM user other WHERE other.role = 'admin' AND other.id <> user.id
     AND COALESCE(other.banned, 0) = 0))`;
 
+/** ?4 is 1 when the actor may suspend a user who has the admin role. */
+const MAY_SUSPEND = "(?4 = 1 OR COALESCE(role, 'user') <> 'admin')";
+
+function checkSuspend(actor: AdminMe, { role }: AdminUser): void {
+  if (role === "admin" && !can(actor.role, "users.edit")) {
+    throw new AdminRuleError("Your role cannot do this to a user with the admin role.", 403);
+  }
+}
+
 export async function updateUser(
   env: HasDb,
-  actor: string,
+  actor: AdminMe,
   id: string,
   input: UpdateUser,
 ): Promise<AdminUser> {
@@ -87,7 +102,7 @@ export async function updateUser(
   const current = await getUser(env, id);
   const keys = Object.keys(input) as (keyof AdminUser)[];
   const change = {
-    actor,
+    actor: actor.username,
     target: id,
     before: Object.fromEntries(keys.map((key) => [key, current[key]])),
     after: input,
@@ -97,12 +112,13 @@ export async function updateUser(
 
   if ("isBanned" in input) {
     const { isBanned } = input;
+    checkSuspend(actor, current);
     isWritten = await writeWithAudit(
       env,
       DB.prepare(
         `UPDATE user SET banned = ?1, ban_reason = NULL, ban_expires = NULL, updated_at = ?2
-         WHERE id = ?3 AND (?1 = 0 OR ${KEEPS_AN_ADMIN})`,
-      ).bind(Number(isBanned), now, id),
+         WHERE id = ?3 AND ${MAY_SUSPEND} AND (?1 = 0 OR ${KEEPS_AN_ADMIN})`,
+      ).bind(Number(isBanned), now, id, Number(can(actor.role, "users.edit"))),
       { ...change, action: isBanned ? "user.ban" : "user.unban" },
       [
         DB.prepare(
@@ -139,13 +155,14 @@ export async function updateUser(
 }
 
 /** Signs the user out everywhere. An open chat stops working with their next message. */
-export async function revokeSessions(env: HasDb, actor: string, id: string): Promise<AdminUser> {
-  const { sessions } = await getUser(env, id);
+export async function revokeSessions(env: HasDb, actor: AdminMe, id: string): Promise<AdminUser> {
+  const current = await getUser(env, id);
+  checkSuspend(actor, current);
   await writeWithAudit(env, env.DB.prepare("DELETE FROM session WHERE user_id = ?").bind(id), {
-    actor,
+    actor: actor.username,
     action: "user.sign-out",
     target: id,
-    before: { sessions },
+    before: { sessions: current.sessions },
     after: { sessions: 0 },
   });
   return getUser(env, id);

@@ -64,6 +64,14 @@ const model = (id: string, label: string, values: object = {}) => ({
 const sums = { messages: 42, failures: 1, tokens: 90_000, costUsd: 0.31 };
 /** Fixed answers of AdminApi, so that the pictures do not change with the data. */
 const ADMIN_DATA: Record<string, object> = {
+  session: { username: "olga", role: "owner" },
+  team: {
+    members: [
+      { id: "admin", username: "admin", role: "owner", createdAt: null },
+      { id: "1", username: "ada", role: "admin", createdAt: 1_798_400_000_000 },
+      { id: "2", username: "sam", role: "support", createdAt: 1_798_400_000_000 },
+    ],
+  },
   models: {
     models: [
       model("big", "Big model", { isDefault: true, fallbackModelId: "small" }),
@@ -157,6 +165,7 @@ for (const colorScheme of ["light", "dark"] as const) {
           ["overview", "Models that failed"],
           ["models", "Old model"],
           ["connection", "Change the connection"],
+          ["team", "What each role can do"],
           ["settings", "Largest file"],
         ]) {
           await page.goto(`${adminUrl}/${path}`);

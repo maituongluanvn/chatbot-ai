@@ -4,9 +4,10 @@ import { MockLanguageModelV4 } from "ai/test";
 import { drizzle } from "drizzle-orm/d1";
 import { SignJWT } from "jose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ADMIN_USERNAME } from "./admin-accounts";
 import { adminApp } from "./admin-api";
 import { testAndSetDefault, testModel } from "./admin-models";
-import { ADMIN_USERNAME, createAdminSession } from "./admin-session";
+import { createAdminSession } from "./admin-session";
 import { getMockModel } from "./models";
 import { ADMIN_ORIGIN, callAdmin, resetModels } from "./test-admin";
 import { env, fetchWorker, request, signIn } from "./test-chat";
@@ -15,6 +16,12 @@ import type { Env } from "./types";
 const db = drizzle(env.DB, { schema });
 
 const ROUTES = [
+  ["GET", "/session"],
+  ["GET", "/team"],
+  ["POST", "/team"],
+  ["PATCH", "/team/someone"],
+  ["POST", "/team/someone/password"],
+  ["DELETE", "/team/someone"],
   ["GET", "/models"],
   ["POST", "/models"],
   ["PATCH", "/models/gpt-oss-120b"],
