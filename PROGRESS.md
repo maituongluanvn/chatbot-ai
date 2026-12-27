@@ -35,7 +35,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - No real model has answered yet: every check used the mock. If one fails, `chat.turn.failed` in the dev log gives
   the missing setting or the HTTP status.
 - `pnpm run deploy:staging` applies the D1 migrations and deploys the API, but has only been dry-run. It fails until
-  the real IDs are in `wrangler.jsonc`. The CI smoke test still calls a placeholder hostname.
+  the real IDs are in `wrangler.jsonc`.
 - CI on master is red only in `deploy-staging`, because `CLOUDFLARE_API_TOKEN` is not set. The test and Playwright
   jobs pass, so check which job failed before treating it as a code problem.
 - The staging deploy leaves out the admin app on purpose, until its Worker verifies Access.
@@ -47,7 +47,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
-- The account's workers.dev subdomain, for `APP_ORIGIN` and the smoke test. Staging is `chat-staging.<it>.workers.dev`.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Staging: the Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
@@ -58,7 +57,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
-- 2026-12-27: Staging uses a free workers.dev address, because the owner does not want to buy a domain now. Protect it with
+- 2026-12-27: Staging is `chat-staging.mailuan-aus.workers.dev`, a free address, because the owner does not want to buy a domain now. Protect it with
   a self-hosted Access application for that hostname. The Worker's own "Access" tab blocks WebSockets.
 - 2026-12-27: The owner allowed M2 to start before M1 passed on staging. This was a one-time exception.
 - 2026-12-27: `conversations.user_id` has no foreign key: a cascade would skip clearing the Durable Object.

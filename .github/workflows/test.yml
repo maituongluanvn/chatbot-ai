@@ -104,4 +104,4 @@ jobs:
           curl -fsS -A "chatbot-ai-smoke-test" \
             -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
             -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
-            https://staging.chatbot.example.com/api/health
+            https://chat-staging.mailuan-aus.workers.dev/api/health
