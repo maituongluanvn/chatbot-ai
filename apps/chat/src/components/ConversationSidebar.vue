@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import { type Conversation, MAX_TITLE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Dialog, Input } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
@@ -8,12 +9,15 @@ import { titleOf, useConversations } from "../lib/use-conversations";
 import ShortcutsDialog from "./ShortcutsDialog.vue";
 import TopicIcon from "./TopicIcon.vue";
 
+const { t } = useI18n();
+
 const route = useRoute();
 const router = useRouter();
 const { groups, status, hasMore, find, loadMore, create, rename, remove, search } =
   useConversations();
 
 const userName = ref("");
+/** The key of the sentence for the change that failed. */
 const failure = ref("");
 const dialog = ref<{ kind: "rename" | "delete"; conversation: Conversation } | null>(null);
 const newTitle = ref("");
@@ -51,7 +55,7 @@ watch(query, (value, _before, onCleanup) => {
 const sections = computed(() => {
   if (!results.value) return groups.value;
   const conversations = results.value.flatMap((id) => find(id) ?? []);
-  return conversations.length > 0 ? [{ label: "Results", conversations }] : [];
+  return conversations.length > 0 ? [{ label: "sidebar.results", conversations }] : [];
 });
 const isEmpty = computed(() => status.value === "ready" && groups.value.length === 0);
 
@@ -77,7 +81,7 @@ const attempt = async (change: () => Promise<unknown>, message: string): Promise
 };
 
 const startChat = () =>
-  attempt(async () => router.push(`/c/${await create()}`), "Could not start a chat. Try again.");
+  attempt(async () => router.push(`/c/${await create()}`), "sidebar.startFailed");
 
 defineExpose({
   startChat,
@@ -94,7 +98,7 @@ const saveTitle = async () => {
   const id = dialog.value?.conversation.id;
   const title = newTitle.value.trim();
   if (!id || !title) return;
-  if (await attempt(() => rename(id, title), "Could not rename the chat. Try again.")) {
+  if (await attempt(() => rename(id, title), "sidebar.renameFailed")) {
     dialog.value = null;
   }
 };
@@ -102,7 +106,7 @@ const saveTitle = async () => {
 const confirmDelete = async () => {
   const id = dialog.value?.conversation.id;
   if (!id) return;
-  if (await attempt(() => remove(id), "Could not delete the chat. Try again.")) {
+  if (await attempt(() => remove(id), "sidebar.deleteFailed")) {
     dialog.value = null;
     if (route.params.id === id) await router.push("/");
   }
@@ -110,34 +114,34 @@ const confirmDelete = async () => {
 </script>
 
 <template>
-  <nav ref="nav" aria-label="Chats" class="flex h-full flex-col bg-surface text-sm">
+  <nav ref="nav" :aria-label="t('sidebar.label')" class="flex h-full flex-col bg-surface text-sm">
     <div class="space-y-2 p-3">
       <Button variant="ghost" size="sm" class="w-full border border-control" :disabled="isBusy" @click="startChat">
-        New chat
+        {{ t("sidebar.newChat") }}
       </Button>
       <Input
         v-model="query"
         type="search"
-        aria-label="Search chats"
-        placeholder="Search chats"
+        :aria-label="t('sidebar.search')"
+        :placeholder="t('sidebar.search')"
         class="rounded-full! text-base"
         @keydown.esc.exact.stop="query = ''"
       />
     </div>
 
-    <p v-if="failure && !dialog" role="alert" class="px-4 pb-2 text-danger">{{ failure }}</p>
+    <p v-if="failure && !dialog" role="alert" class="px-4 pb-2 text-danger">{{ t(failure) }}</p>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
       <p v-if="results && hasSearchFailed" role="alert" class="px-2 py-3 text-danger">
-        The search did not work. Try again.
+        {{ t("sidebar.searchFailed") }}
       </p>
       <p v-else-if="results?.length === 0" role="status" class="px-2 py-3 text-ink-muted">
-        No chat has this in its title.
+        {{ t("sidebar.noMatch") }}
       </p>
-      <p v-else-if="isEmpty" class="px-2 py-3 text-ink-muted">Your chats will appear here.</p>
+      <p v-else-if="isEmpty" class="px-2 py-3 text-ink-muted">{{ t("sidebar.empty") }}</p>
 
-      <section v-for="group in sections" :key="group.label" class="mb-3" :aria-label="group.label">
-        <h2 class="px-2 py-1 font-medium text-ink-muted">{{ group.label }}</h2>
+      <section v-for="group in sections" :key="group.label" class="mb-3" :aria-label="t(group.label)">
+        <h2 class="px-2 py-1 font-medium text-ink-muted">{{ t(group.label) }}</h2>
         <ul>
           <li
             v-for="conversation in group.conversations"
@@ -159,7 +163,7 @@ const confirmDelete = async () => {
               v-for="action in (['rename', 'delete'] as const)"
               :key="action"
               type="button"
-              :aria-label="`${action === 'rename' ? 'Rename' : 'Delete'} ${titleOf(conversation)}`"
+              :aria-label="t(`sidebar.${action}Named`, { title: titleOf(conversation) })"
               :class="[
                 'rounded-lg p-1.5 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus',
                 route.params.id !== conversation.id &&
@@ -177,12 +181,12 @@ const confirmDelete = async () => {
       </section>
 
       <template v-if="!results">
-      <p v-if="status === 'loading'" role="status" class="px-2 py-2 text-ink-muted">Loading...</p>
+      <p v-if="status === 'loading'" role="status" class="px-2 py-2 text-ink-muted">{{ t("ui.loading") }}</p>
       <div v-else-if="status === 'error'" role="alert" class="px-2 py-2">
-        <p class="mb-1 text-danger">Could not load your chats.</p>
-        <Button variant="ghost" size="sm" @click="loadMore">Try again</Button>
+        <p class="mb-1 text-danger">{{ t("sidebar.loadFailed") }}</p>
+        <Button variant="ghost" size="sm" @click="loadMore">{{ t("ui.tryAgain") }}</Button>
       </div>
-      <Button v-else-if="hasMore" variant="ghost" size="sm" @click="loadMore">Show older chats</Button>
+      <Button v-else-if="hasMore" variant="ghost" size="sm" @click="loadMore">{{ t("sidebar.older") }}</Button>
       </template>
     </div>
 
@@ -191,41 +195,41 @@ const confirmDelete = async () => {
         to="/account"
         class="min-w-0 flex-1 rounded-lg text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus"
       >
-        <span class="sr-only">Your account: </span><span class="block truncate" :title="userName">{{ userName || "Account" }}</span>
+        <span class="sr-only">{{ t("sidebar.yourAccount") }} </span><span class="block truncate" :title="userName">{{ userName || t("sidebar.account") }}</span>
       </RouterLink>
       <Button
         variant="ghost"
         size="sm"
-        @click="attempt(signOut, 'Could not sign out. Try again.')"
+        @click="attempt(signOut, 'sidebar.signOutFailed')"
       >
-        Sign out
+        {{ t("sidebar.signOut") }}
       </Button>
     </div>
     <div class="px-1 pb-2 max-md:hidden">
-      <Button variant="ghost" size="sm" @click="isShowingShortcuts = true">Keyboard shortcuts</Button>
+      <Button variant="ghost" size="sm" @click="isShowingShortcuts = true">{{ t("sidebar.shortcuts") }}</Button>
     </div>
   </nav>
   <ShortcutsDialog :open="isShowingShortcuts" @close="isShowingShortcuts = false" />
 
-  <Dialog :open="dialog?.kind === 'rename'" title="Rename chat" @close="dialog = null">
+  <Dialog :open="dialog?.kind === 'rename'" :title="t('sidebar.renameTitle')" @close="dialog = null">
     <form @submit.prevent="saveTitle">
-      <Input v-model="newTitle" aria-label="Title" :maxlength="MAX_TITLE_LENGTH" autofocus />
-      <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ failure }}</p>
+      <Input v-model="newTitle" :aria-label="t('sidebar.titleField')" :maxlength="MAX_TITLE_LENGTH" autofocus />
+      <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ t(failure) }}</p>
       <div class="mt-4 flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" @click="dialog = null">Cancel</Button>
-        <Button type="submit" size="sm" :disabled="isBusy || !newTitle.trim()">Save</Button>
+        <Button type="button" variant="ghost" size="sm" @click="dialog = null">{{ t("ui.cancel") }}</Button>
+        <Button type="submit" size="sm" :disabled="isBusy || !newTitle.trim()">{{ t("sidebar.save") }}</Button>
       </div>
     </form>
   </Dialog>
 
-  <Dialog :open="dialog?.kind === 'delete'" title="Delete this chat?" @close="dialog = null">
+  <Dialog :open="dialog?.kind === 'delete'" :title="t('sidebar.deleteTitle')" @close="dialog = null">
     <p class="text-ink-muted wrap-anywhere">
-      "{{ titleOf(dialog?.conversation) }}" and all its messages will be deleted. You cannot undo this.
+      {{ t("sidebar.deleteWarning", { title: titleOf(dialog?.conversation) }) }}
     </p>
-    <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ failure }}</p>
+    <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ t(failure) }}</p>
     <div class="mt-4 flex justify-end gap-2">
-      <Button type="button" variant="ghost" size="sm" autofocus @click="dialog = null">Cancel</Button>
-      <Button type="button" size="sm" :disabled="isBusy" @click="confirmDelete">Delete</Button>
+      <Button type="button" variant="ghost" size="sm" autofocus @click="dialog = null">{{ t("ui.cancel") }}</Button>
+      <Button type="button" size="sm" :disabled="isBusy" @click="confirmDelete">{{ t("sidebar.delete") }}</Button>
     </div>
   </Dialog>
 </template>

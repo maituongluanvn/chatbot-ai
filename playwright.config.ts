@@ -27,6 +27,8 @@ export default defineConfig({
   expect: { toHaveScreenshot: { maxDiffPixelRatio: 0.0005, animations: "disabled" } },
   use: {
     baseURL: chatUrl,
+    // The tests look for English texts.
+    locale: "en-US",
     trace: "on-first-retry",
   },
 

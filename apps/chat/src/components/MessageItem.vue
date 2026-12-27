@@ -1,10 +1,13 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import { type ChatMessage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Textarea } from "@chatbot-ai/ui/components";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { useCopy } from "../lib/copy-text";
 import MarkdownText from "./MarkdownText.vue";
 import MessageFiles from "./MessageFiles.vue";
+
+const { t } = useI18n();
 
 const props = defineProps<{ message: ChatMessage; isWriting: boolean; canChange: boolean }>();
 const emit = defineEmits<{ edit: [text: string]; regenerate: [] }>();
@@ -46,28 +49,27 @@ const ACTION =
 <template>
   <article
     :data-role="message.role"
-    :aria-label="isUser ? 'You' : 'Assistant'"
+    :aria-label="isUser ? t('message.you') : t('message.assistant')"
     :class="['message', isUser && 'flex flex-col items-end']"
   >
     <form v-if="draft !== null" ref="editor" class="w-full space-y-2" @submit.prevent="saveEdit">
       <Textarea
         v-model="draft"
-        aria-label="Edit message"
+        :aria-label="t('message.editLabel')"
         rows="3"
         :maxlength="MAX_MESSAGE_LENGTH"
         class="field-sizing-content max-h-80"
         @keydown.esc.exact.stop="cancelEdit"
       />
       <div class="flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" @click="cancelEdit">Cancel</Button>
+        <Button type="button" variant="ghost" size="sm" @click="cancelEdit">{{ t("ui.cancel") }}</Button>
         <Button
           type="submit"
           variant="secondary"
           size="sm"
-          
           :disabled="!draft.trim() || !canChange"
         >
-          Save and send
+          {{ t("message.saveAndSend") }}
         </Button>
       </div>
     </form>
@@ -84,16 +86,16 @@ const ACTION =
           <summary
             class="w-fit cursor-pointer rounded-lg text-ink-muted focus-visible:outline-2 focus-visible:outline-focus"
           >
-            {{ isWriting && !text ? "Reasoning..." : "Reasoning" }}
+            {{ isWriting && !text ? t("message.reasoningNow") : t("message.reasoning") }}
           </summary>
           <p class="mt-2 border-l-2 border-hairline pl-4 text-ink-muted whitespace-pre-wrap wrap-anywhere">{{ reasoning }}</p>
         </details>
         <MarkdownText data-text :text="text" class="text-ink" />
         <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
-          {{ message.metadata.unavailableModel }} is not available now, so the default model answered.
+          {{ t("message.unavailableModel", { model: message.metadata.unavailableModel }) }}
         </p>
         <p v-if="message.metadata?.cutFiles?.length" class="mt-2 text-sm text-ink-muted">
-          Too long to read whole, so the end was left out: {{ message.metadata.cutFiles.join(", ") }}.
+          {{ t("message.cutFiles", { files: message.metadata.cutFiles.join(", ") }) }}
         </p>
       </template>
 
@@ -109,7 +111,7 @@ const ACTION =
           :disabled="!canChange"
           @click="startEdit"
         >
-          Edit
+          {{ t("message.edit") }}
         </button>
         <button
           v-else
@@ -118,7 +120,7 @@ const ACTION =
           :disabled="!canChange"
           @click="emit('regenerate')"
         >
-          Regenerate
+          {{ t("message.regenerate") }}
         </button>
       </div>
     </template>

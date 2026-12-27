@@ -1,7 +1,10 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import type { Root } from "hast";
 import { h, onScopeDispose, shallowRef, type VNodeChild, watch } from "vue";
 import { useCopy } from "../lib/copy-text";
+
+const { t } = useI18n();
 
 const props = defineProps<{ code: string; language: string }>();
 
@@ -45,10 +48,10 @@ const Content = () => {
 <template>
   <div class="overflow-hidden rounded-lg bg-code-surface text-code-ink">
     <div class="flex items-center justify-between border-b border-code-line px-3 py-1 text-sm">
-      <span class="text-code-comment">{{ language || "Text" }}</span>
+      <span class="text-code-comment">{{ language || t("code.text") }}</span>
       <button
         type="button"
-        aria-label="Copy code"
+        :aria-label="t('copy.code')"
         class="rounded-lg px-2 py-1 text-code-ink focus-visible:outline-2 focus-visible:outline-focus"
         @click="copy(code)"
       >
@@ -58,7 +61,7 @@ const Content = () => {
     <pre
       tabindex="0"
       role="region"
-      aria-label="Code"
+      :aria-label="t('code.label')"
       class="overflow-x-auto p-3 text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
     ><code><Content /></code></pre>
   </div>

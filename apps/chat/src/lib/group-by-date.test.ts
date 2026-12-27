@@ -26,10 +26,10 @@ describe("groupByDate", () => {
     expect(
       groups.map(({ label, conversations }) => [label, conversations.map(({ id }) => id)]),
     ).toEqual([
-      ["Today", ["now", "today"]],
-      ["Yesterday", ["yesterday"]],
-      ["Previous 30 days", ["month"]],
-      ["Older", ["older"]],
+      ["dates.today", ["now", "today"]],
+      ["dates.yesterday", ["yesterday"]],
+      ["dates.month", ["month"]],
+      ["dates.older", ["older"]],
     ]);
   });
 });

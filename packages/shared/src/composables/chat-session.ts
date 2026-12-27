@@ -15,7 +15,11 @@ export type ChatStatus =
   "connecting" | "ready" | "thinking" | "streaming" | "error" | "not-found" | "signed-out";
 
 const LOAD_RETRY_MS = 2000;
-const NOT_DELIVERED = "The connection was lost before your message was delivered. Send it again.";
+/** The errors of the session itself. The app has a sentence for each. */
+export const CHAT_ERRORS = {
+  notDelivered: "chat:not-delivered",
+  answerFailed: "chat:answer-failed",
+} as const;
 
 // The enum's own module needs Node, so only its type is used. The compiler still
 // rejects a frame name that the package does not define.
@@ -159,7 +163,7 @@ export function createChatSession(id: string, host: string) {
       showMessages(latest);
       if (sentId && undeliveredId === sentId) {
         undeliveredId = null;
-        failure.value = NOT_DELIVERED;
+        failure.value = CHAT_ERRORS.notDelivered;
         giveBack(latest);
       }
     } catch {
@@ -189,7 +193,7 @@ export function createChatSession(id: string, host: string) {
     if (frame.done || frame.error) {
       // An answer that failed while this tab was away has no stream here to report it.
       if (frame.error && frame.id === transport.activeServerTurnId && !isAnswering()) {
-        failure.value = frame.body || "The answer failed.";
+        failure.value = frame.body || CHAT_ERRORS.answerFailed;
       }
       if (!ownRequestIds.has(frame.id)) transport.handleServerTurnCompleted(frame.id);
       return;

@@ -1,3 +1,4 @@
+import type { Text } from "@chatbot-ai/i18n";
 import { createAuthClient } from "better-auth/vue";
 import { ref } from "vue";
 
@@ -32,18 +33,18 @@ export async function signIn(
   returnTo: string,
   /** From Turnstile, when the site uses it. */
   token: string | null,
-): Promise<string | null> {
+): Promise<Text | null> {
   const { error } = await client.signIn.social(
     { provider, callbackURL: returnTo, errorCallbackURL: "/sign-in" },
     token ? { headers: { "x-captcha-response": token } } : undefined,
   );
   if (!error) return null;
-  if (error.status === 404) return "This sign-in option is not set up here.";
-  if (error.status === 429) return "Too many attempts. Wait a minute, then try again.";
+  if (error.status === 404) return { key: "signIn.notSetUp" };
+  if (error.status === 429) return { key: "signIn.tooMany" };
   if (error.status === 400 || error.status === 403) {
-    return "The security check did not pass. Please try again.";
+    return { key: "signIn.checkFailed" };
   }
-  return "Sign-in did not start. Please try again.";
+  return { key: "signIn.notStarted" };
 }
 
 /** A full page load, so nothing of this user stays in memory. */

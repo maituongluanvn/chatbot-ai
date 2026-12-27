@@ -13,6 +13,7 @@
     "deploy:production": "wrangler deploy --env production"
   },
   "dependencies": {
+    "@chatbot-ai/i18n": "workspace:*",
     "@chatbot-ai/shared": "workspace:*",
     "@chatbot-ai/ui": "workspace:*",
     "hono": "catalog:",

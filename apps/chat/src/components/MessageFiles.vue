@@ -1,17 +1,16 @@
 <script setup lang="ts">
+import { useFormat, useI18n } from "@chatbot-ai/i18n";
 import { type FileInfo, isImage } from "@chatbot-ai/shared";
 import { fileUrl } from "../lib/api";
 
-defineProps<{ files: FileInfo[] }>();
+const { t } = useI18n();
+const { fileSize } = useFormat();
 
-const sizeOf = (size: number): string =>
-  size < 1024 * 1024
-    ? `${Math.max(1, Math.round(size / 1024))} KB`
-    : `${(size / 1024 / 1024).toFixed(1)} MB`;
+defineProps<{ files: FileInfo[] }>();
 </script>
 
 <template>
-  <ul aria-label="Files" class="mb-2 flex max-w-[85%] flex-wrap justify-end gap-2 text-sm">
+  <ul :aria-label="t('files.label')" class="mb-2 flex max-w-[85%] flex-wrap justify-end gap-2 text-sm">
     <li v-for="file in files" :key="file.id" class="min-w-0">
       <a
         :href="fileUrl(file.id)"
@@ -28,7 +27,7 @@ const sizeOf = (size: number): string =>
         />
         <span v-else class="block rounded-lg border border-hairline bg-surface px-3 py-2">
           <span class="block truncate">{{ file.name }}</span>
-          <span class="text-ink-muted">{{ sizeOf(file.size) }}</span>
+          <span class="text-ink-muted">{{ fileSize(file.size) }}</span>
         </span>
       </a>
     </li>

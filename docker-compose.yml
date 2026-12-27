@@ -16,6 +16,7 @@ services:
       - node-modules-packages-config:/workspace/packages/config/node_modules
       - node-modules-packages-shared:/workspace/packages/shared/node_modules
       - node-modules-packages-db:/workspace/packages/db/node_modules
+      - node-modules-packages-i18n:/workspace/packages/i18n/node_modules
       - node-modules-packages-ui:/workspace/packages/ui/node_modules
       - wrangler-api:/workspace/apps/api/.wrangler
       - wrangler-admin:/workspace/apps/admin/.wrangler
@@ -54,6 +55,7 @@ volumes:
   node-modules-packages-config:
   node-modules-packages-shared:
   node-modules-packages-db:
+  node-modules-packages-i18n:
   node-modules-packages-ui:
   wrangler-api:
   wrangler-admin:

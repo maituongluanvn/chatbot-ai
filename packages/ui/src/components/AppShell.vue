@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import { onMounted, useTemplateRef, watch } from "vue";
 import Button from "./Button.vue";
 
@@ -14,6 +15,7 @@ const update = () => {
 };
 onMounted(update);
 watch(() => props.menuOpen, update, { flush: "post" });
+const { t } = useI18n();
 </script>
 
 <template>
@@ -33,13 +35,13 @@ watch(() => props.menuOpen, update, { flush: "post" });
         aria-haspopup="dialog"
         @click="emit('update:menuOpen', true)"
       >
-        Menu
+        {{ t("ui.menu") }}
       </Button>
       <p class="text-lg font-medium text-ink">{{ title }}</p>
     </header>
     <dialog
       ref="drawer"
-      :aria-label="`${title} menu`"
+      :aria-label="t('ui.appMenu', { title })"
       class="m-0 h-dvh max-h-none w-72 max-w-[85vw] border-r border-hairline bg-canvas p-3 text-ink backdrop:bg-black/50"
       @close="emit('update:menuOpen', false)"
       @click.self="emit('update:menuOpen', false)"
@@ -51,7 +53,7 @@ watch(() => props.menuOpen, update, { flush: "post" });
           class="self-start"
           @click="emit('update:menuOpen', false)"
         >
-          Close
+          {{ t("ui.close") }}
         </Button>
         <slot name="nav" />
       </div>

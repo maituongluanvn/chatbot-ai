@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import { Button } from "@chatbot-ai/ui/components";
 import { computed, ref, watch } from "vue";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
+
+const { t } = useI18n();
 
 const props = defineProps<{ conversationId: string; needsImages: boolean }>();
 /** Whether the chat's model can take the message. */
@@ -36,9 +39,9 @@ const choose = async (id: string) => {
 <template>
   <div v-if="isBlocked" role="alert" class="mb-2 rounded-card border border-hairline p-3 text-sm">
     <p class="text-ink">
-      {{ model?.label }} cannot read images.
+      {{ t("models.cannotRead", { model: model?.label ?? "" }) }}
       <template v-if="readers.length === 0">
-        No model here can, so continue without images.
+        {{ t("models.noReader") }}
       </template>
     </p>
     <div v-if="readers.length > 0" class="mt-2 flex flex-wrap gap-2">
@@ -48,12 +51,11 @@ const choose = async (id: string) => {
         type="button"
         variant="secondary"
         size="sm"
-        
         @click="choose(id)"
       >
-        Use {{ label }}
+        {{ t("models.use", { model: label }) }}
       </Button>
     </div>
-    <p v-if="hasFailed" class="mt-2 text-danger">The model was not changed. Try again.</p>
+    <p v-if="hasFailed" class="mt-2 text-danger">{{ t("models.changeFailed") }}</p>
   </div>
 </template>

@@ -11,6 +11,7 @@
     "build": "vite build"
   },
   "dependencies": {
+    "@chatbot-ai/i18n": "workspace:*",
     "@chatbot-ai/shared": "workspace:*",
     "@chatbot-ai/ui": "workspace:*",
     "better-auth": "catalog:",

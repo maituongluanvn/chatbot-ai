@@ -5,9 +5,9 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M9 Admin roles, code done. What is open in M2 to M9 are live checks, below and in `docs/launch.md`.
-- **Next step:** The owner saves a real gateway URL and token on the deployed Connection page. `IS_PUBLIC` stays "false".
-- **Blocked by:** that real gateway and token, for the M8 "Done when" check.
+- **Milestone:** M10 Vietnamese and English, chat app, in review. Live checks of M2 to M9 are still open.
+- **Next step:** Issue #31 step 2, then #38 and #34 (all Ready on the workshop board), one step per pull request.
+- **Blocked by:** #41 needs #37, which is not Ready. The M8 check still needs a real gateway and token.
 
 ## Milestones
 
@@ -26,6 +26,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M7 Public launch | in progress | #23, #24 (merged) |
 | M8 Admin upgrade | in progress | #29, #30 (merged) |
 | M9 Admin roles | in review | #36 |
+| M10 Languages, step 1 | in review | branch claude/i18n-chat |
 
 ## Open tasks
 
@@ -49,6 +50,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Waiting for the owner
 
+- Read the Vietnamese texts in `apps/chat/src/locales/vi.ts`, above all terms and privacy (#31).
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
 - Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.
@@ -59,6 +61,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Decisions
 
 Not in CLAUDE.md or DESIGN.md, newest first, with the reason.
+- 2026-12-28: Premium issues (#39, #40, #42, #44) wait for an enterprise offering: #46 lists them, #45 is plan gating.
 - 2026-12-27: Four admin roles (M9 file). The server makes the passwords of the team, because D1 holds only a fast hash.
 - 2026-12-28: The admin site takes the AI Gateway token (#26), encrypted with a key from `BETTER_AUTH_SECRET` (M8 file).
 - 2026-12-28: `ai_connection` always has one row and its version only grows. Do not delete the row: a test counts only for
