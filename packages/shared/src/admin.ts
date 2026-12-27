@@ -9,6 +9,88 @@ export const AdminLoginSchema = z
 
 export type AdminLogin = z.infer<typeof AdminLoginSchema>;
 
+/** From the most rights to the fewest. */
+export const ADMIN_ROLES = ["owner", "admin", "support", "viewer"] as const;
+
+export type AdminRole = (typeof ADMIN_ROLES)[number];
+
+/**
+ * What each role may do. AdminApi checks it on every request; the admin app reads it only to hide
+ * what would be refused.
+ */
+const PERMISSIONS = {
+  "usage.view": ["owner", "admin", "support", "viewer"],
+  "models.view": ["owner", "admin", "support", "viewer"],
+  "models.edit": ["owner", "admin"],
+  "settings.view": ["owner", "admin", "support", "viewer"],
+  "settings.edit": ["owner", "admin"],
+  "users.view": ["owner", "admin", "support"],
+  /** Ban, unban and sign out. */
+  "users.suspend": ["owner", "admin", "support"],
+  /** The limits and the role of a chat user, and suspending one who has the admin role. */
+  "users.edit": ["owner", "admin"],
+  "audit.view": ["owner", "admin"],
+  "team.manage": ["owner", "admin"],
+  /** Accounts of owners, and making someone an owner. */
+  "team.owners": ["owner"],
+  "connection.manage": ["owner"],
+} as const satisfies Record<string, readonly AdminRole[]>;
+
+export type AdminPermission = keyof typeof PERMISSIONS;
+
+export const can = (role: AdminRole, permission: AdminPermission): boolean =>
+  (PERMISSIONS[permission] as readonly AdminRole[]).includes(role);
+
+/** Who is signed in to the admin site. */
+export const AdminMeSchema = z.object({ username: z.string(), role: z.enum(ADMIN_ROLES) });
+
+export type AdminMe = z.infer<typeof AdminMeSchema>;
+
+/** The password of the signed-in admin, asked again for what a stolen session must not allow. */
+const confirmation = z.string().min(1).max(200);
+
+export const ConfirmSchema = z.object({ password: confirmation }).strict();
+
+export const CreateTeamMemberSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9][a-z0-9._-]{2,31}$/),
+    role: z.enum(ADMIN_ROLES),
+    password: confirmation,
+  })
+  .strict();
+
+export type CreateTeamMember = z.infer<typeof CreateTeamMemberSchema>;
+
+export const UpdateTeamMemberSchema = z
+  .object({ role: z.enum(ADMIN_ROLES), password: confirmation })
+  .strict();
+
+export type UpdateTeamMember = z.infer<typeof UpdateTeamMemberSchema>;
+
+export const TeamMemberSchema = z.object({
+  id: z.string(),
+  username: z.string(),
+  role: z.enum(ADMIN_ROLES),
+  /** Null for the built-in owner, which cannot be changed on the site. */
+  createdAt: z.number().nullable(),
+});
+
+export type TeamMember = z.infer<typeof TeamMemberSchema>;
+
+export const TeamSchema = z.object({ members: z.array(TeamMemberSchema) });
+
+/** The only answer that ever holds the password. */
+export const TeamMemberPasswordSchema = z.object({
+  member: TeamMemberSchema,
+  password: z.string(),
+});
+
+export type TeamMemberPassword = z.infer<typeof TeamMemberPasswordSchema>;
+
 export const REASONING_EFFORTS = ["none", "low", "medium", "high"] as const;
 
 export const MAX_SYSTEM_PROMPT_LENGTH = 8000;
@@ -73,8 +155,6 @@ export const AdminModelsSchema = z.object({ models: z.array(AdminModelSchema) })
 /** Reaches the mock model on a local Worker, so a connection can be tried without an account. */
 export const MOCK_ACCOUNT_ID = "0".repeat(32);
 
-const confirmation = z.string().min(1).max(200);
-
 /** The exact formats. There is no address: the server always calls Cloudflare's own. */
 export const ConnectionFieldsSchema = z.object({
   accountId: z.string().regex(/^[0-9a-f]{32}$/),
@@ -114,8 +194,6 @@ export function parseGatewayUrl(text: string) {
   });
   return parsed.success ? parsed.data : null;
 }
-
-export const RemoveConnectionSchema = z.object({ password: confirmation }).strict();
 
 export const AdminConnectionSchema = z.object({
   /** Where the values come from: this site, or the deployment. The mock is local only. */

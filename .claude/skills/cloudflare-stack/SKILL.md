@@ -53,13 +53,15 @@ something here does not match what you see, then correct this file.
 
 ## Admin login
 
-- `admin-session.ts` holds all of it. There is one account, `admin`, and no link to the chat app's users: the `role`
-  column in D1 gives no access to the admin site.
+- `admin-session.ts` holds the login and `admin-accounts.ts` the people. The built-in owner `admin` is not in D1; everyone
+  else is in `admin_accounts`. There is no link to the chat app's users: `user.role` gives no access to the admin site.
 - `adminadmin` works only while `ENVIRONMENT` is `local`. Deployed, the password is the `ADMIN_PASSWORD` secret, and
   under 16 characters every admin route answers 500. Never weaken this check to make a deploy work.
-- The password is a Worker secret, not a hash in D1, because the Workers Free plan allows 10 ms of CPU time for a request
+- That password is a Worker secret, not a hash in D1, because the Workers Free plan allows 10 ms of CPU time for a request
   and a slow hash such as scrypt needs more. Do not move it to D1 on that plan.
-- A new admin route goes below the session check in `admin-api.ts` and into `ROUTES` in `admin-api.test.ts`.
+  The others are SHA-256 in D1, which is safe only while the server makes them at random. Never let people choose one.
+- A new admin route goes below the session check in `admin-api.ts` with `needs(permission)`, into `ROUTES` in
+  `admin-api.test.ts` and into `ACCESS` in `admin-roles.test.ts`.
 
 ## D1 and Better Auth
 

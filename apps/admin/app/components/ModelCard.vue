@@ -6,6 +6,8 @@ import { isReady, testResult } from "../lib/model-text";
 
 const props = defineProps<{
   model: AdminModel;
+  /** Without it, the card has no actions. */
+  editable: boolean;
   fallback: string;
   testing: boolean;
   busy: boolean;
@@ -63,7 +65,7 @@ const usd = (price: number) =>
       </div>
     </dl>
 
-    <div class="-ml-3 mt-3 flex flex-wrap gap-1">
+    <div v-if="editable" class="-ml-3 mt-3 flex flex-wrap gap-1">
       <Button variant="ghost" size="sm" :disabled="busy" @click="emit('test')">Test</Button>
       <template v-if="!model.isDefault">
         <Button variant="ghost" size="sm" :disabled="busy" @click="emit('default')">

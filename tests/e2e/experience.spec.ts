@@ -228,6 +228,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         ["Connection", "Test and save"],
         ["Usage", "Show every day as a table"],
         ["Users", "The admin role does not open this site"],
+        ["Team", "What each role can do"],
         ["Settings", "System prompt"],
         ["Audit", "Audit"],
       ]) {

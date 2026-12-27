@@ -1,3 +1,4 @@
+import type { AdminPermission } from "@chatbot-ai/shared/admin";
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
@@ -8,9 +9,16 @@ import LoginPage from "./pages/LoginPage.vue";
 import ModelsPage from "./pages/ModelsPage.vue";
 import OverviewPage from "./pages/OverviewPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
+import TeamPage from "./pages/TeamPage.vue";
 import UsagePage from "./pages/UsagePage.vue";
 import UsersPage from "./pages/UsersPage.vue";
 import "@chatbot-ai/ui/styles.css";
+
+declare module "vue-router" {
+  interface RouteMeta {
+    permission?: AdminPermission;
+  }
+}
 
 const router = createRouter({
   history: createWebHistory(),
@@ -21,14 +29,20 @@ const router = createRouter({
       component: AdminLayout,
       redirect: "/overview",
       // The server checks the session. A page without one is sent to /login by lib/api.ts.
+      // Each page needs the permission in its meta: AdminLayout shows it only with that.
       children: [
-        { path: "overview", component: OverviewPage },
-        { path: "connection", component: ConnectionPage },
-        { path: "models", component: ModelsPage },
-        { path: "usage", component: UsagePage },
-        { path: "users", component: UsersPage },
-        { path: "settings", component: SettingsPage },
-        { path: "audit", component: AuditPage },
+        { path: "overview", component: OverviewPage, meta: { permission: "models.view" } },
+        {
+          path: "connection",
+          component: ConnectionPage,
+          meta: { permission: "connection.manage" },
+        },
+        { path: "models", component: ModelsPage, meta: { permission: "models.view" } },
+        { path: "usage", component: UsagePage, meta: { permission: "usage.view" } },
+        { path: "users", component: UsersPage, meta: { permission: "users.view" } },
+        { path: "team", component: TeamPage, meta: { permission: "team.manage" } },
+        { path: "settings", component: SettingsPage, meta: { permission: "settings.view" } },
+        { path: "audit", component: AuditPage, meta: { permission: "audit.view" } },
       ],
     },
     { path: "/:path(.*)*", redirect: "/overview" },

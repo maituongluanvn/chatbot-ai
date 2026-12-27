@@ -1,22 +1,45 @@
 <script setup lang="ts">
-import { AppShell, Button, Toast } from "@chatbot-ai/ui/components";
-import { ref, watch } from "vue";
+import type { AdminPermission } from "@chatbot-ai/shared/admin";
+import { AppShell, Button, LoadState, Toast } from "@chatbot-ai/ui/components";
+import { computed, onMounted, ref, watch } from "vue";
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from "vue-router";
-import { signOut } from "../lib/api";
+import { messageOf, signOut } from "../lib/api";
+import { ROLES } from "../lib/roles";
+import { loadMe, may, me } from "../lib/session";
 import { say, toast } from "../lib/toast";
 
-const pages = [
-  { to: "/overview", label: "Overview" },
-  { to: "/models", label: "Models" },
-  { to: "/connection", label: "Connection" },
-  { to: "/usage", label: "Usage" },
-  { to: "/users", label: "Users" },
-  { to: "/settings", label: "Settings" },
-  { to: "/audit", label: "Audit" },
+const PAGES: { to: string; label: string; permission: AdminPermission }[] = [
+  { to: "/overview", label: "Overview", permission: "models.view" },
+  { to: "/models", label: "Models", permission: "models.view" },
+  { to: "/connection", label: "Connection", permission: "connection.manage" },
+  { to: "/usage", label: "Usage", permission: "usage.view" },
+  { to: "/users", label: "Users", permission: "users.view" },
+  { to: "/team", label: "Team", permission: "team.manage" },
+  { to: "/settings", label: "Settings", permission: "settings.view" },
+  { to: "/audit", label: "Audit", permission: "audit.view" },
 ];
+
+const pages = computed(() => PAGES.filter(({ permission }) => may(permission)));
 
 const route = useRoute();
 const router = useRouter();
+const isAllowed = computed(() => !route.meta.permission || may(route.meta.permission));
+
+const status = ref<"loading" | "ready" | "error">("loading");
+const error = ref<string | null>(null);
+async function load() {
+  status.value = "loading";
+  me.value = null; // Someone else may have signed in since.
+  try {
+    await loadMe();
+    status.value = "ready";
+  } catch (cause) {
+    error.value = messageOf(cause);
+    status.value = "error";
+  }
+}
+onMounted(load);
+
 const isMenuOpen = ref(false);
 watch(
   () => route.path,
@@ -52,9 +75,17 @@ const leave = async () => {
           {{ label }}
         </RouterLink>
       </nav>
-      <Button variant="ghost" size="sm" class="mt-auto self-start" @click="leave">Sign out</Button>
+      <div class="mt-auto">
+        <p v-if="me" class="mb-1 px-3 text-sm text-ink-muted wrap-anywhere">
+          {{ me.username }}, {{ ROLES[me.role].label }}
+        </p>
+        <Button variant="ghost" size="sm" @click="leave">Sign out</Button>
+      </div>
     </template>
-    <RouterView />
+    <LoadState :status="status" :error="error" @retry="load">
+      <RouterView v-if="isAllowed" />
+      <p v-else class="text-ink-muted">Your role cannot open this page.</p>
+    </LoadState>
   </AppShell>
   <Toast :message="toast" />
 </template>

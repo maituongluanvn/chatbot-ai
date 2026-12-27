@@ -42,7 +42,8 @@ uses `AI_GATEWAY_ID` from `wrangler.jsonc` through its own binding.
   and chats fail, because the site never uses another account in its place. Enter the token again at once, or first
   switch to "This Cloudflare account".
 - **Someone else changed it:** you received an alert that you did not expect. Remove the connection, change
-  `ADMIN_PASSWORD`, and delete the token in Cloudflare. The audit page shows which account received the messages.
+  `ADMIN_PASSWORD`, and delete the token in Cloudflare. The audit page shows who did it and which account received the
+  messages. Then remove everyone on the Team page whom you do not know, because their sessions do not end with that secret.
 - **After a database restore:** the connection of that time is back, maybe with a token that no longer exists. Open the
   Connection page and save the right one again. Then test the models, because their results are old too.
 - **After a rollback to a version before M8:** that code does not know the table and uses `AI_GATEWAY_ID` with the
@@ -54,6 +55,16 @@ To remove it when the admin site does not work:
 pnpm exec wrangler d1 execute DB --remote --env production --command \
   "UPDATE ai_connection SET mode = 'environment', account_id = NULL, gateway_id = NULL,
      token_encrypted = NULL, token_last4 = NULL, version = version + 1"
+```
+
+## Someone must lose access to the admin site
+
+Admin site, Team, Remove. It ends their session at once. "New password" does the same but keeps the account. If the
+admin site does not work:
+
+```bash
+pnpm exec wrangler d1 execute DB --remote --env production --command \
+  "DELETE FROM admin_accounts WHERE username = 'NAME'"
 ```
 
 ## Stop all model costs
@@ -108,6 +119,7 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 - A chat created after that time is missing from the list. Its messages still exist but nothing points to them.
 - A chat deleted after that time is in the list again, but empty.
 - An account deleted after that time is back, with empty chats. Delete it again, because the user asked for that.
+- Admin accounts removed after that time can sign in again, and old roles and passwords are back. Check the Team page first.
 - Users banned after that time are not banned any more, and settings and limits are the old ones. Check the audit page
   before the restore and repeat those changes.
 
@@ -119,9 +131,9 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 
 | Secret | What else to do, and what happens |
 | --- | --- |
-| `BETTER_AUTH_SECRET` | Signs out every user and the admin. Users sign in again. The AI Gateway token must be entered again. |
+| `BETTER_AUTH_SECRET` | Signs out every user and everyone on the admin site. They sign in again with the same passwords. The AI Gateway token must be entered again. |
 | `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET` | Create the new one at the provider, set it here, test a sign-in, then delete the old one. |
-| `ADMIN_PASSWORD` | At least 16 characters. Signs the admin out everywhere. |
+| `ADMIN_PASSWORD` | At least 16 characters. Signs the built-in owner `admin` out everywhere, and nobody else on the Team page. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Change both together. With a wrong pair nobody can sign in; people already signed in stay. |
 | `ALERT_WEBHOOK_URL` | Then use "Send a test alert" in Settings. |
 

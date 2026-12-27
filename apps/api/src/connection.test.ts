@@ -9,9 +9,10 @@ import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { ADMIN_USERNAME } from "./admin-accounts";
 import { adminApp } from "./admin-api";
 import { testModel } from "./admin-models";
-import { ADMIN_USERNAME, createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
+import { createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
 import { listCatalog } from "./catalog";
 import {
   explainProbe,

@@ -70,3 +70,15 @@ export async function getUsageReport(
     },
   };
 }
+
+/** The same sums without names, for a role that may not see the users. */
+export function hideUsers({ users, otherUsers, ...report }: UsageReport): UsageReport {
+  const all = { ...otherUsers, count: otherUsers.count + users.length };
+  for (const { messages, failures, tokens, costUsd } of users) {
+    all.messages += messages;
+    all.failures += failures;
+    all.tokens += tokens;
+    all.costUsd += costUsd;
+  }
+  return { ...report, users: [], otherUsers: all };
+}

@@ -3,6 +3,8 @@ import {
   AdminConnectionSchema,
   AdminErrorSchema,
   type AdminLogin,
+  type AdminMe,
+  AdminMeSchema,
   type AdminModel,
   AdminModelSchema,
   AdminModelsSchema,
@@ -17,11 +19,18 @@ import {
   type CatalogModel,
   CatalogSchema,
   type CreateModel,
+  type CreateTeamMember,
   type SaveConnection,
   type SavedConnection,
   SavedConnectionSchema,
+  type TeamMember,
+  type TeamMemberPassword,
+  TeamMemberPasswordSchema,
+  TeamMemberSchema,
+  TeamSchema,
   type UpdateModel,
   type UpdateSettings,
+  type UpdateTeamMember,
   type UpdateUser,
   type UsageReport,
   UsageReportSchema,
@@ -41,7 +50,8 @@ async function call(path: string, method = "GET", body?: unknown): Promise<unkno
   const data: unknown = await response.json().catch(() => undefined);
   if (response.ok) return data;
   // A new page load also clears what the last session left in memory.
-  if (response.status === 401 && path !== "/session") window.location.assign("/login");
+  if (response.status === 401 && (path !== "/session" || method === "GET"))
+    window.location.assign("/login");
   const failure = AdminErrorSchema.safeParse(data);
   throw new Error(failure.success ? failure.data.error : UNREACHABLE);
 }
@@ -52,6 +62,29 @@ export const signIn = async (login: AdminLogin): Promise<void> => {
 
 export const signOut = async (): Promise<void> => {
   await call("/session", "DELETE");
+};
+
+export const fetchMe = async (): Promise<AdminMe> => AdminMeSchema.parse(await call("/session"));
+
+export const fetchTeam = async (): Promise<TeamMember[]> =>
+  TeamSchema.parse(await call("/team")).members;
+
+export const addMember = async (values: CreateTeamMember): Promise<TeamMemberPassword> =>
+  TeamMemberPasswordSchema.parse(await call("/team", "POST", values));
+
+export const changeMemberRole = async (id: string, change: UpdateTeamMember): Promise<TeamMember> =>
+  TeamMemberSchema.parse(await call(`/team/${encodeURIComponent(id)}`, "PATCH", change));
+
+export const resetMemberPassword = async (
+  id: string,
+  password: string,
+): Promise<TeamMemberPassword> =>
+  TeamMemberPasswordSchema.parse(
+    await call(`/team/${encodeURIComponent(id)}/password`, "POST", { password }),
+  );
+
+export const removeMember = async (id: string, password: string): Promise<void> => {
+  await call(`/team/${encodeURIComponent(id)}`, "DELETE", { password });
 };
 
 export const fetchModels = async (): Promise<AdminModel[]> =>

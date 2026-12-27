@@ -3,12 +3,17 @@ import { schema } from "@chatbot-ai/db/schema";
 import {
   type AdminLogin,
   AdminLoginSchema,
+  type AdminMe,
+  type AdminPermission,
   AuditQuerySchema,
+  ConfirmSchema,
   CreateModelSchema,
-  RemoveConnectionSchema,
+  CreateTeamMemberSchema,
+  can,
   SaveConnectionSchema,
   UpdateModelSchema,
   UpdateSettingsSchema,
+  UpdateTeamMemberSchema,
   UpdateUserSchema,
   UsageQuerySchema,
   UserQuerySchema,
@@ -16,7 +21,9 @@ import {
 import { drizzle } from "drizzle-orm/d1";
 import { type Context, Hono } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
+import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
+import { addMember, changeRole, listTeam, removeMember, resetPassword } from "./admin-accounts";
 import {
   AdminRuleError,
   addModel,
@@ -30,16 +37,16 @@ import {
   updateSettings,
 } from "./admin-models";
 import {
-  ADMIN_USERNAME,
+  checkAdminLogin,
   clearLoginAttempts,
   createAdminSession,
   getAdminPassword,
-  isAdminLogin,
-  isAdminSession,
   mayTryLogin,
+  readAdminSession,
   SESSION_SECONDS,
+  type SignedInAdmin,
 } from "./admin-session";
-import { getUsageReport } from "./admin-usage";
+import { getUsageReport, hideUsers } from "./admin-usage";
 import { listUsers, revokeSessions, updateUser } from "./admin-users";
 import { sendAlert } from "./alerts";
 import { listCatalog } from "./catalog";
@@ -52,7 +59,7 @@ import { type Env, version } from "./types";
 
 interface AdminEnv {
   Bindings: Env;
-  Variables: { db: Db; password: string; requestId: string };
+  Variables: { db: Db; password: string; requestId: string; admin: SignedInAdmin };
 }
 
 const SESSION_COOKIE = "admin_session";
@@ -114,24 +121,25 @@ adminApp.use(async (c, next) => {
 
 const TOO_MANY = "Too many attempts. Try again in 15 minutes.";
 
-/** Checks the admin password, with one attempt limit for the login and for confirmations. */
+/** Checks a username and password, with one attempt limit for the login and for confirmations. */
 async function tryPassword(
   c: Context<AdminEnv>,
   login: AdminLogin,
-): Promise<"ok" | "wrong" | "blocked"> {
+): Promise<SignedInAdmin | "wrong" | "blocked"> {
   const address = c.req.header("CF-Connecting-IP") ?? "unknown";
-  if (!(await mayTryLogin(c.env, address))) return "blocked";
-  if (!isAdminLogin(c.var.password, login)) {
+  if (!(await mayTryLogin(c.env, address, login.username))) return "blocked";
+  const admin = await checkAdminLogin(c.env, c.var.password, login);
+  if (!admin) {
     log.warn("admin.login.refused", { requestId: c.var.requestId });
     return "wrong";
   }
-  await clearLoginAttempts(c.env, address);
-  return "ok";
+  await clearLoginAttempts(c.env, address, login.username);
+  return admin;
 }
 
 /** For changes that a stolen session must not be enough for. Null when the password is right. */
 async function refuseWithoutPassword(c: Context<AdminEnv>, password: string) {
-  const result = await tryPassword(c, { username: ADMIN_USERNAME, password });
+  const result = await tryPassword(c, { username: c.var.admin.username, password });
   if (result === "blocked") return c.json({ error: TOO_MANY }, 429);
   // Not 401, which would mean that the session is over.
   return result === "wrong" ? c.json({ error: "The admin password is wrong." }, 403) : null;
@@ -143,7 +151,7 @@ adminApp.post("/api/admin/session", async (c) => {
   const result = await tryPassword(c, body.data);
   if (result === "blocked") return c.json({ error: TOO_MANY }, 429);
   if (result === "wrong") return c.json({ error: "Wrong username or password." }, 401);
-  setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, c.var.password), {
+  setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, result.credential, result.id), {
     ...cookieOptions(c.env),
     maxAge: SESSION_SECONDS,
   });
@@ -157,74 +165,135 @@ adminApp.delete("/api/admin/session", (c) => {
 
 // Everything below needs a session.
 adminApp.use(async (c, next) => {
-  if (!(await isAdminSession(c.env, c.var.password, getCookie(c, SESSION_COOKIE)))) {
-    return c.json({ error: "Sign in first." }, 401);
-  }
+  const admin = await readAdminSession(c.env, c.var.password, getCookie(c, SESSION_COOKIE));
+  if (!admin) return c.json({ error: "Sign in first." }, 401);
+  c.set("admin", admin);
   await next();
 });
 
-adminApp.get("/api/admin/models", async (c) => c.json({ models: await listModels(c.var.db) }));
+const refuseRole = (c: Context<AdminEnv>) =>
+  c.json({ error: "Your role does not allow this." }, 403);
 
-adminApp.post("/api/admin/models", async (c) => {
-  const body = CreateModelSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  return c.json(await addModel(c.var.db, c.env, ADMIN_USERNAME, body.data), 201);
+/** Every route below names the permission it needs. ROUTES in admin-api.test.ts checks each role. */
+const needs = (permission: AdminPermission) =>
+  createMiddleware<AdminEnv>(async (c, next) => {
+    if (!can(c.var.admin.role, permission)) return refuseRole(c);
+    await next();
+  });
+
+/** The only route that every role may use: who am I. */
+adminApp.get("/api/admin/session", (c) => {
+  const { username, role } = c.var.admin;
+  return c.json({ username, role } satisfies AdminMe);
 });
 
-adminApp.patch("/api/admin/models/:id", async (c) => {
-  const body = UpdateModelSchema.safeParse(await readJson(c));
+adminApp.get("/api/admin/team", needs("team.manage"), async (c) =>
+  c.json({ members: await listTeam(c.env) }),
+);
+
+// These ask for the password again. Otherwise a stolen session could make itself an owner with a
+// password of its own, and change the connection with that.
+adminApp.post("/api/admin/team", needs("team.manage"), async (c) => {
+  const body = CreateTeamMemberSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  return c.json(await updateModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"), body.data));
+  const refusal = await refuseWithoutPassword(c, body.data.password);
+  return refusal ?? c.json(await addMember(c.env, c.var.admin, body.data), 201);
 });
 
-adminApp.post("/api/admin/models/:id/test", async (c) =>
-  c.json(await testModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"))),
-);
+adminApp.patch("/api/admin/team/:id", needs("team.manage"), async (c) => {
+  const body = UpdateTeamMemberSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const refusal = await refuseWithoutPassword(c, body.data.password);
+  if (refusal) return refusal;
+  return c.json(await changeRole(c.env, c.var.admin, c.req.param("id"), body.data.role));
+});
 
-adminApp.post("/api/admin/models/:id/default", async (c) =>
-  c.json(await testAndSetDefault(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"))),
-);
+adminApp.post("/api/admin/team/:id/password", needs("team.manage"), async (c) => {
+  const body = ConfirmSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const refusal = await refuseWithoutPassword(c, body.data.password);
+  return refusal ?? c.json(await resetPassword(c.env, c.var.admin, c.req.param("id")));
+});
 
-adminApp.delete("/api/admin/models/:id", async (c) => {
-  await deleteModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"));
+adminApp.delete("/api/admin/team/:id", needs("team.manage"), async (c) => {
+  const body = ConfirmSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const refusal = await refuseWithoutPassword(c, body.data.password);
+  if (refusal) return refusal;
+  await removeMember(c.env, c.var.admin, c.req.param("id"));
   return c.body(null, 204);
 });
 
-adminApp.get("/api/admin/catalog", async (c) =>
+adminApp.get("/api/admin/models", needs("models.view"), async (c) =>
+  c.json({ models: await listModels(c.var.db) }),
+);
+
+adminApp.post("/api/admin/models", needs("models.edit"), async (c) => {
+  const body = CreateModelSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  return c.json(await addModel(c.var.db, c.env, c.var.admin.username, body.data), 201);
+});
+
+adminApp.patch("/api/admin/models/:id", needs("models.edit"), async (c) => {
+  const body = UpdateModelSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  return c.json(
+    await updateModel(c.var.db, c.env, c.var.admin.username, c.req.param("id"), body.data),
+  );
+});
+
+adminApp.post("/api/admin/models/:id/test", needs("models.edit"), async (c) =>
+  c.json(await testModel(c.var.db, c.env, c.var.admin.username, c.req.param("id"))),
+);
+
+adminApp.post("/api/admin/models/:id/default", needs("models.edit"), async (c) =>
+  c.json(await testAndSetDefault(c.var.db, c.env, c.var.admin.username, c.req.param("id"))),
+);
+
+adminApp.delete("/api/admin/models/:id", needs("models.edit"), async (c) => {
+  await deleteModel(c.var.db, c.env, c.var.admin.username, c.req.param("id"));
+  return c.body(null, 204);
+});
+
+adminApp.get("/api/admin/catalog", needs("models.edit"), async (c) =>
   c.json({ models: await listCatalog(c.var.db, c.env) }),
 );
 
-adminApp.get("/api/admin/connection", async (c) => c.json(await getConnection(c.env)));
+adminApp.get("/api/admin/connection", needs("connection.manage"), async (c) =>
+  c.json(await getConnection(c.env)),
+);
 
-adminApp.put("/api/admin/connection", async (c) => {
+adminApp.put("/api/admin/connection", needs("connection.manage"), async (c) => {
   const body = SaveConnectionSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
   const refusal = await refuseWithoutPassword(c, body.data.password);
-  return refusal ?? c.json(await saveConnection(c.var.db, c.env, ADMIN_USERNAME, body.data));
+  return refusal ?? c.json(await saveConnection(c.var.db, c.env, c.var.admin.username, body.data));
 });
 
-adminApp.delete("/api/admin/connection", async (c) => {
-  const body = RemoveConnectionSchema.safeParse(await readJson(c));
+adminApp.delete("/api/admin/connection", needs("connection.manage"), async (c) => {
+  const body = ConfirmSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
   const refusal = await refuseWithoutPassword(c, body.data.password);
-  return refusal ?? c.json(await removeConnection(c.env, ADMIN_USERNAME));
+  return refusal ?? c.json(await removeConnection(c.env, c.var.admin.username));
 });
 
-adminApp.get("/api/admin/settings", async (c) => c.json(await getSettings(c.var.db, c.env)));
+adminApp.get("/api/admin/settings", needs("settings.view"), async (c) =>
+  c.json(await getSettings(c.var.db, c.env)),
+);
 
-adminApp.patch("/api/admin/settings", async (c) => {
+adminApp.patch("/api/admin/settings", needs("settings.edit"), async (c) => {
   const body = UpdateSettingsSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  return c.json(await updateSettings(c.var.db, c.env, ADMIN_USERNAME, body.data));
+  return c.json(await updateSettings(c.var.db, c.env, c.var.admin.username, body.data));
 });
 
-adminApp.get("/api/admin/audit", async (c) => {
+adminApp.get("/api/admin/audit", needs("audit.view"), async (c) => {
   const query = AuditQuerySchema.safeParse(c.req.query());
   if (!query.success) return invalid(c);
   return c.json(await listAudit(c.var.db, query.data));
 });
 
-adminApp.post("/api/admin/alerts/test", async (c) => {
+adminApp.post("/api/admin/alerts/test", needs("settings.edit"), async (c) => {
   if (!c.env.ALERT_WEBHOOK_URL) {
     throw new AdminRuleError("ALERT_WEBHOOK_URL is not set up on the server.");
   }
@@ -233,26 +302,29 @@ adminApp.post("/api/admin/alerts/test", async (c) => {
   return c.body(null, 204);
 });
 
-adminApp.get("/api/admin/usage", async (c) => {
+adminApp.get("/api/admin/usage", needs("usage.view"), async (c) => {
   const query = UsageQuerySchema.safeParse(c.req.query());
   if (!query.success) return invalid(c);
-  return c.json(await getUsageReport(c.env, c.var.db, query.data.days));
+  const report = await getUsageReport(c.env, c.var.db, query.data.days);
+  return c.json(can(c.var.admin.role, "users.view") ? report : hideUsers(report));
 });
 
-adminApp.get("/api/admin/users", async (c) => {
+adminApp.get("/api/admin/users", needs("users.view"), async (c) => {
   const query = UserQuerySchema.safeParse(c.req.query());
   if (!query.success) return invalid(c);
   return c.json(await listUsers(c.env, query.data));
 });
 
-adminApp.patch("/api/admin/users/:id", async (c) => {
+adminApp.patch("/api/admin/users/:id", needs("users.suspend"), async (c) => {
   const body = UpdateUserSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  return c.json(await updateUser(c.env, ADMIN_USERNAME, c.req.param("id"), body.data));
+  const { role } = c.var.admin;
+  if (!("isBanned" in body.data) && !can(role, "users.edit")) return refuseRole(c);
+  return c.json(await updateUser(c.env, c.var.admin, c.req.param("id"), body.data));
 });
 
-adminApp.delete("/api/admin/users/:id/sessions", async (c) =>
-  c.json(await revokeSessions(c.env, ADMIN_USERNAME, c.req.param("id"))),
+adminApp.delete("/api/admin/users/:id/sessions", needs("users.suspend"), async (c) =>
+  c.json(await revokeSessions(c.env, c.var.admin, c.req.param("id"))),
 );
 
 adminApp.notFound((c) => c.json({ error: "Not found" }, 404));

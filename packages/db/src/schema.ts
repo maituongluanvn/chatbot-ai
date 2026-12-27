@@ -118,10 +118,22 @@ export const aiConnection = sqliteTable("ai_connection", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+/**
+ * People who can sign in to the admin site, next to the built-in "admin", which has no row. They
+ * are not users of the chat app.
+ */
+export const adminAccounts = sqliteTable("admin_accounts", {
+  id: text("id").primaryKey(),
+  username: text("username").notNull().unique(),
+  role: text("role", { enum: ["owner", "admin", "support", "viewer"] }).notNull(),
+  passwordHash: text("password_hash").notNull(),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /** One row for each admin change, written in the same batch as the change. */
 export const adminAudit = sqliteTable("admin_audit", {
   id: integer("id").primaryKey({ autoIncrement: true }),
-  /** The admin's user ID. */
+  /** The username on the admin site, or "system". */
   actor: text("actor").notNull(),
   action: text("action").notNull(),
   target: text("target").notNull(),
@@ -192,6 +204,7 @@ export const schema = {
   models,
   settings,
   aiConnection,
+  adminAccounts,
   adminAudit,
   usageEvents,
   usageDaily,

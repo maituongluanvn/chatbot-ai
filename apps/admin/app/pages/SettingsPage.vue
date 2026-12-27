@@ -22,6 +22,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import SettingsGroup from "../components/SettingsGroup.vue";
 import { fetchModels, fetchSettings, messageOf, patchSettings, sendTestAlert } from "../lib/api";
+import { may } from "../lib/session";
 import { say } from "../lib/toast";
 
 const GROUPS = {
@@ -33,6 +34,7 @@ const GROUPS = {
 type Group = keyof typeof GROUPS;
 type Key = (typeof GROUPS)[Group][number];
 
+const isReadonly = computed(() => !may("settings.edit"));
 const settings = ref<AdminSettings | null>(null);
 const models = ref<AdminModel[]>([]);
 const status = ref<"loading" | "ready" | "error">("loading");
@@ -172,13 +174,17 @@ const LIMITS = [
 </script>
 
 <template>
-  <PageHeader title="Settings" description="Changes apply to the next message." />
+  <PageHeader
+    title="Settings"
+    :description="isReadonly ? 'Your role can see these but not change them.' : 'Changes apply to the next message.'"
+  />
   <LoadState :status="status" :error="loadError" @retry="load">
     <div v-if="settings" class="max-w-2xl space-y-4">
       <SettingsGroup
         title="Chat"
         :changed="hasChanges('chat')"
         :saving="saving !== null"
+        :readonly="isReadonly"
         :error="errors.chat"
         @save="save('chat')"
       >
@@ -194,6 +200,7 @@ const LIMITS = [
         title="Files"
         :changed="hasChanges('files')"
         :saving="saving !== null"
+        :readonly="isReadonly"
         :error="errors.files"
         @save="save('files')"
       >
@@ -209,6 +216,7 @@ const LIMITS = [
         title="Limits"
         :changed="hasChanges('limits')"
         :saving="saving !== null"
+        :readonly="isReadonly"
         :error="errors.limits"
         @save="save('limits')"
       >
@@ -228,6 +236,7 @@ const LIMITS = [
         title="Accounts"
         :changed="hasChanges('accounts')"
         :saving="saving !== null"
+        :readonly="isReadonly"
         :error="errors.accounts"
         @save="save('accounts')"
       >
@@ -253,7 +262,7 @@ const LIMITS = [
         </p>
         <p v-if="errors.alerts" role="alert" class="mt-3 text-sm text-danger">{{ errors.alerts }}</p>
         <Button
-          v-if="settings.hasAlertWebhook"
+          v-if="settings.hasAlertWebhook && !isReadonly"
           variant="secondary"
           size="sm"
           class="mt-3"
