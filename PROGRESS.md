@@ -49,7 +49,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Waiting for the owner
 
-- For M8: a real gateway URL and token on the Connection page.
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
 - Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.

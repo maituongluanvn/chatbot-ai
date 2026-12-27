@@ -3,7 +3,13 @@ import type { MessageType } from "@cloudflare/ai-chat/types";
 import { WebSocketChatTransport } from "agents/chat/transport";
 import { AgentClient } from "agents/client";
 import { computed, ref } from "vue";
-import { type ChatMessage, type FileInfo, type TITLE_FRAME, TitleFrameSchema } from "../schemas";
+import {
+  type ChatMessage,
+  type FileInfo,
+  type TITLE_FRAME,
+  TitleFrameSchema,
+  type Topic,
+} from "../schemas";
 
 export type ChatStatus =
   "connecting" | "ready" | "thinking" | "streaming" | "error" | "not-found" | "signed-out";
@@ -47,6 +53,7 @@ export function createChatSession(id: string, host: string) {
   const failure = ref<string | null>(null);
   const isReconnecting = ref(false);
   const title = ref<string | null>(null);
+  const icon = ref<Topic | null>(null);
 
   let hasOpened = false;
   let syncRun = 0;
@@ -218,7 +225,10 @@ export function createChatSession(id: string, host: string) {
         break;
       case "chatbot_title": {
         const parsed = TitleFrameSchema.safeParse(frame);
-        if (parsed.success) title.value = parsed.data.title;
+        if (parsed.success) {
+          icon.value = parsed.data.icon;
+          title.value = parsed.data.title;
+        }
         break;
       }
     }
@@ -278,6 +288,7 @@ export function createChatSession(id: string, host: string) {
     unsent,
     /** The title that the server gave the conversation while it was open here. */
     title,
+    icon,
 
     /** Returns false, and sends nothing, unless the conversation is ready. */
     send(text: string, files: FileInfo[] = []): boolean {

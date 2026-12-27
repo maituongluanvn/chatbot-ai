@@ -11,8 +11,19 @@ import { useOnline } from "../lib/use-online";
 import { useStickToBottom } from "../lib/use-stick-to-bottom";
 
 const props = defineProps<{ id: string }>();
-const { messages, status, error, isReconnecting, unsent, title, send, edit, regenerate, stop } =
-  useConversation(() => props.id);
+const {
+  messages,
+  status,
+  error,
+  isReconnecting,
+  unsent,
+  title,
+  icon,
+  send,
+  edit,
+  regenerate,
+  stop,
+} = useConversation(() => props.id);
 const { touch, applyTitle } = useConversations();
 const isOnline = useOnline();
 const { load: loadModels } = useModels();
@@ -55,7 +66,7 @@ watch(status, (value, before) => {
   // The answer may have come from a new default, which the model menu should name.
   if (before === "thinking" || before === "streaming") loadModels();
 });
-watch(title, (value) => value && applyTitle(props.id, value));
+watch(title, (value) => value && applyTitle(props.id, value, icon.value));
 
 const progress = computed(() => {
   if (!isOnline.value) return "You are offline. The chat continues when you are back.";

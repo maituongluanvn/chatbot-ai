@@ -1,8 +1,9 @@
 import { conversations, files, models, type schema } from "@chatbot-ai/db/schema";
-import type {
-  Conversation,
-  ConversationPage,
-  UpdateConversation,
+import {
+  type Conversation,
+  type ConversationPage,
+  ConversationSchema,
+  type UpdateConversation,
 } from "@chatbot-ai/shared/schemas";
 import { getAgentByName } from "agents";
 import { and, desc, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
@@ -18,9 +19,10 @@ type Row = typeof conversations.$inferSelect;
 const RETRY_AFTER_MS = 60_000;
 const RETRY_BATCH = 50;
 
-const toConversation = ({ id, title, modelId, createdAt, updatedAt }: Row): Conversation => ({
+const toConversation = ({ id, title, icon, modelId, createdAt, updatedAt }: Row): Conversation => ({
   id,
   title,
+  icon: ConversationSchema.shape.icon.parse(icon),
   modelId: modelId === DEFAULT_MODEL_ID ? null : modelId,
   createdAt: createdAt.getTime(),
   updatedAt: updatedAt.getTime(),
@@ -49,7 +51,7 @@ export async function createConversation(db: Db, userId: string): Promise<Conver
         WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})`,
   );
   return meta.changes > 0
-    ? { id, title: null, modelId: null, createdAt: now, updatedAt: now }
+    ? { id, title: null, icon: null, modelId: null, createdAt: now, updatedAt: now }
     : null;
 }
 
