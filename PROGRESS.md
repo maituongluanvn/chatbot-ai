@@ -38,6 +38,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
   All five sign-in secrets are set. The GitHub deploy workflow has not been tried.
 - axe is not installed, so no accessibility scan was run on the M2 and M3 screens (M4 adds it).
+- M5 must decide what happens when a chat with an image uses a model that cannot read images. `resolveModel()` checks this
+  only for fallbacks, which is safe while messages are text only.
 - Production has no R2 bucket yet. Before M5, turn on R2 in the account, create a bucket and add the binding.
 
 ## Waiting for the owner
