@@ -13,6 +13,7 @@ import { streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
 import { sendAlert } from "./alerts";
 import { readClientFrame, toRequestFrame } from "./client-frames";
+import { loadConnection } from "./connection";
 import { BYTES_PER_TOKEN, IMAGE_TOKENS, MAX_CONTEXT_TOKENS, trimContext } from "./context";
 import {
   FILE_INSTRUCTIONS,
@@ -414,7 +415,9 @@ export class ChatAgent extends AIChatAgent<Env> {
       });
       const { model, fallbacks, unavailableModel, systemPrompt, imageProblem } = resolved;
       if (imageProblem) throw new TurnRefusedError(imageProblem);
-      const languageModel = this.createModel(this.env, model, fallbacks);
+      // Read once: this answer finishes on it, also when an admin saves another one meanwhile.
+      const { connection } = await loadConnection(this.env);
+      const languageModel = this.createModel(connection, model, fallbacks);
       const budget = budgetOf(resolved);
       turn.models = budget.candidates;
       const input = await toModelMessages(
@@ -570,8 +573,9 @@ export class ChatAgent extends AIChatAgent<Env> {
       if (!row) return;
 
       const model = await resolveTitleModel(this.db);
+      const { connection } = await loadConnection(this.env);
       const { title, tokens } = await writeTitle(
-        this.createModel(this.env, model),
+        this.createModel(connection, model),
         this.messages as ChatMessage[],
       );
       await recordTitle(

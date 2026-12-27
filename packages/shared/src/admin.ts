@@ -70,6 +70,76 @@ export type AdminModel = z.infer<typeof AdminModelSchema>;
 
 export const AdminModelsSchema = z.object({ models: z.array(AdminModelSchema) });
 
+/** Reaches the mock model on a local Worker, so a connection can be tried without an account. */
+export const MOCK_ACCOUNT_ID = "0".repeat(32);
+
+const confirmation = z.string().min(1).max(200);
+
+/** The exact formats. There is no address: the server always calls Cloudflare's own. */
+export const ConnectionFieldsSchema = z.object({
+  accountId: z.string().regex(/^[0-9a-f]{32}$/),
+  gatewayId: z.string().regex(/^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/),
+  token: z.string().regex(/^[A-Za-z0-9_-]{20,200}$/),
+});
+
+/** The admin password is asked again, because a connection receives every prompt. */
+export const SaveConnectionSchema = z.discriminatedUnion("mode", [
+  ConnectionFieldsSchema.pick({ gatewayId: true })
+    .extend({ mode: z.literal("binding"), password: confirmation })
+    .strict(),
+  // Without a token, the saved one is kept.
+  ConnectionFieldsSchema.partial({ token: true })
+    .extend({ mode: z.literal("token"), password: confirmation })
+    .strict(),
+]);
+
+export type SaveConnection = z.infer<typeof SaveConnectionSchema>;
+
+export const RemoveConnectionSchema = z.object({ password: confirmation }).strict();
+
+export const AdminConnectionSchema = z.object({
+  /** Where the values come from: this site, or the deployment. The mock is local only. */
+  source: z.enum(["saved", "environment", "mock"]),
+  mode: z.enum(["binding", "token"]).nullable(),
+  accountId: z.string().nullable(),
+  gatewayId: z.string().nullable(),
+  /** All that ever leaves the server of a token. */
+  tokenLast4: z.string().nullable(),
+  updatedAt: z.number().nullable(),
+  /** Why chats cannot use it, or null. */
+  problem: z.string().nullable(),
+  /** Whether the Worker can call this account without a token. */
+  hasBinding: z.boolean(),
+  /** Whether the server can encrypt a token. */
+  canSaveToken: z.boolean(),
+});
+
+export type AdminConnection = z.infer<typeof AdminConnectionSchema>;
+
+export const SavedConnectionSchema = z.object({
+  connection: AdminConnectionSchema,
+  /** The default model first, then its fallback. A failure is null when the model answered. */
+  tests: z.array(z.object({ label: z.string(), failure: z.string().nullable() })),
+});
+
+export type SavedConnection = z.infer<typeof SavedConnectionSchema>;
+
+/** A model in Cloudflare's list. Null means that the list does not say. */
+export const CatalogModelSchema = z.object({
+  providerModelId: z.string(),
+  label: z.string(),
+  description: z.string(),
+  contextTokens: z.number().nullable(),
+  inputPrice: z.number().nullable(),
+  outputPrice: z.number().nullable(),
+  supportsTools: z.boolean(),
+  supportsImages: z.boolean(),
+});
+
+export type CatalogModel = z.infer<typeof CatalogModelSchema>;
+
+export const CatalogSchema = z.object({ models: z.array(CatalogModelSchema) });
+
 export const UsageLimitsSchema = z.object({
   userDailyMessages: z.number(),
   userDailyTokens: z.number(),

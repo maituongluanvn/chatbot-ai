@@ -102,9 +102,17 @@ export const describeError = (error: unknown): string => {
   if (error instanceof ModelSetupError) return `${error.name}: ${error.message}`;
   if (RetryError.isInstance(error) && error.lastError) return describeError(error.lastError);
   const status = APICallError.isInstance(error) ? error.statusCode : undefined;
-  const data = error instanceof CloudflareAIError ? error.data : undefined;
-  const code = (data as { internalCode?: unknown } | undefined)?.internalCode;
-  return [error.name, status, typeof code === "number" && `code ${code}`].filter(Boolean).join(" ");
+  const code = codeOf(error);
+  return [error.name, status, code && `code ${code}`].filter(Boolean).join(" ");
+};
+
+/** Cloudflare's own error code. The AI binding and the REST API name the field differently. */
+export const codeOf = (error: unknown): number | undefined => {
+  if (RetryError.isInstance(error)) return codeOf(error.lastError);
+  if (!(error instanceof CloudflareAIError)) return undefined;
+  const data = error.data as { internalCode?: unknown; code?: unknown } | undefined;
+  const code = data?.internalCode ?? data?.code;
+  return typeof code === "number" ? code : undefined;
 };
 
 /** The HTTP status that a model call failed with. */
@@ -126,14 +134,29 @@ export const explainFailure = (error: unknown): string => {
 /** Cloudflare must keep no copy of a prompt or an answer, and a chat is never cached. */
 export const PRIVATE_CALL = { collectLog: false, skipCache: true } as const;
 
+/** What a model call goes through. connection.ts decides which one. */
+export type ModelConnection =
+  | { kind: "mock" }
+  | { kind: "binding"; binding: Ai; gatewayId: string }
+  | { kind: "token"; accountId: string; gatewayId: string; apiToken: string };
+
 /** The fallbacks are tried in order, only while there is no output yet. */
 export function getModel(
-  env: ModelEnv,
+  connection: ModelConnection,
   model: ModelChoice,
   fallbacks: ModelChoice[] = [],
 ): LanguageModelV4 {
-  const ai = getProvider(env);
-  if (!ai) return getMockModel(model.providerModelId);
+  if (connection.kind === "mock") return getMockModel(model.providerModelId);
+  const ai = createAI(
+    connection.kind === "binding"
+      ? { binding: connection.binding, id: connection.gatewayId, ...PRIVATE_CALL }
+      : {
+          accountId: connection.accountId,
+          apiToken: connection.apiToken,
+          id: connection.gatewayId,
+          ...PRIVATE_CALL,
+        },
+  );
 
   // The IDs come from the models table, so the compiler cannot know them.
   const create = ({ providerModelId, reasoningEffort }: ModelChoice, legs?: LanguageModelV4[]) =>
@@ -150,14 +173,14 @@ export function getModel(
   );
 }
 
-/** Null means the mock, which only a local Worker without credentials uses. */
-function getProvider(env: ModelEnv): ReturnType<typeof createAI> | null {
+/** The connection of the deployment. Only a local Worker without credentials gets the mock. */
+export function environmentConnection(env: ModelEnv): ModelConnection {
   const { AI, AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } = env;
 
   if (env.ENVIRONMENT !== "local") {
     if (!AI) throw new ModelSetupError("The AI binding is missing");
     if (!AI_GATEWAY_ID) throw new ModelSetupError("AI_GATEWAY_ID is missing");
-    return createAI({ binding: AI, id: AI_GATEWAY_ID, ...PRIVATE_CALL });
+    return { kind: "binding", binding: AI, gatewayId: AI_GATEWAY_ID };
   }
 
   const credentials = { AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID };
@@ -165,14 +188,14 @@ function getProvider(env: ModelEnv): ReturnType<typeof createAI> | null {
     .filter(([, value]) => !value)
     .map(([name]) => name);
 
-  if (missing.length === 3) return null;
+  if (missing.length === 3) return { kind: "mock" };
   if (!AI_ACCOUNT_ID || !AI_API_TOKEN || !AI_GATEWAY_ID) {
     throw new ModelSetupError(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
   }
-  return createAI({
+  return {
+    kind: "token",
     accountId: AI_ACCOUNT_ID,
     apiToken: AI_API_TOKEN,
-    id: AI_GATEWAY_ID,
-    ...PRIVATE_CALL,
-  });
+    gatewayId: AI_GATEWAY_ID,
+  };
 }

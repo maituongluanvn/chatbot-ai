@@ -1,5 +1,6 @@
 import { writeWithAudit } from "./admin-models";
 import { sendAlert } from "./alerts";
+import { loadConnection } from "./connection";
 import type { getModel } from "./models";
 import { type Probe, probeModel } from "./probe-model";
 import { type Db, followFallbacks, loadModels, type ModelRow } from "./resolve-model";
@@ -10,15 +11,16 @@ const ACTOR = "system";
 const MAX_FAILURES = 3;
 const GONE = 410;
 
-const saveProbe = (env: Env, model: ModelRow, probe: Probe) =>
+/** Null when the connection changed during the check, so the result says nothing any more. */
+const saveProbe = (env: Env, model: ModelRow, probe: Probe, version: number) =>
   env.DB.prepare(
     `UPDATE models SET
        failures = CASE WHEN ?1 IS NULL THEN 0 ELSE failures + 1 END,
        health = CASE WHEN ?1 IS NULL THEN 'ok' WHEN failures + 1 >= ?2 THEN 'failed' ELSE health END,
        last_error = ?1, last_tested_at = ?3, last_latency_ms = ?4
-     WHERE id = ?5 RETURNING failures`,
+     WHERE id = ?5 AND (SELECT version FROM ai_connection) = ?6 RETURNING failures`,
   )
-    .bind(probe.failure, MAX_FAILURES, probe.startedAt, probe.latencyMs, model.id)
+    .bind(probe.failure, MAX_FAILURES, probe.startedAt, probe.latencyMs, model.id, version)
     .first<{ failures: number }>();
 
 /** Turns off a model that its provider has removed. Returns what the admin should know. */
@@ -69,24 +71,26 @@ export async function checkModels(
   createModel?: typeof getModel,
   alert: typeof sendAlert = sendAlert,
 ): Promise<{ checked: number; failed: number }> {
+  const { connection, version } = await loadConnection(env, alert);
   const { rows } = await loadModels(db);
   const results = await Promise.all(
     rows
       .filter(({ enabled }) => enabled)
-      .map(async (model) => ({ model, probe: await probeModel(env, model, createModel) })),
+      .map(async (model) => ({ model, probe: await probeModel(connection, model, createModel) })),
   );
   const gone = new Set(
     results.filter(({ probe }) => probe.status === GONE).map(({ model }) => model.id),
   );
 
   for (const { model, probe } of results) {
-    const saved = await saveProbe(env, model, probe);
+    const saved = await saveProbe(env, model, probe, version);
+    if (!saved) continue;
     if (gone.has(model.id)) {
       const replacement = followFallbacks(rows, model).find(
         ({ id, enabled }) => enabled && !gone.has(id),
       );
       await alert(env, await retire(env, model, probe, replacement));
-    } else if (saved?.failures === MAX_FAILURES) {
+    } else if (saved.failures === MAX_FAILURES) {
       await alert(env, `${model.label} failed ${MAX_FAILURES} daily checks: ${probe.failure}.`);
     }
   }

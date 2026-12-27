@@ -1,7 +1,6 @@
 import { streamText } from "ai";
-import { describeError, getModel, statusOf } from "./models";
+import { codeOf, describeError, getModel, type ModelConnection, statusOf } from "./models";
 import type { ModelRow } from "./resolve-model";
-import type { Env } from "./types";
 
 const TIMEOUT_MS = 30_000;
 // Enough for a model that reasons before it answers.
@@ -14,24 +13,28 @@ export interface Probe {
   failure: string | null;
   /** The HTTP status of the failure, when there was one. */
   status?: number;
+  /** Cloudflare's own code for the failure, when there was one. */
+  code?: number;
 }
 
 /** Asks the model itself for a short answer, with no fallback that could hide a failure. */
 export async function probeModel(
-  env: Env,
+  connection: ModelConnection,
   model: ModelRow,
   createModel: typeof getModel = getModel,
 ): Promise<Probe> {
   const startedAt = Date.now();
   let failure: string | null = null;
   let status: number | undefined;
+  let code: number | undefined;
   const fail = (error: unknown) => {
     failure ??= describeError(error);
     status ??= statusOf(error);
+    code ??= codeOf(error);
   };
   try {
     const result = streamText({
-      model: createModel(env, model),
+      model: createModel(connection, model),
       prompt: "Reply with one short word.",
       maxOutputTokens: Math.min(OUTPUT_TOKENS, model.maxOutputTokens),
       maxRetries: 0,
@@ -44,5 +47,5 @@ export async function probeModel(
   } catch (error) {
     fail(error);
   }
-  return { startedAt, latencyMs: Date.now() - startedAt, failure, status };
+  return { startedAt, latencyMs: Date.now() - startedAt, failure, status, code };
 }

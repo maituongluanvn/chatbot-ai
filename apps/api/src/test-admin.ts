@@ -10,6 +10,8 @@ export async function resetModels() {
     [
       "UPDATE models SET enabled = 0, health = 'untested', fallback_model_id = NULL",
       "UPDATE models SET enabled = 1, health = 'ok' WHERE id IN ('gpt-oss-120b', 'qwen3.8-27b')",
+      `UPDATE ai_connection SET mode = 'environment', account_id = NULL, gateway_id = NULL,
+         token_encrypted = NULL, token_last4 = NULL, version = version + 1`,
       "DELETE FROM settings",
       "INSERT INTO settings (key, value, updated_at) VALUES ('default_model_id', 'gpt-oss-120b', 1)",
       "DELETE FROM admin_audit",

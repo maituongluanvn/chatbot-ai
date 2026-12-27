@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 import { createAuth, getAppOrigin } from "./auth";
 import worker from "./index";
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
-import { getModel } from "./models";
+import { environmentConnection, getModel } from "./models";
 import { createConversation, env, fetchWorker, ORIGIN, request, signIn } from "./test-chat";
 import type { Env } from "./types";
 
@@ -166,39 +166,40 @@ describe("Origin check", () => {
   });
 });
 
-describe("getModel", () => {
+type Args = Parameters<typeof getModel> extends [unknown, ...infer Rest] ? Rest : never;
+
+describe("getModel with the values of the deployment", () => {
+  const create = (env: Parameters<typeof environmentConnection>[0], ...rest: Args) =>
+    getModel(environmentConnection(env), ...rest);
   const credentials = { AI_ACCOUNT_ID: "account", AI_API_TOKEN: "token", AI_GATEWAY_ID: "gateway" };
   const binding = {} as Ai;
   const glm = { providerModelId: "@cf/zai-org/glm-5.3", reasoningEffort: "low" } as const;
 
   it("uses the mock locally without credentials", () => {
-    expect(getModel({ ENVIRONMENT: "local" }, glm).modelId).toBe(`mock:${glm.providerModelId}`);
+    expect(create({ ENVIRONMENT: "local" }, glm).modelId).toBe(`mock:${glm.providerModelId}`);
   });
 
   it("uses the AI Gateway REST API locally with all credentials", () => {
-    const model = getModel({ ENVIRONMENT: "local", ...credentials }, glm);
+    const model = create({ ENVIRONMENT: "local", ...credentials }, glm);
     expect(model.modelId).toBe(glm.providerModelId);
   });
 
   it("names the credentials that are missing", () => {
-    expect(() => getModel({ ENVIRONMENT: "local", ...credentials, AI_API_TOKEN: "" }, glm)).toThrow(
+    expect(() => create({ ENVIRONMENT: "local", ...credentials, AI_API_TOKEN: "" }, glm)).toThrow(
       "Missing: AI_API_TOKEN",
     );
   });
 
   it("uses the binding when deployed, with the model the server chose", () => {
-    const model = getModel(
-      { ENVIRONMENT: "production", AI: binding, AI_GATEWAY_ID: "gateway" },
-      glm,
-    );
+    const model = create({ ENVIRONMENT: "production", AI: binding, AI_GATEWAY_ID: "gateway" }, glm);
     expect(model.modelId).toBe("@cf/zai-org/glm-5.3");
   });
 
   it("never falls back to the mock when deployed", () => {
-    expect(() => getModel({ ENVIRONMENT: "production", AI: binding }, glm)).toThrow(
+    expect(() => create({ ENVIRONMENT: "production", AI: binding }, glm)).toThrow(
       "AI_GATEWAY_ID is missing",
     );
-    expect(() => getModel({}, glm)).toThrow("The AI binding is missing");
+    expect(() => create({}, glm)).toThrow("The AI binding is missing");
   });
 
   it("answers with the fallback, at its own reasoning effort, when the model is refused", async () => {
@@ -213,7 +214,7 @@ describe("getModel", () => {
         headers: { "Content-Type": "text/event-stream" },
       });
     };
-    const model = getModel(
+    const model = create(
       { ENVIRONMENT: "production", AI: { run } as unknown as Ai, AI_GATEWAY_ID: "gateway" },
       glm,
       [{ providerModelId: "@cf/openai/gpt-oss-120b", reasoningEffort: "high" }],

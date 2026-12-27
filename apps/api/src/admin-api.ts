@@ -1,9 +1,12 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
 import { schema } from "@chatbot-ai/db/schema";
 import {
+  type AdminLogin,
   AdminLoginSchema,
   AuditQuerySchema,
   CreateModelSchema,
+  RemoveConnectionSchema,
+  SaveConnectionSchema,
   UpdateModelSchema,
   UpdateSettingsSchema,
   UpdateUserSchema,
@@ -17,9 +20,11 @@ import { routePath } from "hono/route";
 import {
   AdminRuleError,
   addModel,
+  deleteModel,
   getSettings,
   listAudit,
   listModels,
+  testAndSetDefault,
   testModel,
   updateModel,
   updateSettings,
@@ -37,8 +42,11 @@ import {
 import { getUsageReport } from "./admin-usage";
 import { listUsers, revokeSessions, updateUser } from "./admin-users";
 import { sendAlert } from "./alerts";
+import { listCatalog } from "./catalog";
+import { getConnection, removeConnection, saveConnection } from "./connection";
 import { addSecurityHeaders } from "./headers";
 import { log } from "./log";
+import { ModelSetupError } from "./models";
 import type { Db } from "./resolve-model";
 import { type Env, version } from "./types";
 
@@ -70,6 +78,8 @@ function getAdminOrigin(env: Env): string | null {
 
 adminApp.onError((error, c) => {
   if (error instanceof AdminRuleError) return c.json({ error: error.message }, error.status);
+  // Its message names settings, never their values.
+  if (error instanceof ModelSetupError) return c.json({ error: error.message }, 409);
   log.error("admin.request.failed", {
     requestId: c.var.requestId,
     path: routePath(c),
@@ -102,20 +112,38 @@ adminApp.use(async (c, next) => {
   await next();
 });
 
+const TOO_MANY = "Too many attempts. Try again in 15 minutes.";
+
+/** Checks the admin password, with one attempt limit for the login and for confirmations. */
+async function tryPassword(
+  c: Context<AdminEnv>,
+  login: AdminLogin,
+): Promise<"ok" | "wrong" | "blocked"> {
+  const address = c.req.header("CF-Connecting-IP") ?? "unknown";
+  if (!(await mayTryLogin(c.env, address))) return "blocked";
+  if (!isAdminLogin(c.var.password, login)) {
+    log.warn("admin.login.refused", { requestId: c.var.requestId });
+    return "wrong";
+  }
+  await clearLoginAttempts(c.env, address);
+  return "ok";
+}
+
+/** For changes that a stolen session must not be enough for. Null when the password is right. */
+async function refuseWithoutPassword(c: Context<AdminEnv>, password: string) {
+  const result = await tryPassword(c, { username: ADMIN_USERNAME, password });
+  if (result === "blocked") return c.json({ error: TOO_MANY }, 429);
+  // Not 401, which would mean that the session is over.
+  return result === "wrong" ? c.json({ error: "The admin password is wrong." }, 403) : null;
+}
+
 adminApp.post("/api/admin/session", async (c) => {
   const body = AdminLoginSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  const address = c.req.header("CF-Connecting-IP") ?? "unknown";
-  if (!(await mayTryLogin(c.env, address))) {
-    return c.json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
-  }
-  const { password } = c.var;
-  if (!isAdminLogin(password, body.data)) {
-    log.warn("admin.login.refused");
-    return c.json({ error: "Wrong username or password." }, 401);
-  }
-  await clearLoginAttempts(c.env, address);
-  setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, password), {
+  const result = await tryPassword(c, body.data);
+  if (result === "blocked") return c.json({ error: TOO_MANY }, 429);
+  if (result === "wrong") return c.json({ error: "Wrong username or password." }, 401);
+  setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, c.var.password), {
     ...cookieOptions(c.env),
     maxAge: SESSION_SECONDS,
   });
@@ -152,6 +180,35 @@ adminApp.patch("/api/admin/models/:id", async (c) => {
 adminApp.post("/api/admin/models/:id/test", async (c) =>
   c.json(await testModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"))),
 );
+
+adminApp.post("/api/admin/models/:id/default", async (c) =>
+  c.json(await testAndSetDefault(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"))),
+);
+
+adminApp.delete("/api/admin/models/:id", async (c) => {
+  await deleteModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"));
+  return c.body(null, 204);
+});
+
+adminApp.get("/api/admin/catalog", async (c) =>
+  c.json({ models: await listCatalog(c.var.db, c.env) }),
+);
+
+adminApp.get("/api/admin/connection", async (c) => c.json(await getConnection(c.env)));
+
+adminApp.put("/api/admin/connection", async (c) => {
+  const body = SaveConnectionSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const refusal = await refuseWithoutPassword(c, body.data.password);
+  return refusal ?? c.json(await saveConnection(c.var.db, c.env, ADMIN_USERNAME, body.data));
+});
+
+adminApp.delete("/api/admin/connection", async (c) => {
+  const body = RemoveConnectionSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const refusal = await refuseWithoutPassword(c, body.data.password);
+  return refusal ?? c.json(await removeConnection(c.env, ADMIN_USERNAME));
+});
 
 adminApp.get("/api/admin/settings", async (c) => c.json(await getSettings(c.var.db, c.env)));
 

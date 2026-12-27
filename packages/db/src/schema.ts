@@ -102,6 +102,22 @@ export const settings = sqliteTable("settings", {
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+/** The AI Gateway connection that the admin site saves. Always one row. See connection.ts. */
+export const aiConnection = sqliteTable("ai_connection", {
+  id: integer("id").primaryKey(),
+  /** "environment" follows the values of the deployment. */
+  mode: text("mode", { enum: ["environment", "binding", "token"] })
+    .notNull()
+    .default("environment"),
+  accountId: text("account_id"),
+  gatewayId: text("gateway_id"),
+  tokenEncrypted: text("token_encrypted"),
+  tokenLast4: text("token_last4"),
+  /** Grows with every change. A model test counts only for the version it ran with. */
+  version: integer("version").notNull().default(1),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /** One row for each admin change, written in the same batch as the change. */
 export const adminAudit = sqliteTable("admin_audit", {
   id: integer("id").primaryKey({ autoIncrement: true }),
@@ -175,6 +191,7 @@ export const schema = {
   files,
   models,
   settings,
+  aiConnection,
   adminAudit,
   usageEvents,
   usageDaily,

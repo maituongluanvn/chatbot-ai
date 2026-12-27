@@ -5,7 +5,7 @@ import { drizzle } from "drizzle-orm/d1";
 import { SignJWT } from "jose";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "./admin-api";
-import { testModel } from "./admin-models";
+import { testAndSetDefault, testModel } from "./admin-models";
 import { ADMIN_USERNAME, createAdminSession } from "./admin-session";
 import { getMockModel } from "./models";
 import { ADMIN_ORIGIN, callAdmin, resetModels } from "./test-admin";
@@ -19,6 +19,12 @@ const ROUTES = [
   ["POST", "/models"],
   ["PATCH", "/models/gpt-oss-120b"],
   ["POST", "/models/gpt-oss-120b/test"],
+  ["POST", "/models/gpt-oss-120b/default"],
+  ["DELETE", "/models/gpt-oss-120b"],
+  ["GET", "/catalog"],
+  ["GET", "/connection"],
+  ["PUT", "/connection"],
+  ["DELETE", "/connection"],
   ["GET", "/settings"],
   ["PATCH", "/settings"],
   ["GET", "/audit"],
@@ -241,7 +247,7 @@ describe("models", () => {
     const createModel = vi.fn(() => getMockModel("x"));
     await testModel(db, env, ADMIN_USERNAME, "gpt-oss-120b", createModel);
     expect(createModel).toHaveBeenCalledExactlyOnceWith(
-      env,
+      { kind: "mock" },
       expect.objectContaining({ id: "gpt-oss-120b" }),
     );
   });
@@ -283,6 +289,74 @@ describe("models", () => {
     expect((await callAdmin("/models/nope", "PATCH", { label: "x" })).status).toBe(404);
     const other = { ...newModel, providerModelId: "openai/gpt-5" };
     expect((await callAdmin("/models", "POST", other)).status).toBe(400);
+  });
+});
+
+describe("testing a model and making it the default", () => {
+  const defaultId = async () =>
+    (await (await callAdmin("/settings")).json<{ defaultModelId: string }>()).defaultModelId;
+
+  it("is one step when the model passes", async () => {
+    const response = await callAdmin("/models/glm-5.3/default", "POST");
+    expect(await response.json()).toMatchObject({ enabled: true, isDefault: true, health: "ok" });
+    expect(await defaultId()).toBe("glm-5.3");
+  });
+
+  it("changes neither the default nor the model's state when it fails", async () => {
+    const failing = () =>
+      new MockLanguageModelV4({
+        doStream: async () => {
+          throw new Error("no");
+        },
+      });
+    await expect(testAndSetDefault(db, env, ADMIN_USERNAME, "glm-5.3", failing)).rejects.toThrow(
+      "did not pass",
+    );
+    expect(await defaultId()).toBe("gpt-oss-120b");
+    expect(await getModelRow("glm-5.3")).toMatchObject({ enabled: false, health: "failed" });
+  });
+});
+
+describe("deleting a model", () => {
+  const remove = async (id: string) => (await callAdmin(`/models/${id}`, "DELETE")).status;
+
+  it("is refused while a setting, a fallback or a chat uses it", async () => {
+    expect(await remove("gpt-oss-120b")).toBe(409);
+
+    await callAdmin("/settings", "PATCH", { titleModelId: "qwen3.8-27b" });
+    expect(await remove("qwen3.8-27b")).toBe(409);
+    await callAdmin("/settings", "PATCH", { titleModelId: null });
+    await callAdmin("/models/gpt-oss-120b", "PATCH", { fallbackModelId: "qwen3.8-27b" });
+    expect(await remove("qwen3.8-27b")).toBe(409);
+    await callAdmin("/models/gpt-oss-120b", "PATCH", { fallbackModelId: null });
+
+    await request("/api/conversations", "alice", {
+      method: "POST",
+      body: JSON.stringify({}),
+    });
+    await env.DB.prepare("UPDATE conversations SET model_id = 'qwen3.8-27b'").run();
+    expect(await remove("qwen3.8-27b")).toBe(409);
+    await env.DB.prepare("UPDATE conversations SET model_id = NULL").run();
+    expect(await getModelRow("qwen3.8-27b")).toBeDefined();
+  });
+
+  it("works for one that nothing uses, with an audit row", async () => {
+    await callAdmin("/models", "POST", {
+      providerModelId: "@cf/example/unused",
+      label: "Unused",
+      description: "",
+      supportsTools: false,
+      supportsImages: false,
+      contextTokens: 8000,
+      maxOutputTokens: 1000,
+      reasoningEffort: null,
+      inputPrice: 0.1,
+      outputPrice: 0.2,
+    });
+    expect(await remove("unused")).toBe(204);
+    expect(await getModelRow("unused")).toBeUndefined();
+    expect(await remove("unused")).toBe(404);
+    expect((await audit())[0]).toMatchObject({ action: "model.delete", target: "unused" });
   });
 });
 
