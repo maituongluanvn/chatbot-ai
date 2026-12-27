@@ -47,16 +47,11 @@
         {
           "binding": "DB",
           "database_name": "chatbot-ai-staging",
-          "database_id": "staging-db",
+          "database_id": "a140e321-2e48-40d7-a089-9b26f79885ae",
           "migrations_dir": "../../packages/db/migrations"
         }
       ],
-      "r2_buckets": [
-        {
-          "binding": "BUCKET",
-          "bucket_name": "chatbot-ai-staging"
-        }
-      ],
+      // No R2 bucket yet: nothing uses it before M5, and R2 is not turned on in the account.
       "ai": {
         "binding": "AI"
       },

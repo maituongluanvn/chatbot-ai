@@ -6,7 +6,7 @@ instead of adding to it. Git history holds the details.
 ## Now
 
 - **Milestone:** M2 Accounts and chat list. The code is done; its "Done when" check needs staging, like M1's.
-- **Branch:** none once the M2 pull request is merged. Start the next work from master.
+- **Branch:** claude/staging-setup, for the staging configuration.
 - **Next step:** Get a first answer from a real model with AI Gateway credentials in `.env`. Then set up staging
   and check M1 and M2 there, before M3.
 - **Blocked by:** both steps need values from the owner (see "Waiting for the owner").
@@ -20,7 +20,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | in progress | #6, #7, #9, #12 (merged) |
-| M2 Accounts and chat list | in review | #14 |
+| M2 Accounts and chat list | in progress | #14 (merged) |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
 | M5 Files | not started | |
@@ -43,13 +43,15 @@ request is merged and every "Done when" check in the milestone file was seen to 
   `CF-Access-Client-Secret` headers, so expect to change it when staging exists.
 - axe is not installed, so no accessibility scan was run on the M2 screens (M4 adds it).
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
+- Staging has its D1 database but no R2 bucket. Before M5, turn on R2 in the account, create `chatbot-ai-staging` and
+  add the binding back in `wrangler.jsonc`.
 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
 - The staging hostname, and the `CLOUDFLARE_API_TOKEN` and `CF_ACCESS_TOKEN` secrets in GitHub. Neither was set on
   2026-12-27.
-- Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
+- Staging: the Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
 - Staging sign-in: a Google and a GitHub OAuth app, and the secrets listed under "Staging" in README.md.
