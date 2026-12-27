@@ -63,7 +63,10 @@
         "APP_ORIGIN": "https://chat-staging.mailuan-aus.workers.dev",
         "AI_GATEWAY_ID": "chatbot-ai",
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
-        "CHAT_POLICY_AUD": "b0da8a236ac2c9ad7ca80c6e7ddcec0da7b63d102de4b9e34a05fbb8d13adef5"
+        "CHAT_POLICY_AUD": "b0da8a236ac2c9ad7ca80c6e7ddcec0da7b63d102de4b9e34a05fbb8d13adef5",
+        "ADMIN_ORIGIN": "https://admin-production.mailuan-aus.workers.dev",
+        // Of the admin hostname's own Access application, not the chat one.
+        "ADMIN_POLICY_AUD": "595a54314812cace2e9656a7482f475a7213f2cabc6d1c5a302dbeda42d40d81"
       }
     }
   }

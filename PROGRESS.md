@@ -6,10 +6,10 @@ instead of adding to it. Git history holds the details.
 ## Now
 
 - **Milestone:** M3 Admin and model switching. The code is done; its "Done when" check needs the admin site deployed.
-- **Branch:** none open once the M3 pull request is merged.
-- **Next step:** Set up Access for the admin hostname (see "Waiting for the owner"), deploy the API and then the admin app,
-  and switch the default model with a chat open.
-- **Blocked by:** the admin hostname's Access application.
+- **Branch:** none open once the admin deploy change is merged.
+- **Next step:** Deploy the API and the admin app, make the owner's account an admin (`make-admin`), test a second model on
+  the admin site, and switch the default with a chat open.
+- **Blocked by:** the owner's approval to deploy.
 
 ## Milestones
 
@@ -20,8 +20,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | done | #6, #7, #9, #12 (merged) |
-| M2 Accounts and chat list | done | #14 (merged) |
-| M3 Admin and model switching | in review | #17 |
+| M2 Accounts and chat list | in progress | #14 (merged) |
+| M3 Admin and model switching | in progress | #17 (merged) |
 | M4 Chat experience | not started | |
 | M5 Files | not started | |
 | M6 Limits and operations | not started | |
@@ -29,12 +29,13 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Open tasks
 
-- M1 and M2 "Done when": the owner tested the deployed site on 2026-12-27 and reported that both work. The log of that
-  session shows one real answer from gpt-oss-120b, but no reload during an answer and no second account.
+- M1 "Done when": the owner tested the deployed site on 2026-12-27 and reported that it works. The log of that session shows
+  one real answer from gpt-oss-120b.
+- M2 "Done when": still open. Production had only one account on 2026-12-27, so two accounts were not compared there. Seen
+  to pass only locally, with seeded sessions.
 - M3 "Done when": an open chat used a new default in Docker (tests/e2e/admin.spec.ts), with the mock model, not deployed.
 - Only gpt-oss-120b has answered for real. Test Gemma and Qwen on the admin site before enabling them. DeepSeek and GLM
   need the Workers Paid plan or AI Gateway credits, says their docs page; the owner will upgrade later.
-- The admin app has no deploy script yet. Add one, and a step in the workflow, once its Access application exists.
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
   All five sign-in secrets are set. The GitHub deploy workflow has not been tried.
 - axe is not installed, so no accessibility scan was run on the M2 and M3 screens (M4 adds it).
@@ -45,8 +46,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
-- For the admin site: a self-hosted Access application for the admin hostname, and its audience value. It goes in
-  `ADMIN_POLICY_AUD` in both wrangler.jsonc files, with `ADMIN_ORIGIN` in apps/api. Until then AdminApi answers 500.
+- The admin site's Access application must let in the same email as the owner's chat account: AdminApi matches the two.
+- A second account on the deployed chat site, for the M2 check.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Replace the Google and GitHub client secrets, because the first ones were pasted into a chat.
 
