@@ -78,10 +78,15 @@ test("a new default model answers the next message of an open chat", async ({ pa
   await expect
     .poll(() => answeredBy(page))
     .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
+  // The menu of the open chat names the new default, without a reload.
+  const chosen = page.getByLabel("Model").locator("option:checked");
+  await expect(chosen).toHaveText("Default (Gemma 4 26B)");
 
   await openPage(admin, "Audit");
   await expect(admin.getByText("default_model_id").first()).toBeVisible();
   await setDefault(admin, "gpt-oss-120b");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await expect(chosen).toHaveText("Default (GPT-OSS 120B)");
 });
 
 test("a user picks a model for one chat, and it stays after a reload", async ({ page }) => {

@@ -1,14 +1,26 @@
 <script setup lang="ts">
 import type { Conversation } from "@chatbot-ai/shared";
 import { Select } from "@chatbot-ai/ui/components";
-import { computed, onMounted, ref } from "vue";
+import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
 
 const props = defineProps<{ conversation: Conversation }>();
 const { setModel } = useConversations();
 const { models, load } = useModels();
-onMounted(load);
+// An admin may have changed the list while this tab was in the background.
+const reload = () => {
+  if (document.visibilityState === "visible") load();
+};
+onMounted(() => {
+  load();
+  window.addEventListener("focus", reload);
+  document.addEventListener("visibilitychange", reload);
+});
+onUnmounted(() => {
+  window.removeEventListener("focus", reload);
+  document.removeEventListener("visibilitychange", reload);
+});
 
 const isSaving = ref(false);
 const hasFailed = ref(false);
