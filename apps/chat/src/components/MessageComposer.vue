@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
-import { Button, Textarea } from "@chatbot-ai/ui/components";
+import { Textarea } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useAttachments } from "../lib/use-attachments";
 import AttachmentList from "./AttachmentList.vue";
@@ -86,6 +86,10 @@ const onPick = () => {
   input.value = "";
   focus();
 };
+
+/** The only cobalt fill in the app. */
+const ROUND =
+  "inline-flex size-10 items-center justify-center rounded-full bg-accent text-white transition enabled:active:scale-95 motion-reduce:enabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 </script>
 
 <template>
@@ -97,7 +101,9 @@ const onPick = () => {
     />
     <p v-if="notice" role="alert" class="mb-2 text-sm text-danger">{{ notice }}</p>
     <AttachmentList :attachments="attachments" @remove="remove" @retry="retry" />
-    <div class="flex items-end gap-2">
+    <div
+      class="glass rounded-composer border border-control p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus"
+    >
       <input
         ref="picker"
         type="file"
@@ -107,30 +113,46 @@ const onPick = () => {
         aria-label="Files"
         @change="onPick"
       />
-      <Button
-        type="button"
-        variant="ghost"
-        class="shrink-0 px-2.5!"
-        aria-label="Attach files"
-        title="Attach files"
-        @click="picker?.click()"
-      >
-        <svg viewBox="0 0 20 20" class="size-6" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
-          <path d="M10 4v12M4 10h12" />
-        </svg>
-      </Button>
       <Textarea
         v-model="text"
+        bare
         placeholder="Type a message..."
         aria-label="Message"
         rows="1"
         :maxlength="MAX_MESSAGE_LENGTH"
-        class="field-sizing-content max-h-48 min-w-0 flex-1 resize-none placeholder:text-ink-muted"
+        class="field-sizing-content max-h-48 min-h-12 resize-none placeholder:text-ink-muted"
         @keydown.enter="onEnter"
         @paste="onPaste"
       />
-      <Button v-if="isAnswering" type="button" @click="emit('stop')">Stop</Button>
-      <Button v-else type="submit" :disabled="!canSubmit">Send</Button>
+      <div class="flex items-center justify-between">
+        <button
+          type="button"
+          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-control px-3 text-sm font-medium text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          @click="picker?.click()"
+        >
+          <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+            <path d="M10 4v12M4 10h12" />
+          </svg>
+          Attach files
+        </button>
+        <button
+          v-if="isAnswering"
+          type="button"
+          aria-label="Stop"
+          title="Stop"
+          :class="ROUND"
+          @click="emit('stop')"
+        >
+          <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
+          </svg>
+        </button>
+        <button v-else type="submit" aria-label="Send" title="Send" :disabled="!canSubmit" :class="ROUND">
+          <svg viewBox="0 0 20 20" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 16V4M5 9l5-5 5 5" />
+          </svg>
+        </button>
+      </div>
     </div>
   </form>
 </template>

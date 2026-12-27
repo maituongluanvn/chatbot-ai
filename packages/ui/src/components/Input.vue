@@ -20,8 +20,8 @@ defineEmits<{
     :disabled="disabled"
     @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
     :class="[
-      'w-full px-3 py-2 border rounded-card',
-      'bg-canvas border-control text-ink placeholder:text-ink-muted',
+      'w-full px-3 py-2 border rounded-control',
+      'bg-raised border-control text-ink placeholder:text-ink-muted',
       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
       disabled && 'opacity-50 cursor-not-allowed',
     ]"

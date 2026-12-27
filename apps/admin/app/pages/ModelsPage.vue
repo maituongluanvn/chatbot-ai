@@ -46,7 +46,7 @@ const isTesting = (id: string) => busy.value?.id === id && busy.value.action ===
 
 <template>
   <div class="mb-4 flex items-center justify-between gap-4">
-    <h2 class="text-lg font-semibold text-ink">Models</h2>
+    <h2 class="text-lg font-medium text-ink">Models</h2>
     <Button size="sm" :disabled="status !== 'ready'" @click="isAdding = true">Add model</Button>
   </div>
 
@@ -64,11 +64,11 @@ const isTesting = (id: string) => busy.value?.id === id && busy.value.action ===
       v-for="model in models"
       :key="model.id"
       :aria-label="model.label"
-      class="rounded-card border border-hairline p-4"
+      class="rounded-card border border-hairline bg-raised p-4"
     >
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 class="font-semibold text-ink wrap-anywhere">{{ model.label }}</h3>
-        <span class="text-sm text-ink" :class="model.enabled && 'font-semibold'">
+        <h3 class="font-medium text-ink wrap-anywhere">{{ model.label }}</h3>
+        <span class="text-sm text-ink" :class="model.enabled && 'font-medium'">
           {{ stateOf(model) }}
         </span>
       </div>

@@ -48,7 +48,7 @@ const choose = async (id: string) => {
         type="button"
         variant="secondary"
         size="sm"
-        class="border border-control"
+        
         @click="choose(id)"
       >
         Use {{ label }}

@@ -50,7 +50,7 @@ const isEmpty = computed(
 
 <template>
   <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-    <h2 class="text-lg font-semibold text-ink">Usage</h2>
+    <h2 class="text-lg font-medium text-ink">Usage</h2>
     <label class="w-44">
       <span class="sr-only">Time range</span>
       <Select v-model="range" :options="ranges" />
@@ -67,22 +67,22 @@ const isEmpty = computed(
     <dl class="grid grid-cols-2 gap-4 sm:grid-cols-4">
       <div>
         <dt class="text-sm text-ink-muted">Today</dt>
-        <dd class="text-lg font-semibold text-ink">{{ usd(report.today.costUsd) }}</dd>
+        <dd class="text-lg font-medium text-ink">{{ usd(report.today.costUsd) }}</dd>
         <dd class="text-sm text-ink-muted">of {{ usd(report.today.limitUsd) }} allowed</dd>
       </div>
       <div>
         <dt class="text-sm text-ink-muted">Cost</dt>
-        <dd class="text-lg font-semibold text-ink">{{ usd(total("costUsd")) }}</dd>
+        <dd class="text-lg font-medium text-ink">{{ usd(total("costUsd")) }}</dd>
         <dd class="text-sm text-ink-muted">estimated</dd>
       </div>
       <div>
         <dt class="text-sm text-ink-muted">Messages</dt>
-        <dd class="text-lg font-semibold text-ink">{{ number(total("messages")) }}</dd>
+        <dd class="text-lg font-medium text-ink">{{ number(total("messages")) }}</dd>
         <dd class="text-sm text-ink-muted">{{ plural(total("failures"), "failure") }}</dd>
       </div>
       <div>
         <dt class="text-sm text-ink-muted">Tokens</dt>
-        <dd class="text-lg font-semibold text-ink">{{ number(total("tokens")) }}</dd>
+        <dd class="text-lg font-medium text-ink">{{ number(total("tokens")) }}</dd>
       </div>
     </dl>
 

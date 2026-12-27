@@ -64,8 +64,8 @@ const start = async (provider: Provider) => {
 </script>
 
 <template>
-  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 bg-canvas p-6 text-center">
-    <h1 class="text-[28px] font-semibold text-ink md:text-[40px]">Sign in to chat</h1>
+  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 sky p-6 text-center">
+    <h1 class="headline">Sign in to chat</h1>
     <p v-if="route.query.deleted !== undefined" role="status" class="text-ink">
       Your account is deleted.
     </p>
@@ -74,7 +74,7 @@ const start = async (provider: Provider) => {
         v-for="{ id, name } in providers"
         :key="id"
         variant="secondary"
-        class="border border-control"
+        
         :disabled="isLoading || isStarting || isWaiting"
         @click="start(id)"
       >

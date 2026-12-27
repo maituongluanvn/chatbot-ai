@@ -77,7 +77,7 @@ const title = computed(() => (id.value ? titleOf(conversation.value) : "Chat"));
         >
           {{ isMenuOpen ? "Close" : "Chats" }}
         </Button>
-        <h1 class="min-w-0 truncate text-lg font-semibold text-ink">{{ title }}</h1>
+        <h1 class="min-w-0 truncate text-lg font-medium text-ink">{{ title }}</h1>
         <ModelPicker
           v-if="conversation"
           :key="conversation.id"

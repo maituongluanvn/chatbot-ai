@@ -42,13 +42,13 @@ const show = (value: unknown) =>
 </script>
 
 <template>
-  <h2 class="mb-4 text-lg font-semibold text-ink">Audit</h2>
+  <h2 class="mb-4 text-lg font-medium text-ink">Audit</h2>
   <p v-if="status === 'ready' && entries.length === 0" class="text-ink-muted">No changes yet</p>
 
   <ul class="divide-y divide-hairline">
     <li v-for="entry in entries" :key="entry.id" class="py-3 text-sm">
       <p class="text-ink wrap-anywhere">
-        <span class="font-semibold">{{ ACTIONS[entry.action] ?? entry.action }}</span>
+        <span class="font-medium">{{ ACTIONS[entry.action] ?? entry.action }}</span>
         {{ entry.target }}
       </p>
       <p class="text-ink-muted">{{ entry.actor }}, {{ new Date(entry.at).toLocaleString() }}</p>

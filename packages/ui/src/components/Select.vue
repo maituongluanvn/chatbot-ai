@@ -18,7 +18,7 @@ const change = (event: Event) => {
     :value="modelValue"
     :disabled="disabled"
     :class="[
-      'w-full truncate rounded-card border border-control bg-canvas px-3 py-2 text-base text-ink',
+      'w-full truncate rounded-control border border-control bg-raised px-3 py-2 text-base text-ink',
       'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
       disabled && 'opacity-50 cursor-not-allowed',
     ]"

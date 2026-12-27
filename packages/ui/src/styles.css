@@ -1,64 +1,126 @@
 @import "tailwindcss";
+@import "@fontsource-variable/dm-sans/wght.css";
+@import "@fontsource-variable/montserrat/wght.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
+@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
 @source "./";
 
 /* Values come from DESIGN.md. Dark mode follows the system setting. */
 :root {
   color-scheme: light dark;
 
-  --canvas: #ffffff;
-  --surface: #f5f5f7;
-  --ink: #1d1d1f;
-  --ink-muted: #6e6e73;
-  --hairline: #e0e0e0;
-  --control: #86868b;
-  --link: #0066cc;
-  --focus: #0071e3;
+  --canvas: #f9f8f8;
+  --surface: #ebf2f9;
+  --raised: #ffffff;
+  --sky: #becfea;
+  --ink: #1e232c;
+  --ink-muted: #575757;
+  --headline: #152443;
+  --hairline: #dfe3ea;
+  --control: #737983;
+  --action: #17181c;
+  --on-action: #ffffff;
+  --link: #2b5fcf;
+  --focus: #2b5fcf;
   --danger: #b3261e;
-  --code-keyword: #9b2393;
-  --code-string: #146c2e;
-  --code-value: #8a4600;
-  --code-comment: #5d6470;
+
+  /* Code is dark in both modes. */
+  --code-surface: #1d1d1d;
+  --code-line: #34363b;
+  --code-ink: #ffffff;
+  --code-keyword: #ff8cc0;
+  --code-string: #8be08b;
+  --code-value: #ffb870;
+  --code-comment: #a9afb7;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --canvas: #000000;
-    --surface: #272729;
+    --canvas: #0a0a0a;
+    --surface: #1a2230;
+    --raised: #141414;
+    --sky: #254163;
     --ink: #ffffff;
-    --ink-muted: #cccccc;
-    --hairline: #424245;
-    --control: #7a7a7a;
-    --link: #2997ff;
-    --focus: #2997ff;
+    --ink-muted: #a0a4ab;
+    --headline: #ffffff;
+    --hairline: #2a2e36;
+    --control: #7a7f88;
+    --action: #ffffff;
+    --on-action: #0a0a0a;
+    --link: #7da5f5;
+    --focus: #7da5f5;
     --danger: #ff6961;
-    --code-keyword: #ff8cc0;
-    --code-string: #8be08b;
-    --code-value: #ffb870;
-    --code-comment: #a9afb7;
   }
 }
 
 @theme inline {
+  --font-sans: "DM Sans Variable", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-display: "Montserrat Variable", system-ui, sans-serif;
+
   --color-canvas: var(--canvas);
   --color-surface: var(--surface);
+  --color-raised: var(--raised);
   --color-ink: var(--ink);
   --color-ink-muted: var(--ink-muted);
+  --color-headline: var(--headline);
   --color-hairline: var(--hairline);
   --color-control: var(--control);
-  --color-action: #0066cc;
+  --color-action: var(--action);
+  --color-on-action: var(--on-action);
+  --color-accent: #4176e6;
   --color-link: var(--link);
   --color-focus: var(--focus);
   --color-danger: var(--danger);
+
+  --color-code-surface: var(--code-surface);
+  --color-code-line: var(--code-line);
+  --color-code-ink: var(--code-ink);
   --color-code-keyword: var(--code-keyword);
   --color-code-string: var(--code-string);
   --color-code-value: var(--code-value);
   --color-code-comment: var(--code-comment);
 
-  --radius-card: 18px;
+  --radius-lg: 10px;
+  --radius-control: 12px;
+  --radius-card: 16px;
+  --radius-bubble: 18px;
+  --radius-composer: 24px;
 }
 
 @layer base {
   :root {
     @apply bg-canvas text-ink;
+  }
+}
+
+/* A pale sky that fades into the page. */
+@utility sky {
+  background-color: var(--canvas);
+  background-image:
+    radial-gradient(60% 45% at 25% 0%, var(--sky), transparent),
+    radial-gradient(55% 55% at 80% 5%, var(--sky), transparent);
+  background-repeat: no-repeat;
+}
+
+@utility headline {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 400;
+  line-height: 1.35;
+  color: var(--headline);
+
+  @media (width >= 48rem) {
+    font-size: 40px;
+  }
+}
+
+@utility glass {
+  background-color: var(--surface);
+
+  @supports (backdrop-filter: blur(12px)) {
+    @media not (prefers-reduced-transparency: reduce) {
+      background-color: color-mix(in srgb, var(--surface) 80%, transparent);
+      backdrop-filter: blur(12px);
+    }
   }
 }

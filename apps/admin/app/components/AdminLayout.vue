@@ -32,13 +32,13 @@ const leave = async () => {
       <p v-if="hasFailed" role="alert" class="text-sm text-danger">Could not sign out</p>
       <Button variant="ghost" size="sm" @click="leave">Sign out</Button>
     </TopBar>
-    <nav aria-label="Admin pages" class="flex gap-5 border-b border-hairline px-4">
+    <nav aria-label="Admin pages" class="flex gap-1 overflow-x-auto border-b border-hairline px-3 py-2">
       <RouterLink
         v-for="{ to, label } in pages"
         :key="to"
         :to="to"
-        class="border-b-2 border-transparent py-3 text-sm text-link focus-visible:outline-2 focus-visible:outline-focus"
-        active-class="border-ink! font-semibold text-ink!"
+        class="rounded-full px-3 py-1.5 text-sm text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus"
+        active-class="bg-surface font-medium text-ink!"
       >
         {{ label }}
       </RouterLink>

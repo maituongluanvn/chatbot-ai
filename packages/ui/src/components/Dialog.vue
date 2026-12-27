@@ -20,10 +20,10 @@ watch(() => props.open, update, { flush: "post" });
   <dialog
     ref="dialog"
     :aria-labelledby="titleId"
-    class="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-card border border-hairline bg-canvas p-6 text-ink backdrop:bg-black/50"
+    class="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-card border border-hairline bg-raised p-6 text-ink backdrop:bg-black/50"
     @close="emit('close')"
   >
-    <h2 :id="titleId" class="mb-3 text-lg font-semibold wrap-anywhere">{{ title }}</h2>
+    <h2 :id="titleId" class="mb-3 text-lg font-medium wrap-anywhere">{{ title }}</h2>
     <slot v-if="open" />
   </dialog>
 </template>

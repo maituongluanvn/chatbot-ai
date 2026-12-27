@@ -81,7 +81,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
 </script>
 
 <template>
-  <h2 class="mb-4 text-lg font-semibold text-ink">Users</h2>
+  <h2 class="mb-4 text-lg font-medium text-ink">Users</h2>
   <form role="search" class="mb-4 flex gap-3" @submit.prevent="load()">
     <Input v-model="search" type="search" placeholder="Name or email" aria-label="Search users" />
     <Button type="submit" variant="secondary">Search</Button>
@@ -100,10 +100,10 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
       v-for="user in users"
       :key="user.id"
       :aria-label="user.name"
-      class="rounded-card border border-hairline p-4"
+      class="rounded-card border border-hairline bg-raised p-4"
     >
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 class="font-semibold text-ink wrap-anywhere">{{ user.name }}</h3>
+        <h3 class="font-medium text-ink wrap-anywhere">{{ user.name }}</h3>
         <span class="text-sm" :class="user.isBanned ? 'text-danger' : 'text-ink'">
           {{ user.isBanned ? "Banned" : user.role === "admin" ? "Admin" : "User" }}
         </span>

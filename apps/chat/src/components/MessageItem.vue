@@ -64,7 +64,7 @@ const ACTION =
           type="submit"
           variant="secondary"
           size="sm"
-          class="border border-control"
+          
           :disabled="!draft.trim() || !canChange"
         >
           Save and send
@@ -77,7 +77,7 @@ const ACTION =
       <p
         v-if="isUser && text"
         data-text
-        class="max-w-[85%] rounded-card bg-surface px-4 py-2.5 text-ink whitespace-pre-wrap wrap-anywhere"
+        class="max-w-[85%] rounded-bubble bg-surface px-4 py-2.5 text-ink whitespace-pre-wrap wrap-anywhere"
       >{{ text }}</p>
       <template v-if="!isUser">
         <details v-if="reasoning" class="mb-3 text-sm">

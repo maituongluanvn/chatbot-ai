@@ -89,11 +89,13 @@ const regenerateAnswer = (index: number, { id }: ChatMessage) =>
 const tryAgain = () => {
   if (lastQuestion.value) sent(regenerate(lastQuestion.value.id));
 };
+
+const isEmpty = computed(() => messages.value.length === 0 && status.value === "ready");
 </script>
 
 <template>
   <div
-    class="relative flex min-h-0 flex-1 flex-col"
+    :class="['relative flex min-h-0 flex-1 flex-col', isEmpty && 'sky justify-center pb-[14vh]']"
     @dragover="onDrag"
     @dragleave.self="isDragging = false"
     @drop="onDrop"
@@ -105,15 +107,15 @@ const tryAgain = () => {
     >
       Drop the files to attach them
     </div>
-    <main ref="scroller" class="flex-1 overflow-y-auto" tabindex="-1">
-      <div ref="content" class="mx-auto max-w-3xl space-y-6 px-4 py-6 text-[17px] leading-[1.47] tracking-[-0.374px]">
+    <main ref="scroller" :class="['overflow-y-auto', !isEmpty && 'flex-1']" tabindex="-1">
+      <div ref="content" class="mx-auto max-w-3xl space-y-6 px-4 py-6 text-base leading-[1.6]">
         <div v-if="status === 'not-found'" class="py-12 text-center">
           <p class="mb-2 text-ink">Conversation not found</p>
           <RouterLink to="/" class="text-link">Back to start</RouterLink>
         </div>
 
-        <div v-else-if="messages.length === 0 && status === 'ready'" class="py-12 text-center">
-          <h2 class="text-[28px] font-semibold text-ink md:text-[40px] md:leading-tight">
+        <div v-else-if="isEmpty" class="text-center">
+          <h2 class="headline">
             What can I help with?
           </h2>
           <p class="mt-2 text-ink-muted">Type a message below to start.</p>
@@ -142,17 +144,17 @@ const tryAgain = () => {
       </div>
     </main>
 
-    <footer v-if="status !== 'not-found'" class="relative border-t border-hairline bg-canvas">
+    <footer v-if="status !== 'not-found'" class="relative">
       <Button
         v-if="!isAtBottom"
         variant="secondary"
         size="sm"
-        class="absolute -top-12 left-1/2 -translate-x-1/2 border border-control"
+        class="absolute -top-12 left-1/2 -translate-x-1/2"
         @click="toBottom"
       >
         Go to latest
       </Button>
-      <div class="mx-auto max-w-3xl px-4 py-3">
+      <div class="mx-auto max-w-3xl px-4 pt-1 pb-4">
         <MessageComposer
           ref="composer"
           :conversation-id="id"

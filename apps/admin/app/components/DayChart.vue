@@ -24,10 +24,10 @@ const move = (step: number) => {
 <template>
   <figure>
     <figcaption class="flex items-baseline justify-between gap-4 text-sm">
-      <span class="font-semibold text-ink">{{ title }}</span>
+      <span class="font-medium text-ink">{{ title }}</span>
       <span class="text-ink-muted">
         {{ shown ? `${shortDay(shown.day)}:` : "Highest:" }}
-        <span :class="shown && 'font-semibold text-ink'">{{ format(shown?.value ?? max) }}</span>
+        <span :class="shown && 'font-medium text-ink'">{{ format(shown?.value ?? max) }}</span>
       </span>
     </figcaption>
     <!-- One stop for the keyboard. The arrow keys move between the days. -->
