@@ -1,14 +1,20 @@
 import { schema } from "@chatbot-ai/db/schema";
-import type { ChatMessage, MessageMetadata } from "@chatbot-ai/shared/schemas";
+import {
+  type ChatMessage,
+  type ChatRequestBody,
+  type MessageMetadata,
+  TITLE_FRAME,
+} from "@chatbot-ai/shared/schemas";
 import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
 import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
 import type { Connection } from "agents";
 import { convertToModelMessages, streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
-import { readClientFrame } from "./client-frames";
+import { readClientFrame, toRequestFrame } from "./client-frames";
 import { MAX_CONTEXT_TOKENS, trimContext } from "./context";
 import { describeError, getModel } from "./models";
-import { resolveModel } from "./resolve-model";
+import { resolveModel, resolveTitleModel } from "./resolve-model";
+import { writeTitle } from "./title";
 import type { Env } from "./types";
 
 type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
@@ -22,6 +28,12 @@ const hasImage = ({ parts }: Pick<ChatMessage, "parts">): boolean =>
 class TurnRefusedError extends Error {
   override name = "TurnRefusedError";
 }
+
+// ?1 is the time and ?2 the conversation.
+const MAY_ANSWER = `id = ?2 AND deleted_at IS NULL AND EXISTS (
+  SELECT 1 FROM user WHERE user.id = conversations.user_id
+    AND (COALESCE(banned, 0) = 0 OR ban_expires <= ?1)
+)`;
 
 /** One Durable Object per conversation, named by its ID. It alone holds the message text. */
 export class ChatAgent extends AIChatAgent<Env> {
@@ -40,15 +52,67 @@ export class ChatAgent extends AIChatAgent<Env> {
       const frame = readClientFrame(message);
       if (frame.kind === "ignored") return;
       if (frame.kind === "rejected") return this.reject(connection, frame.requestId);
+      if (frame.kind === "accepted") return handleFrame(connection, frame.text);
 
-      // A known message ID would overwrite that message.
-      const { request } = frame;
-      if (request && this.messages.some(({ id }) => id === request.messageId)) {
-        return this.reject(connection, request.id);
-      }
-
-      return handleFrame(connection, frame.text);
+      const text = await this.acceptRequest(connection, frame.body, frame.id);
+      return text ? handleFrame(connection, text) : this.reject(connection, frame.id);
     };
+  }
+
+  /** Returns the frame to handle, or null when the request does not fit the transcript. */
+  private async acceptRequest(
+    connection: Connection,
+    body: ChatRequestBody,
+    requestId: string,
+  ): Promise<string | null> {
+    const known = (id: string) => this.messages.findIndex((message) => message.id === id);
+
+    if (body.trigger === "submit-message") {
+      // A known message ID would overwrite that message.
+      if (known(body.messages[0].id) !== -1) return null;
+      if (body.replaces) {
+        const index = known(body.replaces);
+        if (this.messages[index]?.role !== "user") return null;
+        if (!(await this.keepOnly(index, connection))) return null;
+      }
+      return toRequestFrame(requestId, body.trigger, body.messages);
+    }
+
+    const index = known(body.messageId);
+    if (index === -1) return null;
+    const end = this.messages[index].role === "user" ? index + 1 : index;
+    if (this.messages[end - 1]?.role !== "user") return null;
+    if (!(await this.keepOnly(end, connection))) return null;
+    return toRequestFrame(requestId, body.trigger, this.messages as ChatMessage[]);
+  }
+
+  /** Removes every message from an index on. Refused while an answer is being written. */
+  private async keepOnly(count: number, sender: Connection): Promise<boolean> {
+    if (this.isCutting) return false;
+    this.isCutting = true;
+    try {
+      const last = this.messages.at(-1)?.id;
+      if (!(await this.waitUntilStable({ timeout: 50 }))) return false;
+      // Another tab may have asked something while this waited. A refused turn must cut nothing.
+      if (this.messages.at(-1)?.id !== last || !(await this.isOpen())) return false;
+      if (count < this.messages.length) {
+        const kept = this.messages.slice(0, count);
+        await this.persistMessages(kept, [sender.id], { _deleteStaleRows: true });
+      }
+      return true;
+    } finally {
+      this.isCutting = false;
+    }
+  }
+
+  private isCutting = false;
+
+  /** Whether the conversation still exists and its user may use it. */
+  private async isOpen(): Promise<boolean> {
+    const row = await this.env.DB.prepare(`SELECT 1 FROM conversations WHERE ${MAY_ANSWER}`)
+      .bind(Date.now(), this.name)
+      .first();
+    return row !== null;
   }
 
   /** Deletes every message. Safe to repeat. The agent stops itself afterwards. */
@@ -83,12 +147,7 @@ export class ChatAgent extends AIChatAgent<Env> {
       // Read on every turn: a socket stays open after its user is banned, after
       // the conversation is deleted and after its model changes.
       const conversation = await this.env.DB.prepare(
-        `UPDATE conversations SET updated_at = ?1
-         WHERE id = ?2 AND deleted_at IS NULL AND EXISTS (
-           SELECT 1 FROM user WHERE user.id = conversations.user_id
-             AND (COALESCE(banned, 0) = 0 OR ban_expires <= ?1)
-         )
-         RETURNING model_id`,
+        `UPDATE conversations SET updated_at = ?1 WHERE ${MAY_ANSWER} RETURNING model_id`,
       )
         .bind(turn.startedAt, this.name)
         .first<{ model_id: string | null }>();
@@ -172,6 +231,43 @@ export class ChatAgent extends AIChatAgent<Env> {
       this.logger.error("chat.turn.failed", { ...log, error: turn?.error ?? "unknown" });
     } else {
       this.logger.info("chat.turn.ended", log);
+      // Not awaited: the answer is finished, whatever becomes of the title.
+      if (status === "completed") this.ctx.waitUntil(this.nameConversation());
+    }
+  }
+
+  /** Gives an untitled conversation a title. A failure is only logged. */
+  private async nameConversation(): Promise<void> {
+    const startedAt = Date.now();
+    const log = { conversationId: this.name };
+    try {
+      const row = await this.env.DB.prepare(
+        "SELECT 1 FROM conversations WHERE id = ? AND title IS NULL AND deleted_at IS NULL",
+      )
+        .bind(this.name)
+        .first();
+      if (!row) return;
+
+      const model = await resolveTitleModel(drizzle(this.env.DB, { schema }));
+      const title = await writeTitle(
+        this.createModel(this.env, model),
+        this.messages as ChatMessage[],
+      );
+      if (!title) throw new Error("Empty title");
+      // The user may have named it in the meantime.
+      const saved = await this.env.DB.prepare(
+        "UPDATE conversations SET title = ? WHERE id = ? AND title IS NULL RETURNING id",
+      )
+        .bind(title, this.name)
+        .first();
+      if (saved) this.broadcast(JSON.stringify({ type: TITLE_FRAME, title }));
+      this.logger.info("chat.title.ended", {
+        ...log,
+        modelId: model.providerModelId,
+        latencyMs: Date.now() - startedAt,
+      });
+    } catch (error) {
+      this.logger.error("chat.title.failed", { ...log, error: describeError(error) });
     }
   }
 }

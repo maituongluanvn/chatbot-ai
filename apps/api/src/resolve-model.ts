@@ -40,6 +40,15 @@ export const makesLoop = (rows: ModelRow[], id: string, fallbackModelId: string)
   return fallback !== undefined && followFallbacks(rows, fallback).some((row) => row.id === id);
 };
 
+/** The model that names conversations: its own setting while that is enabled, or the default. */
+export async function resolveTitleModel(db: Db): Promise<ModelRow> {
+  const { rows, settings: values } = await loadModels(db);
+  const chosen = rows.find(({ id, enabled }) => enabled && id === values.title_model_id);
+  const model = chosen ?? rows.find(({ id }) => id === values.default_model_id);
+  if (!model) throw new ModelSetupError("The default model is missing");
+  return model;
+}
+
 export interface ResolvedModel {
   model: ModelRow;
   /** Tried in order, only when the model fails before its first output. */

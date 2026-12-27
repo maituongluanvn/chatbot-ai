@@ -40,24 +40,35 @@ const mockRespond = ({ prompt }: LanguageModelV4CallOptions): string => {
   return `Mock response to: ${text ?? ""}`;
 };
 
-/** Repeats the prompt word by word, so a long prompt gives a long, slow answer. */
+/**
+ * Repeats the prompt word by word, so a long prompt gives a long, slow answer. It reasons
+ * first when the prompt asks it to "think". Only titles are generated without a stream.
+ */
 export const getMockModel = (providerModelId: string): LanguageModelV4 => ({
   specificationVersion: "v4",
   provider: "mock",
   modelId: `mock:${providerModelId}`,
   supportedUrls: {},
-  async doGenerate(options) {
+  async doGenerate() {
     return {
-      content: [{ type: "text", text: mockRespond(options) }],
+      content: [{ type: "text", text: "Mock title" }],
       finishReason,
       usage: mockUsage,
       warnings: [],
     };
   },
   async doStream(options) {
-    const words = mockRespond(options).match(/\s*\S+\s*$|\s*\S+/g) ?? [];
+    const answer = mockRespond(options);
+    const words = answer.match(/\s*\S+\s*$|\s*\S+/g) ?? [];
     const parts: LanguageModelV4StreamPart[] = [
       { type: "stream-start", warnings: [] },
+      ...(/\bthink\b/i.test(answer)
+        ? ([
+            { type: "reasoning-start", id: "r" },
+            { type: "reasoning-delta", id: "r", delta: "Mock reasoning" },
+            { type: "reasoning-end", id: "r" },
+          ] as const)
+        : []),
       { type: "text-start", id: "0" },
       ...words.map((delta) => ({ type: "text-delta", id: "0", delta }) as const),
       { type: "text-end", id: "0" },

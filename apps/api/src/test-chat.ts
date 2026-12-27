@@ -91,6 +91,15 @@ export async function openTab(id: string, userId = "alice") {
           }),
         },
       }),
+    regenerate: (requestId: string, messageId: string) =>
+      sendFrame({
+        type: "cf_agent_use_chat_request",
+        id: requestId,
+        init: {
+          method: "POST",
+          body: JSON.stringify({ trigger: "regenerate-message", messageId }),
+        },
+      }),
     waitForEnd: (requestId: string) =>
       waitFor((frame) => frame.id === requestId && (frame.done === true || frame.error === true)),
     /** The answer as this tab would show it: every text delta it received, in order. */

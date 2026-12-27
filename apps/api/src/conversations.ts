@@ -5,7 +5,7 @@ import type {
   UpdateConversation,
 } from "@chatbot-ai/shared/schemas";
 import { getAgentByName } from "agents";
-import { and, desc, eq, exists, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { DEFAULT_MODEL_ID } from "./models";
 import type { Env } from "./types";
@@ -47,11 +47,13 @@ export async function createConversation(db: Db, userId: string): Promise<Conver
   return toConversation(row);
 }
 
+const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
+
 /** Newest first. The cursor is the last row's time and ID, so equal times lose nothing. */
 export async function listConversations(
   db: Db,
   userId: string,
-  { cursor, limit }: { cursor?: { updatedAt: number; id: string }; limit: number },
+  { q, cursor, limit }: { q?: string; cursor?: { updatedAt: number; id: string }; limit: number },
 ): Promise<ConversationPage> {
   const before = cursor && new Date(cursor.updatedAt);
   const rows = await db
@@ -61,6 +63,7 @@ export async function listConversations(
       and(
         eq(conversations.userId, userId),
         isNull(conversations.deletedAt),
+        q ? sql`${conversations.title} LIKE ${`%${escapeLike(q)}%`} ESCAPE '\\'` : undefined,
         before &&
           or(
             lt(conversations.updatedAt, before),
