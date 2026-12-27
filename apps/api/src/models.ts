@@ -14,7 +14,8 @@ type ModelEnv = Pick<
 
 /** Stored for a conversation that has no model of its own. */
 export const DEFAULT_MODEL_ID = "default";
-const DEFAULT_MODEL = "@cf/deepseek-ai/deepseek-v4.1-flash-1017";
+// Must be a model that the Workers Free plan includes. Others fail with code 5035.
+const DEFAULT_MODEL = "@cf/openai/gpt-oss-120b";
 
 const MOCK_WORD_DELAY_MS = 20;
 

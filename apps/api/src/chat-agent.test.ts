@@ -1,4 +1,5 @@
 import type { LanguageModelV4StreamPart } from "@ai-sdk/provider";
+import { CloudflareAIError } from "agents/models/ai-sdk";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -63,6 +64,24 @@ describe("ChatAgent", () => {
         }),
       ),
     );
+  });
+
+  it("asks for more than the 256 tokens that Workers AI gives by default", async () => {
+    let limit: number | undefined;
+    await withAgent(id, (agent) => {
+      agent.createModel = () =>
+        new MockLanguageModelV4({
+          doStream: async ({ maxOutputTokens }) => {
+            limit = maxOutputTokens;
+            throw new Error("stop here");
+          },
+        });
+    });
+    const tab = await openTab(id);
+    tab.send("r1", "hello");
+    await tab.waitForEnd("r1");
+
+    expect(limit).toBeGreaterThan(256);
   });
 
   it("keeps message text out of D1", async () => {
@@ -211,6 +230,33 @@ describe("ChatAgent", () => {
 
     const logged = JSON.stringify(logger.error.mock.calls);
     expect(logged).toContain("AI_APICallError 401");
+    expect(logged).not.toContain("my secret");
+  });
+
+  it("logs Cloudflare's error code, but not its message", async () => {
+    await withAgent(id, (agent) => {
+      agent.createModel = () =>
+        new MockLanguageModelV4({
+          doStream: async () => {
+            throw new CloudflareAIError({
+              message: "echo: my secret",
+              url: "https://gateway.example",
+              requestBodyValues: { prompt: "my secret" },
+              model: "test-model",
+              status: 403,
+              code: "auth",
+              data: { internalCode: 5035, message: "echo: my secret" },
+            });
+          },
+        });
+    });
+    const tab = await openTab(id);
+    tab.send("r1", "my secret");
+    await tab.waitForEnd("r1");
+    await vi.waitFor(() => expect(logger.error).toHaveBeenCalledOnce());
+
+    const logged = JSON.stringify(logger.error.mock.calls);
+    expect(logged).toContain("CloudflareAIError 403 code 5035");
     expect(logged).not.toContain("my secret");
   });
 
