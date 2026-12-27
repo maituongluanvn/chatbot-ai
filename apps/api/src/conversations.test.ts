@@ -294,8 +294,10 @@ describe("the model of a conversation", () => {
           label: "GPT-OSS 120B",
           description: "General purpose",
           isDefault: true,
+          supportsImages: false,
         },
       ],
+      files: { maxFileMb: 10, maxFilesPerMessage: 5 },
     });
   });
 });

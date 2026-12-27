@@ -5,8 +5,17 @@ export const MAX_CONTEXT_TOKENS = 32_000;
 const encoder = new TextEncoder();
 
 // There is no tokenizer for every open model. Three bytes a token errs on the high side.
-const estimateTokens = (message: ModelMessage): number =>
-  Math.ceil(encoder.encode(JSON.stringify(message.content)).length / 3);
+export const BYTES_PER_TOKEN = 3;
+// Models scale an image down, so its size in bytes says little about its tokens.
+const IMAGE_TOKENS = 1500;
+
+const estimateTokens = ({ content }: ModelMessage): number => {
+  const parts = typeof content === "string" ? [] : content;
+  const images = parts.filter(({ type }) => type === "file").length;
+  const rest = images > 0 ? parts.filter(({ type }) => type !== "file") : content;
+  const bytes = encoder.encode(JSON.stringify(rest)).length;
+  return images * IMAGE_TOKENS + Math.ceil(bytes / BYTES_PER_TOKEN);
+};
 
 /**
  * The newest messages that fit the budget, starting with a user message. The last

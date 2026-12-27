@@ -1,4 +1,4 @@
-import { conversations, models, type schema } from "@chatbot-ai/db/schema";
+import { conversations, files, models, type schema } from "@chatbot-ai/db/schema";
 import type {
   Conversation,
   ConversationPage,
@@ -7,6 +7,7 @@ import type {
 import { getAgentByName } from "agents";
 import { and, desc, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { deleteFiles } from "./files";
 import { DEFAULT_MODEL_ID } from "./models";
 import type { Env } from "./types";
 
@@ -130,6 +131,7 @@ export async function markDeleted(db: Db, userId: string, id: string): Promise<b
 
 /** Only for a conversation already marked as deleted. Safe to repeat. */
 export async function finishDelete(db: Db, env: Env, id: string): Promise<void> {
+  await deleteFiles(db, env, eq(files.conversationId, id));
   const agent = await getAgentByName(env.ChatAgent, id);
   try {
     await agent.clearStorage();

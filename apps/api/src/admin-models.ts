@@ -10,7 +10,14 @@ import type {
 import { streamText } from "ai";
 import { desc, eq, lt } from "drizzle-orm";
 import { describeError, getModel } from "./models";
-import { type Db, findModel, loadModels, type ModelRow, makesLoop } from "./resolve-model";
+import {
+  type Db,
+  fileLimits,
+  findModel,
+  loadModels,
+  type ModelRow,
+  makesLoop,
+} from "./resolve-model";
 import type { Env } from "./types";
 
 /** A change that the rules do not allow. The message is written for the admin. */
@@ -259,6 +266,7 @@ export async function getSettings(db: Db): Promise<AdminSettings> {
     defaultModelId: settings.default_model_id ?? "",
     titleModelId: settings.title_model_id || null,
     systemPrompt: settings.system_prompt ?? "",
+    ...fileLimits(settings),
   };
 }
 
@@ -284,7 +292,16 @@ export async function updateSettings(
             before.titleModelId,
             input.titleModelId,
           ] as const)
-        : (["system_prompt", input.systemPrompt, before.systemPrompt, null] as const);
+        : "systemPrompt" in input
+          ? (["system_prompt", input.systemPrompt, before.systemPrompt, null] as const)
+          : "maxFileMb" in input
+            ? (["max_file_mb", `${input.maxFileMb}`, `${before.maxFileMb}`, null] as const)
+            : ([
+                "max_files_per_message",
+                `${input.maxFilesPerMessage}`,
+                `${before.maxFilesPerMessage}`,
+                null,
+              ] as const);
 
   const write = env.DB.prepare(
     `INSERT INTO settings (key, value, updated_by, updated_at)

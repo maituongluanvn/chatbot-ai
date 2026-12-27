@@ -34,6 +34,28 @@ export const conversations = sqliteTable(
   ],
 );
 
+/** Files that users attach. The bytes are in R2. */
+export const files = sqliteTable(
+  "files",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    // No foreign key: a cascade would leave the objects in R2.
+    conversationId: text("conversation_id").notNull(),
+    r2Key: text("r2_key").notNull().unique(),
+    name: text("name").notNull(),
+    /** Found in the content, never taken from the browser. */
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    status: text("status", { enum: ["pending", "ready", "sent", "expired"] }).notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("idx_files_conversation").on(table.conversationId),
+    index("idx_files_unsent").on(table.createdAt).where(sql`${table.status} <> 'sent'`),
+  ],
+);
+
 /** The models an admin can offer. Prices are USD for a million tokens. */
 export const models = sqliteTable("models", {
   id: text("id").primaryKey(),
@@ -59,7 +81,15 @@ export const models = sqliteTable("models", {
 });
 
 export const settings = sqliteTable("settings", {
-  key: text("key", { enum: ["default_model_id", "title_model_id", "system_prompt"] }).primaryKey(),
+  key: text("key", {
+    enum: [
+      "default_model_id",
+      "title_model_id",
+      "system_prompt",
+      "max_file_mb",
+      "max_files_per_message",
+    ],
+  }).primaryKey(),
   value: text("value").notNull(),
   updatedBy: text("updated_by"),
   updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
@@ -77,4 +107,4 @@ export const adminAudit = sqliteTable("admin_audit", {
   at: integer("at", { mode: "timestamp_ms" }).notNull(),
 });
 
-export const schema = { ...authSchema, conversations, models, settings, adminAudit };
+export const schema = { ...authSchema, conversations, files, models, settings, adminAudit };

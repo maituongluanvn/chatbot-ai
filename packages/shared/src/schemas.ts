@@ -66,18 +66,55 @@ export const ModelOptionSchema = z.object({
   label: z.string(),
   description: z.string(),
   isDefault: z.boolean(),
+  supportsImages: z.boolean(),
 });
 
-export const ModelOptionsSchema = z.object({ models: z.array(ModelOptionSchema) });
+export const FileLimitsSchema = z.object({ maxFileMb: z.number(), maxFilesPerMessage: z.number() });
+
+export type FileLimits = z.infer<typeof FileLimitsSchema>;
+
+export const ModelOptionsSchema = z.object({
+  models: z.array(ModelOptionSchema),
+  files: FileLimitsSchema,
+});
 
 export type ModelOption = z.infer<typeof ModelOptionSchema>;
 
 export const MAX_MESSAGE_LENGTH = 32_000;
 
+/** The most files in a message that an admin can allow. */
+export const MAX_FILES = 10;
+export const MAX_FILE_NAME_LENGTH = 200;
+
+export const IMAGE_TYPES = ["image/png", "image/jpeg", "image/webp"] as const;
+export const FILE_TYPES = [
+  ...IMAGE_TYPES,
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+] as const;
+
+export type FileType = (typeof FILE_TYPES)[number];
+
+export const isImage = (mime: string): boolean => (IMAGE_TYPES as readonly string[]).includes(mime);
+
+/** What a message holds of a file: never its content (rule 7). */
+export const FileInfoSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  mime: z.enum(FILE_TYPES),
+  size: z.number(),
+});
+
+export type FileInfo = z.infer<typeof FileInfoSchema>;
+
+export const UploadQuerySchema = z.object({ name: z.string().trim().min(1) });
+
 const MessageIdSchema = z.string().min(1).max(64);
 
 /**
- * The body of a chat request, never the history. To send one new text message, or to answer
+ * The body of a chat request, never the history. To send one new message, or to answer
  * again. "replaces" and "messageId" name a saved message. The server removes the messages
  * after that point, so the browser never says what the transcript is.
  */
@@ -88,15 +125,23 @@ export const ChatRequestBodySchema = z.discriminatedUnion("trigger", [
       z.object({
         id: MessageIdSchema,
         role: z.literal("user"),
-        parts: z.tuple([
-          z.object({
-            type: z.literal("text"),
-            text: z
-              .string()
-              .max(MAX_MESSAGE_LENGTH)
-              .refine((text) => text.trim().length > 0),
-          }),
-        ]),
+        parts: z
+          .array(
+            z.discriminatedUnion("type", [
+              z.object({
+                type: z.literal("text"),
+                text: z
+                  .string()
+                  .max(MAX_MESSAGE_LENGTH)
+                  .refine((text) => text.trim().length > 0),
+              }),
+              // Only the ID counts. The server looks up the rest.
+              z.object({ type: z.literal("data-file"), data: z.object({ id: z.uuid() }) }),
+            ]),
+          )
+          .min(1)
+          .max(MAX_FILES + 1)
+          .refine((parts) => parts.filter(({ type }) => type === "text").length <= 1),
       }),
     ]),
     /** The user message that this one is an edit of. */
@@ -121,10 +166,12 @@ export const MessageMetadataSchema = z.object({
   modelId: z.string().optional(),
   /** The label of the chosen model, when it was turned off and the default answered. */
   unavailableModel: z.string().optional(),
+  /** The names of files of which the model got only the first part. */
+  cutFiles: z.array(z.string()).optional(),
   inputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
 });
 
 export type MessageMetadata = z.infer<typeof MessageMetadataSchema>;
 
-export type ChatMessage = UIMessage<MessageMetadata>;
+export type ChatMessage = UIMessage<MessageMetadata, { file: FileInfo }>;

@@ -1,4 +1,5 @@
 import { models, type schema, settings } from "@chatbot-ai/db/schema";
+import type { FileLimits } from "@chatbot-ai/shared/schemas";
 import { asc, eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { DEFAULT_MODEL_ID, ModelSetupError } from "./models";
@@ -18,6 +19,12 @@ export async function loadModels(db: Db) {
   );
   return { rows, settings: values };
 }
+
+/** The limits for uploads, with the defaults that hold until an admin changes them. */
+export const fileLimits = (values: Partial<Record<SettingKey, string>>): FileLimits => ({
+  maxFileMb: Number(values.max_file_mb ?? 10),
+  maxFilesPerMessage: Number(values.max_files_per_message ?? 5),
+});
 
 export const findModel = async (db: Db, id: string): Promise<ModelRow | undefined> =>
   db.select().from(models).where(eq(models.id, id)).get();
@@ -56,6 +63,8 @@ export interface ResolvedModel {
   /** The label of the conversation's own model, when it is turned off. */
   unavailableModel?: string;
   systemPrompt?: string;
+  /** Set when the messages hold an image and this model cannot read it. */
+  imageProblem?: string;
 }
 
 /** Decides the models of one turn. An answer that is running keeps what it started with. */
@@ -73,8 +82,17 @@ export async function resolveModel(
   const model = pinned?.enabled ? pinned : rows.find(({ id }) => id === values.default_model_id);
   if (!model) throw new ModelSetupError("The default model is missing");
 
+  const readers = rows.filter((row) => row.enabled && row.supportsImages);
   return {
     model,
+    imageProblem:
+      hasImages && !model.supportsImages
+        ? `${model.label} cannot read images. ${
+            readers.length > 0
+              ? `Choose ${readers.map(({ label }) => label).join(" or ")}.`
+              : "No model here can, so send the message without images."
+          }`
+        : undefined,
     fallbacks: followFallbacks(rows, model).filter(
       (row) => row.enabled && (row.supportsImages || !hasImages),
     ),

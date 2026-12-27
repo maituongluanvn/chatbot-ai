@@ -4,6 +4,7 @@ import {
   CreateConversationSchema,
   type ModelOption,
   UpdateConversationSchema,
+  UploadQuerySchema,
 } from "@chatbot-ai/shared/schemas";
 import { routeAgentRequest } from "agents";
 import { type DrizzleD1Database, drizzle } from "drizzle-orm/d1";
@@ -22,7 +23,8 @@ import {
   retryDeletes,
   updateConversation,
 } from "./conversations";
-import { loadModels } from "./resolve-model";
+import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFile } from "./files";
+import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
 
 export { AdminApi } from "./admin-api";
@@ -146,17 +148,47 @@ app.delete("/api/conversations/:id", async (c) => {
   return c.body(null, 204);
 });
 
+app.post("/api/conversations/:id/files", async (c) => {
+  const query = UploadQuerySchema.safeParse(c.req.query());
+  if (!query.success) return invalid(c);
+  const { db, userId } = c.var;
+  const conversationId = c.req.param("id");
+  // Before the body is read, so nobody can make the Worker work for a chat that is not theirs.
+  if (!(await isOwner(db, userId, conversationId))) return notFound(c);
+  try {
+    const owner = { userId, conversationId };
+    const file = await saveFile(db, c.env, owner, query.data.name, c.req.raw.body);
+    return file ? c.json(file, 201) : notFound(c);
+  } catch (error) {
+    if (error instanceof FileRefusedError) return c.json({ error: error.message }, error.status);
+    throw error;
+  }
+});
+
+app.use("/api/files/*", requireUser);
+
+app.get("/api/files/:id", async (c) => {
+  const file = await getFile(c.var.db, c.env, c.var.userId, c.req.param("id"));
+  return file ?? notFound(c);
+});
+
+app.delete("/api/files/:id", async (c) => {
+  const isDeleted = await deleteUnsentFile(c.var.db, c.env, c.var.userId, c.req.param("id"));
+  return isDeleted ? c.body(null, 204) : notFound(c);
+});
+
 app.get("/api/models", requireUser, async (c) => {
   const { rows, settings } = await loadModels(c.var.db);
   const options: ModelOption[] = rows
     .filter(({ enabled }) => enabled)
-    .map(({ id, label, description }) => ({
+    .map(({ id, label, description, supportsImages }) => ({
       id,
       label,
       description,
+      supportsImages,
       isDefault: id === settings.default_model_id,
     }));
-  return c.json({ models: options });
+  return c.json({ models: options, files: fileLimits(settings) });
 });
 
 // The chat itself: the WebSocket and the saved messages of one conversation's ChatAgent.
@@ -171,10 +203,18 @@ app.all("/agents/*", requireUser, async (c) => {
   return response ?? notFound(c);
 });
 
+/** The daily schedule in wrangler.jsonc. */
+const DAILY = "17 3 * * *";
+
 export default {
   fetch: app.fetch,
-  async scheduled(_controller, env) {
-    const result = await retryDeletes(drizzle(env.DB, { schema }), env);
+  async scheduled({ cron }, env) {
+    const db = drizzle(env.DB, { schema });
+    if (cron === DAILY) {
+      console.info("files.unsent.removed", { count: await removeUnsentFiles(db, env) });
+      return;
+    }
+    const result = await retryDeletes(db, env);
     if (result.finished || result.failed) console.info("conversation.delete.retried", result);
   },
 } satisfies ExportedHandler<Env>;
