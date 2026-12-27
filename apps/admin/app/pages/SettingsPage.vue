@@ -3,12 +3,13 @@ import {
   type AdminModel,
   type AdminSettings,
   MAX_SYSTEM_PROMPT_LENGTH,
+  MIN_DAILY_TOKENS,
   type UpdateSettings,
 } from "@chatbot-ai/shared/admin";
 import { MAX_FILES } from "@chatbot-ai/shared/schemas";
-import { Button, Field, Select, Textarea } from "@chatbot-ai/ui/components";
+import { Button, Field, Input, Select, Textarea } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
-import { fetchModels, fetchSettings, messageOf, patchSettings } from "../lib/api";
+import { fetchModels, fetchSettings, messageOf, patchSettings, sendTestAlert } from "../lib/api";
 
 const settings = ref<AdminSettings | null>(null);
 const models = ref<AdminModel[]>([]);
@@ -22,6 +23,7 @@ async function load() {
   try {
     [settings.value, models.value] = await Promise.all([fetchSettings(), fetchModels()]);
     systemPrompt.value = settings.value.systemPrompt;
+    readLimits();
   } catch (cause) {
     error.value = messageOf(cause);
   }
@@ -48,6 +50,57 @@ const counts = Array.from({ length: MAX_FILES }, (_, index) => ({
 }));
 
 const isPromptChanged = computed(() => systemPrompt.value.trim() !== settings.value?.systemPrompt);
+
+const LIMITS = [
+  {
+    key: "userDailyMessages",
+    label: "Messages for each user a day",
+    hint: "0 stops all chats. Days start at midnight UTC.",
+    min: 0,
+    step: 1,
+  },
+  {
+    key: "userDailyTokens",
+    label: "Tokens for each user a day",
+    hint: `At least ${MIN_DAILY_TOKENS.toLocaleString("en-US")}. One answer can need 40,000.`,
+    min: MIN_DAILY_TOKENS,
+    step: 1,
+  },
+  {
+    key: "siteDailyCostUsd",
+    label: "Cost of the whole site a day, in US dollars",
+    hint: "An estimate from the prices of the models. New messages wait when it is reached.",
+    min: 0,
+    step: 0.01,
+  },
+] as const;
+const limits = ref<Record<string, string>>({});
+
+const readLimits = () => {
+  for (const { key } of LIMITS) limits.value[key] = String(settings.value?.[key] ?? "");
+};
+
+const isLimitChanged = (key: (typeof LIMITS)[number]["key"]) =>
+  limits.value[key] !== "" && Number(limits.value[key]) !== settings.value?.[key];
+
+async function saveLimit(key: (typeof LIMITS)[number]["key"]) {
+  await save({ [key]: Number(limits.value[key]) } as UpdateSettings);
+  if (!error.value) limits.value[key] = String(settings.value?.[key] ?? "");
+}
+
+async function testAlert() {
+  isSaving.value = true;
+  error.value = null;
+  notice.value = "";
+  try {
+    await sendTestAlert();
+    notice.value = "Sent. Check that it arrived.";
+  } catch (cause) {
+    error.value = messageOf(cause);
+  } finally {
+    isSaving.value = false;
+  }
+}
 
 async function save(change: UpdateSettings) {
   isSaving.value = true;
@@ -113,6 +166,54 @@ async function save(change: UpdateSettings) {
       </Field>
       <Button type="submit" :disabled="isSaving || !isPromptChanged">Save prompt</Button>
     </form>
+    <form
+      v-for="{ key, label, hint, min, step } in LIMITS"
+      :key="key"
+      class="flex items-start gap-3"
+      @submit.prevent="saveLimit(key)"
+    >
+      <Field :label="label" :hint="hint" class="flex-1">
+        <Input
+          v-model="limits[key]"
+          type="number"
+          inputmode="decimal"
+          required
+          :min="min"
+          :step="step"
+          :disabled="isSaving"
+        />
+      </Field>
+      <Button
+        type="submit"
+        variant="secondary"
+        class="mt-6"
+        :aria-label="`Save: ${label}`"
+        :disabled="isSaving || !isLimitChanged(key)"
+      >
+        Save
+      </Button>
+    </form>
+
+    <section aria-labelledby="alerts">
+      <h3 id="alerts" class="text-sm font-semibold text-ink">Alerts</h3>
+      <p class="mt-1 text-sm text-ink-muted">
+        {{
+          settings.hasAlertWebhook
+            ? "Sent to your webhook when a model fails or the site reaches its cost limit."
+            : "Only in the logs. Set ALERT_WEBHOOK_URL on the server to receive them."
+        }}
+      </p>
+      <Button
+        v-if="settings.hasAlertWebhook"
+        variant="secondary"
+        size="sm"
+        class="mt-3"
+        :disabled="isSaving"
+        @click="testAlert"
+      >
+        Send a test alert
+      </Button>
+    </section>
     <p role="status" class="text-sm text-ink-muted">{{ notice }}</p>
   </div>
 </template>

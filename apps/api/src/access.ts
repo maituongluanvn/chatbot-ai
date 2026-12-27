@@ -1,4 +1,5 @@
 import { createLocalJWKSet, type JSONWebKeySet, type JWTPayload, jwtVerify } from "jose";
+import { log } from "./log";
 
 interface AccessConfig {
   teamDomain: string;
@@ -20,7 +21,7 @@ export async function verifyAccessJwt(
     const keys = createLocalJWKSet((await response.json()) as JSONWebKeySet);
     return (await jwtVerify(token, keys, { issuer, audience })).payload;
   } catch (error) {
-    console.error("access.denied", { error: error instanceof Error ? error.name : typeof error });
+    log.error("access.denied", { error: error instanceof Error ? error.name : typeof error });
     return null;
   }
 }

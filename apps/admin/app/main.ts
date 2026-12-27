@@ -6,6 +6,8 @@ import AuditPage from "./pages/AuditPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import ModelsPage from "./pages/ModelsPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
+import UsagePage from "./pages/UsagePage.vue";
+import UsersPage from "./pages/UsersPage.vue";
 import "@chatbot-ai/ui/styles.css";
 
 const router = createRouter({
@@ -19,6 +21,8 @@ const router = createRouter({
       // The server checks the session. A page without one is sent to /login by lib/api.ts.
       children: [
         { path: "models", component: ModelsPage },
+        { path: "usage", component: UsagePage },
+        { path: "users", component: UsersPage },
         { path: "settings", component: SettingsPage },
         { path: "audit", component: AuditPage },
       ],

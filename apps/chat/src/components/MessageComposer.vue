@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Textarea } from "@chatbot-ai/ui/components";
-import { computed, onMounted, ref, useTemplateRef } from "vue";
+import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useAttachments } from "../lib/use-attachments";
 import AttachmentList from "./AttachmentList.vue";
 import ImageModelNotice from "./ImageModelNotice.vue";
@@ -12,6 +12,8 @@ const props = defineProps<{
   hasImages: boolean;
   isAnswering: boolean;
   canSend: boolean;
+  /** A message that the server did not take. */
+  unsent: { text: string; files: FileInfo[] } | null;
   send: (text: string, files: FileInfo[]) => boolean;
 }>();
 const emit = defineEmits<{ stop: [] }>();
@@ -21,10 +23,20 @@ const form = useTemplateRef<HTMLFormElement>("form");
 const picker = useTemplateRef<HTMLInputElement>("picker");
 const focus = () => form.value?.querySelector("textarea")?.focus();
 
-const { attachments, notice, add, remove, retry, clear, ready, isReady } = useAttachments(
+const { attachments, notice, add, remove, retry, giveBack, clear, ready, isReady } = useAttachments(
   props.conversationId,
 );
 defineExpose({ add });
+
+watch(
+  () => props.unsent,
+  (message) => {
+    // Something new may be in the box by now.
+    if (!message || text.value || attachments.value.length > 0) return;
+    text.value = message.text;
+    giveBack(message.files);
+  },
+);
 
 // On a phone, focus opens the keyboard over the page, and Enter is the only way to a new line.
 const isTouch = window.matchMedia("(pointer: coarse)").matches;

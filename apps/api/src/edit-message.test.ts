@@ -18,6 +18,8 @@ const ask = async (requestId: string, text: string, body = {}) => {
 const isRefused = async (requestId: string) => (await tab.waitForEnd(requestId)).error === true;
 
 beforeEach(async () => {
+  // All tests send as one user, together more than the limit for a minute.
+  await env.DB.prepare("DELETE FROM rate_limit").run();
   id = await createConversation();
   tab = await openTab(id);
   await ask("r1", "one");

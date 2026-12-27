@@ -6,6 +6,9 @@ import {
   CreateModelSchema,
   UpdateModelSchema,
   UpdateSettingsSchema,
+  UpdateUserSchema,
+  UsageQuerySchema,
+  UserQuerySchema,
 } from "@chatbot-ai/shared/admin";
 import { drizzle } from "drizzle-orm/d1";
 import { type Context, Hono } from "hono";
@@ -31,12 +34,16 @@ import {
   mayTryLogin,
   SESSION_SECONDS,
 } from "./admin-session";
+import { getUsageReport } from "./admin-usage";
+import { listUsers, revokeSessions, updateUser } from "./admin-users";
+import { sendAlert } from "./alerts";
+import { log } from "./log";
 import type { Db } from "./resolve-model";
 import { type Env, version } from "./types";
 
 interface AdminEnv {
   Bindings: Env;
-  Variables: { db: Db; password: string };
+  Variables: { db: Db; password: string; requestId: string };
 }
 
 const SESSION_COOKIE = "admin_session";
@@ -62,11 +69,21 @@ function getAdminOrigin(env: Env): string | null {
 
 adminApp.onError((error, c) => {
   if (error instanceof AdminRuleError) return c.json({ error: error.message }, error.status);
-  console.error("admin.request.failed", { path: routePath(c), error: error.name });
+  log.error("admin.request.failed", {
+    requestId: c.var.requestId,
+    path: routePath(c),
+    error: error.name,
+  });
   return c.json({ error: "Internal server error" }, 500);
 });
 
 adminApp.get("/api/health", (c) => c.json({ status: "ok", version }));
+
+adminApp.use(async (c, next) => {
+  c.set("requestId", c.req.header("Cf-Ray") ?? crypto.randomUUID());
+  await next();
+  c.header("X-Request-Id", c.var.requestId);
+});
 
 adminApp.use(async (c, next) => {
   const changesState = !["GET", "HEAD"].includes(c.req.method);
@@ -92,7 +109,7 @@ adminApp.post("/api/admin/session", async (c) => {
   }
   const { password } = c.var;
   if (!isAdminLogin(password, body.data)) {
-    console.warn("admin.login.refused");
+    log.warn("admin.login.refused");
     return c.json({ error: "Wrong username or password." }, 401);
   }
   await clearLoginAttempts(c.env, address);
@@ -134,7 +151,7 @@ adminApp.post("/api/admin/models/:id/test", async (c) =>
   c.json(await testModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"))),
 );
 
-adminApp.get("/api/admin/settings", async (c) => c.json(await getSettings(c.var.db)));
+adminApp.get("/api/admin/settings", async (c) => c.json(await getSettings(c.var.db, c.env)));
 
 adminApp.patch("/api/admin/settings", async (c) => {
   const body = UpdateSettingsSchema.safeParse(await readJson(c));
@@ -147,6 +164,37 @@ adminApp.get("/api/admin/audit", async (c) => {
   if (!query.success) return invalid(c);
   return c.json(await listAudit(c.var.db, query.data));
 });
+
+adminApp.post("/api/admin/alerts/test", async (c) => {
+  if (!c.env.ALERT_WEBHOOK_URL) {
+    throw new AdminRuleError("ALERT_WEBHOOK_URL is not set up on the server.");
+  }
+  const isSent = await sendAlert(c.env, "This is a test alert from the admin site.");
+  if (!isSent) throw new AdminRuleError("The webhook did not accept the alert.");
+  return c.body(null, 204);
+});
+
+adminApp.get("/api/admin/usage", async (c) => {
+  const query = UsageQuerySchema.safeParse(c.req.query());
+  if (!query.success) return invalid(c);
+  return c.json(await getUsageReport(c.env, c.var.db, query.data.days));
+});
+
+adminApp.get("/api/admin/users", async (c) => {
+  const query = UserQuerySchema.safeParse(c.req.query());
+  if (!query.success) return invalid(c);
+  return c.json(await listUsers(c.env, query.data));
+});
+
+adminApp.patch("/api/admin/users/:id", async (c) => {
+  const body = UpdateUserSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  return c.json(await updateUser(c.env, ADMIN_USERNAME, c.req.param("id"), body.data));
+});
+
+adminApp.delete("/api/admin/users/:id/sessions", async (c) =>
+  c.json(await revokeSessions(c.env, ADMIN_USERNAME, c.req.param("id"))),
+);
 
 adminApp.notFound((c) => c.json({ error: "Not found" }, 404));
 

@@ -187,7 +187,9 @@ describe("uploading", () => {
     );
     expect(toMarkdown).toHaveBeenCalledWith(
       expect.anything(),
-      expect.objectContaining({ gateway: { id: "gateway" } }),
+      expect.objectContaining({
+        gateway: { id: "gateway", collectLog: false, skipCache: true },
+      }),
     );
     expect(await objects()).toEqual([]);
   });

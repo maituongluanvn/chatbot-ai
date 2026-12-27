@@ -3,6 +3,7 @@ import {
   type AnySQLiteColumn,
   index,
   integer,
+  primaryKey,
   real,
   sqliteTable,
   text,
@@ -78,6 +79,8 @@ export const models = sqliteTable("models", {
   lastTestedAt: integer("last_tested_at", { mode: "timestamp_ms" }),
   lastLatencyMs: integer("last_latency_ms"),
   lastError: text("last_error"),
+  /** Failed daily checks in a row. */
+  failures: integer("failures").notNull().default(0),
 });
 
 export const settings = sqliteTable("settings", {
@@ -88,6 +91,9 @@ export const settings = sqliteTable("settings", {
       "system_prompt",
       "max_file_mb",
       "max_files_per_message",
+      "user_daily_messages",
+      "user_daily_tokens",
+      "site_daily_cost_usd",
     ],
   }).primaryKey(),
   value: text("value").notNull(),
@@ -107,4 +113,69 @@ export const adminAudit = sqliteTable("admin_audit", {
   at: integer("at", { mode: "timestamp_ms" }).notNull(),
 });
 
-export const schema = { ...authSchema, conversations, files, models, settings, adminAudit };
+/** One row for each answer and title. The key is the conversation and the request in it. */
+export const usageEvents = sqliteTable(
+  "usage_events",
+  {
+    requestId: text("request_id").primaryKey(),
+    kind: text("kind", { enum: ["chat", "title"] }).notNull(),
+    userId: text("user_id").notNull(),
+    conversationId: text("conversation_id").notNull(),
+    modelId: text("model_id").notNull(),
+    /** In UTC, such as 2026-12-27. */
+    day: text("day").notNull(),
+    /** While reserved, the tokens and cost are the most that the answer may use. */
+    status: text("status", {
+      enum: ["reserved", "completed", "aborted", "error", "expired"],
+    }).notNull(),
+    isFallback: integer("is_fallback", { mode: "boolean" }).notNull().default(false),
+    inputTokens: integer("input_tokens").notNull(),
+    outputTokens: integer("output_tokens").notNull(),
+    /** Millionths of a dollar. */
+    costMicros: integer("cost_micros").notNull(),
+    latencyMs: integer("latency_ms"),
+    error: text("error"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    expiresAt: integer("expires_at", { mode: "timestamp_ms" }).notNull(),
+  },
+  (table) => [
+    index("idx_usage_events_open")
+      .on(table.day, table.userId)
+      .where(sql`${table.status} = 'reserved'`),
+    index("idx_usage_events_created").on(table.createdAt),
+  ],
+);
+
+/** The finished events, added up. */
+export const usageDaily = sqliteTable(
+  "usage_daily",
+  {
+    day: text("day").notNull(),
+    userId: text("user_id").notNull(),
+    modelId: text("model_id").notNull(),
+    messages: integer("messages").notNull(),
+    failures: integer("failures").notNull(),
+    tokens: integer("tokens").notNull(),
+    costMicros: integer("cost_micros").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.day, table.userId, table.modelId] })],
+);
+
+/** Limits of single users. Null follows the setting. */
+export const userQuotas = sqliteTable("user_quotas", {
+  userId: text("user_id").primaryKey(),
+  dailyMessages: integer("daily_messages"),
+  dailyTokens: integer("daily_tokens"),
+});
+
+export const schema = {
+  ...authSchema,
+  conversations,
+  files,
+  models,
+  settings,
+  adminAudit,
+  usageEvents,
+  usageDaily,
+  userQuotas,
+};

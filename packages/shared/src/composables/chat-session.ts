@@ -53,6 +53,9 @@ export function createChatSession(id: string, host: string) {
   let undeliveredId: string | null = null;
   /** Set while this tab shows a change that the server has not accepted yet. */
   let isUnconfirmed = false;
+  /** The new message that this tab sent last. */
+  let submitted: { id: string; text: string; files: FileInfo[] } | null = null;
+  const unsent = ref<{ text: string; files: FileInfo[] } | null>(null);
 
   const client = new AgentClient({ agent: "chat-agent", name: id, host });
   const transport = new WebSocketChatTransport<ChatMessage>({
@@ -93,6 +96,14 @@ export function createChatSession(id: string, host: string) {
       answer?.role === "assistant"
         ? [...messages.filter((message) => message.id !== answer.id), answer]
         : messages;
+  };
+
+  /** Offers a message that the server does not have, so that its text is not lost. */
+  const giveBack = (saved: ChatMessage[]) => {
+    if (submitted && !saved.some(({ id }) => id === submitted?.id)) {
+      unsent.value = { text: submitted.text, files: submitted.files };
+    }
+    submitted = null;
   };
 
   /** Resolves to null, and sets the refusal, when trying again cannot help. */
@@ -142,6 +153,7 @@ export function createChatSession(id: string, host: string) {
       if (sentId && undeliveredId === sentId) {
         undeliveredId = null;
         failure.value = NOT_DELIVERED;
+        giveBack(latest);
       }
     } catch {
       if (isStale()) return;
@@ -153,7 +165,9 @@ export function createChatSession(id: string, host: string) {
 
   const restore = async () => {
     const messages = await loadMessages().catch(() => null);
-    if (messages && !listeners.signal.aborted && !isAnswering()) showMessages(messages);
+    if (!messages || listeners.signal.aborted || isAnswering()) return;
+    showMessages(messages);
+    giveBack(messages);
   };
 
   const onResponse = (frame: ResponseFrame) => {
@@ -238,6 +252,9 @@ export function createChatSession(id: string, host: string) {
     failure.value = null;
     isUnconfirmed = true;
     undeliveredId = crypto.randomUUID();
+    unsent.value = null;
+    // After a refused edit, the message is still there as it was.
+    submitted = body ? null : { id: undeliveredId, text, files };
     void chat.sendMessage(
       {
         id: undeliveredId,
@@ -257,6 +274,8 @@ export function createChatSession(id: string, host: string) {
     error,
     /** The connection was lost, and is being opened again. */
     isReconnecting,
+    /** The last message, when the server did not take it. */
+    unsent,
     /** The title that the server gave the conversation while it was open here. */
     title,
 
@@ -284,6 +303,7 @@ export function createChatSession(id: string, host: string) {
       if (!chat.messages.some(({ id }) => id === messageId) || !canSend()) return false;
       failure.value = null;
       isUnconfirmed = true;
+      submitted = null;
       void chat.regenerate({ messageId });
       return true;
     },

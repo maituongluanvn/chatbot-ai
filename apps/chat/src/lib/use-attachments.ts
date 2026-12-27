@@ -91,6 +91,22 @@ export function useAttachments(conversationId: string) {
     if (item.info) void deleteFile(item.info.id).catch(() => undefined);
   };
 
+  /** Files that are on the server already, of a message that it did not take. */
+  const giveBack = (files: FileInfo[]) => {
+    for (const info of files) {
+      nextKey += 1;
+      attachments.value.push({
+        key: nextKey,
+        name: info.name,
+        status: "ready",
+        progress: 1,
+        error: "",
+        info,
+        preview: isImage(info.mime) ? `/api/files/${info.id}` : undefined,
+      });
+    }
+  };
+
   /** After sending: the files belong to the message now. */
   const clear = () => {
     attachments.value.forEach(forget);
@@ -104,6 +120,7 @@ export function useAttachments(conversationId: string) {
     notice,
     add,
     remove,
+    giveBack,
     retry: start,
     clear,
     ready: computed(() => attachments.value.flatMap(({ info }) => info ?? [])),

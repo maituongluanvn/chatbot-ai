@@ -222,6 +222,8 @@ for (const colorScheme of ["light", "dark"] as const) {
       await scan(page);
       await page.keyboard.press("Escape");
       for (const [link, ready] of [
+        ["Usage", "Show every day as a table"],
+        ["Users", "The admin role does not open this site."],
         ["Settings", "System prompt"],
         ["Audit", "Audit"],
       ]) {

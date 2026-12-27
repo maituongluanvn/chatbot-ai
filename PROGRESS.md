@@ -5,10 +5,9 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M5 Files. The code is done; its "Done when" check needs the deployed site and a real model.
-- **Branch:** none open once the M5 pull request is merged.
-- **Next step:** Deploy M5 when the owner agrees. Then test and enable Gemma on the admin site, ask about an image and a
-  PDF, delete that chat, and check that the bucket is empty.
+- **Milestone:** M7 Public launch, on a branch that starts from M6.
+- **Branch:** `claude/m7-launch`.
+- **Next step:** Merge M6, then deploy it when the owner agrees. Then the owner sets the alert webhook and sends a test alert.
 - **Blocked by:** nothing.
 
 ## Milestones
@@ -23,8 +22,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M2 Accounts and chat list | in progress | #14 (merged) |
 | M3 Admin and model switching | in progress | #17, #18, #19 (merged) |
 | M4 Chat experience | done | #20 (merged) |
-| M5 Files | in review | see the M5 pull request |
-| M6 Limits and operations | not started | |
+| M5 Files | in progress | #21 (merged, deployed) |
+| M6 Limits and operations | in review | see the M6 pull request |
 | M7 Public launch | not started | |
 
 ## Open tasks
@@ -39,6 +38,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
   All five sign-in secrets are set. The GitHub deploy workflow has not been tried.
 - The mock model wrote every title, edit and reasoning section so far. Check them with a real model on the deployed site.
+- M5 "Done when": not checked on the deployed site. On 2026-12-27 it had no file at all, in D1 or R2.
 - PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
 - Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
 - On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
@@ -47,6 +47,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
+- `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Replace the Google and GitHub client secrets, because the first ones were pasted into a chat.
@@ -55,6 +56,10 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: The owner put off the M5 live check (an image and a PDF with real models) to go on with M6 and M7.
+- 2026-12-27: A turn is reserved before its message is saved, with the key `conversation:request`, so a refusal changes
+  nothing. The framework can repeat a turn after a restart; it then finds its reservation and does not count twice.
+- 2026-12-27: AI Gateway keeps no log of a call (`collectLog: false`), because its log holds prompts. Usage is in D1.
 - 2026-12-27: A message holds a `data-file` part with the file's ID, and the server fills in the rest from D1. The
   content is added only when the model is called.
 - 2026-12-27: A row in `files` exists before its objects in R2, and goes after them, so no object is ever untracked.
@@ -77,7 +82,6 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
   check it on the deployed site. Merging does not deploy; the workflow is started by hand.
 - 2026-12-27: The address is `chat-staging.mailuan-aus.workers.dev`, because the owner does not want to buy a domain now.
   Protect it with a self-hosted Access application. The Worker's own "Access" tab blocks WebSockets.
-- 2026-12-27: The owner allowed M2 to start before M1 passed on a deployed site. This was a one-time exception.
 - 2026-12-27: `conversations.user_id` has no foreign key: a cascade would skip clearing the Durable Object.
 - 2026-12-27: Untitled chats show "New chat". Do not use the first message as the title: rule 1 keeps its text out of D1.
 - 2026-12-26: Reload, reconnect and other tabs all use one path: ask the server for the running answer and replay it
@@ -85,7 +89,6 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-26: `Chat` from @ai-sdk/vue is used as CLAUDE.md says, although 4.0.210 marks it deprecated for `useChat`.
 - 2026-12-26: pnpm everywhere, including Docker, as CLAUDE.md says. The version comes only
   from packageManager in package.json. This replaces the earlier switch to npm.
-- 2026-12-26: Keep e2e assertions aligned with the current chat entry flow (`Start New Chat`) instead of expecting composer controls on `/`.
 - 2026-12-26: The admin site is a separate app on its own hostname, so its API needs
   no public address.
 - 2026-12-26: Claude reviews pull requests in its own workflow, claude-code-review.yml,

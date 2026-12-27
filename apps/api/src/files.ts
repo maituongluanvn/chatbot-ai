@@ -7,6 +7,7 @@ import {
 } from "@chatbot-ai/shared/schemas";
 import { and, eq, exists, inArray, isNull, lt, ne, type SQL } from "drizzle-orm";
 import { detectType } from "./file-type";
+import { PRIVATE_CALL } from "./models";
 import { type Db, fileLimits, loadModels } from "./resolve-model";
 import type { Env } from "./types";
 
@@ -77,7 +78,7 @@ async function extractPdfText(env: Env, name: string, bytes: Uint8Array): Promis
   const result = await env.AI.toMarkdown(
     { name: "document.pdf", blob: new Blob([bytes], { type: "application/pdf" }) },
     {
-      gateway: { id: env.AI_GATEWAY_ID },
+      gateway: { id: env.AI_GATEWAY_ID, ...PRIVATE_CALL },
       // Describing the pictures in a PDF would call a billed model for each of them.
       conversionOptions: { pdf: { metadata: false, images: { convert: false } } },
     },

@@ -7,9 +7,9 @@ import type {
   UpdateModel,
   UpdateSettings,
 } from "@chatbot-ai/shared/admin";
-import { streamText } from "ai";
 import { desc, eq, lt } from "drizzle-orm";
-import { describeError, getModel } from "./models";
+import type { getModel } from "./models";
+import { probeModel } from "./probe-model";
 import {
   type Db,
   fileLimits,
@@ -17,8 +17,10 @@ import {
   loadModels,
   type ModelRow,
   makesLoop,
+  type SettingValues,
 } from "./resolve-model";
 import type { Env } from "./types";
+import { usageLimits } from "./usage";
 
 /** A change that the rules do not allow. The message is written for the admin. */
 export class AdminRuleError extends Error {
@@ -34,10 +36,6 @@ export class AdminRuleError extends Error {
 const notFound = () => new AdminRuleError("This model does not exist.", 404);
 const changedMeanwhile = () =>
   new AdminRuleError("Someone else changed this at the same time. Reload and try again.");
-
-const TEST_TIMEOUT_MS = 30_000;
-// Enough for a model that reasons before it answers.
-const TEST_OUTPUT_TOKENS = 1024;
 
 const toAdminModel = (row: ModelRow, defaultModelId?: string): AdminModel => ({
   ...row,
@@ -58,10 +56,12 @@ interface Change {
  * rule, because D1 has no transaction around a check and a write. When it matches
  * nothing, no audit row is written either, and this returns false.
  */
-async function writeWithAudit(
+export async function writeWithAudit(
   { DB }: Pick<Env, "DB">,
   write: D1PreparedStatement,
   { actor, action, target, before, after }: Change,
+  /** Run after it in the same batch, also when the write matched nothing. */
+  more: D1PreparedStatement[] = [],
 ): Promise<boolean> {
   const [result] = await DB.batch([
     write,
@@ -76,6 +76,7 @@ async function writeWithAudit(
       JSON.stringify(after ?? null),
       Date.now(),
     ),
+    ...more,
   ]);
   return result.meta.changes > 0;
 }
@@ -217,36 +218,18 @@ export async function testModel(
   env: Env,
   actor: string,
   id: string,
-  createModel: typeof getModel = getModel,
+  createModel?: typeof getModel,
 ): Promise<AdminModel> {
   const model = await findModel(db, id);
   if (!model) throw notFound();
 
-  const startedAt = Date.now();
-  let failure: string | null = null;
-  try {
-    const result = streamText({
-      model: createModel(env, model),
-      prompt: "Reply with one short word.",
-      maxOutputTokens: Math.min(TEST_OUTPUT_TOKENS, model.maxOutputTokens),
-      maxRetries: 0,
-      abortSignal: AbortSignal.timeout(TEST_TIMEOUT_MS),
-      onError: ({ error }) => {
-        failure = describeError(error);
-      },
-    });
-    let text = "";
-    for await (const delta of result.textStream) text += delta;
-    if (!text.trim()) failure ??= "The model sent no text";
-  } catch (error) {
-    failure ??= describeError(error);
-  }
-  const latencyMs = Date.now() - startedAt;
+  const { startedAt, latencyMs, failure } = await probeModel(env, model, createModel);
   const health = failure === null ? "ok" : "failed";
 
   // "IS" also matches null. The result counts only for the effort that was tested.
   const write = env.DB.prepare(
-    `UPDATE models SET health = ?, last_tested_at = ?, last_latency_ms = ?, last_error = ?
+    `UPDATE models SET health = ?, last_tested_at = ?, last_latency_ms = ?, last_error = ?,
+       failures = 0
      WHERE id = ? AND reasoning_effort IS ?`,
   ).bind(health, startedAt, latencyMs, failure, id, model.reasoningEffort);
   const change = {
@@ -260,15 +243,33 @@ export async function testModel(
   return getAdminModel(db, id);
 }
 
-export async function getSettings(db: Db): Promise<AdminSettings> {
+export async function getSettings(
+  db: Db,
+  env: Pick<Env, "ALERT_WEBHOOK_URL">,
+): Promise<AdminSettings> {
   const { settings } = await loadModels(db);
   return {
     defaultModelId: settings.default_model_id ?? "",
     titleModelId: settings.title_model_id || null,
     systemPrompt: settings.system_prompt ?? "",
     ...fileLimits(settings),
+    ...usageLimits(settings),
+    hasAlertWebhook: Boolean(env.ALERT_WEBHOOK_URL),
   };
 }
+
+const SETTING_KEYS = {
+  defaultModelId: "default_model_id",
+  titleModelId: "title_model_id",
+  systemPrompt: "system_prompt",
+  maxFileMb: "max_file_mb",
+  maxFilesPerMessage: "max_files_per_message",
+  userDailyMessages: "user_daily_messages",
+  userDailyTokens: "user_daily_tokens",
+  siteDailyCostUsd: "site_daily_cost_usd",
+} as const satisfies Partial<Record<keyof AdminSettings, keyof SettingValues>>;
+
+const toText = (value: string | number | null) => (value === null ? null : String(value));
 
 export async function updateSettings(
   db: Db,
@@ -276,32 +277,14 @@ export async function updateSettings(
   actor: string,
   input: UpdateSettings,
 ): Promise<AdminSettings> {
-  const before = await getSettings(db);
-  const [key, value, previous, modelId] =
-    "defaultModelId" in input
-      ? ([
-          "default_model_id",
-          input.defaultModelId,
-          before.defaultModelId,
-          input.defaultModelId,
-        ] as const)
-      : "titleModelId" in input
-        ? ([
-            "title_model_id",
-            input.titleModelId ?? "",
-            before.titleModelId,
-            input.titleModelId,
-          ] as const)
-        : "systemPrompt" in input
-          ? (["system_prompt", input.systemPrompt, before.systemPrompt, null] as const)
-          : "maxFileMb" in input
-            ? (["max_file_mb", `${input.maxFileMb}`, `${before.maxFileMb}`, null] as const)
-            : ([
-                "max_files_per_message",
-                `${input.maxFilesPerMessage}`,
-                `${before.maxFilesPerMessage}`,
-                null,
-              ] as const);
+  const [name, given] = Object.entries(input)[0] as [
+    keyof typeof SETTING_KEYS,
+    string | number | null,
+  ];
+  const key = SETTING_KEYS[name];
+  const previous = toText((await getSettings(db, env))[name]);
+  const value = toText(given) ?? "";
+  const modelId = name === "defaultModelId" || name === "titleModelId" ? given : null;
 
   const write = env.DB.prepare(
     `INSERT INTO settings (key, value, updated_by, updated_at)
@@ -320,7 +303,7 @@ export async function updateSettings(
   if (!(await writeWithAudit(env, write, change))) {
     throw new AdminRuleError("Choose a model that is enabled.");
   }
-  return getSettings(db);
+  return getSettings(db, env);
 }
 
 /** Newest first. */

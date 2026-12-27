@@ -136,3 +136,74 @@ test("an image stops at a model that cannot read it, which offers one that can",
     .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
     .toBe(1);
 });
+
+const patchUser = async (page: Page, search: string, change: Record<string, unknown>) => {
+  const list = await page.request.get(`${adminUrl}/api/admin/users?search=${search}`);
+  const [user] = (await list.json()).users;
+  const response = await page.request.patch(`${adminUrl}/api/admin/users/${user.id}`, {
+    headers: { Origin: adminUrl },
+    data: change,
+  });
+  expect(response.ok()).toBe(true);
+};
+
+test("a user at their limit keeps their message, and can send after the limit is raised", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await ask(page, "first");
+  const session = await (await page.request.get("/api/auth/get-session")).json();
+  const email = session.user.email as string;
+
+  const admin = await context.newPage();
+  await signInAsAdmin(admin);
+  await admin.getByRole("link", { name: "Users" }).click();
+  await admin.getByRole("searchbox", { name: "Search users" }).fill(email);
+  await admin.getByRole("button", { name: "Search", exact: true }).click();
+  const row = admin.getByRole("main").getByRole("listitem");
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText(/^1 message,/)).toBeVisible();
+  await row.getByRole("button", { name: "Limits" }).click();
+  await admin.getByLabel("Messages a day").fill("1");
+  await admin.getByRole("button", { name: "Save" }).click();
+  await expect(row.getByText(/^1 message of 1,/)).toBeVisible();
+
+  const composer = page.getByRole("textbox", { name: "Message" });
+  await composer.fill("one too many");
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("You have reached your limit for today.")).toBeVisible();
+  await expect(composer).toHaveValue("one too many");
+
+  await patchUser(admin, encodeURIComponent(email), { dailyMessages: null, dailyTokens: null });
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText("Mock response to: one too many")).toBeVisible();
+});
+
+test("the usage page shows the messages of today by day, model and user", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "Usage" }).click();
+  await expect(page.getByRole("heading", { name: "By model" })).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "GPT-OSS 120B" })).toBeVisible();
+
+  const chart = page.getByRole("slider", { name: "Messages, by day" });
+  await chart.focus();
+  await expect(chart).toHaveAttribute("aria-valuetext", /: [1-9][\d,]* messages?$/);
+  await page.getByText("Show every day as a table").click();
+  await expect(page.getByRole("row")).toHaveCount(31);
+  await page.getByRole("combobox", { name: "Time range" }).selectOption("7");
+  await expect(page.getByRole("row")).toHaveCount(8);
+});
+
+test("the settings page saves a limit", async ({ page }) => {
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "Settings" }).click();
+  const limit = page.getByRole("spinbutton", { name: "Messages for each user a day" });
+  const next = (await limit.inputValue()) === "101" ? "100" : "101";
+  await limit.fill(next);
+  await page.getByRole("button", { name: "Save: Messages for each user a day" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await expect(limit).toHaveValue(next);
+});

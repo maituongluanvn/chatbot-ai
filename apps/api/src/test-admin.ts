@@ -14,6 +14,10 @@ export async function resetModels() {
       "INSERT INTO settings (key, value, updated_at) VALUES ('default_model_id', 'gpt-oss-120b', 1)",
       "DELETE FROM admin_audit",
       "DELETE FROM rate_limit",
+      "DELETE FROM usage_events",
+      "DELETE FROM usage_daily",
+      "DELETE FROM user_quotas",
+      "UPDATE models SET failures = 0, last_error = NULL",
     ].map((sql) => env.DB.prepare(sql)),
   );
 }

@@ -1,6 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { jwtVerify, SignJWT } from "jose";
 import { getSecret } from "./auth";
+import { isWithinRate } from "./rate-limit";
 import type { Env } from "./types";
 
 /** The one account of the admin site. It is separate from the chat app's users. */
@@ -68,23 +69,8 @@ export async function isAdminSession(
 const attemptKey = (address: string) => `admin-login:${address}`;
 
 /** Counts this attempt before the password is checked, so that parallel guesses count too. */
-export async function mayTryLogin(
-  { DB }: Pick<Env, "DB">,
-  address: string,
-  now = Date.now(),
-): Promise<boolean> {
-  const key = attemptKey(address);
-  const row = await DB.prepare(
-    `INSERT INTO rate_limit (id, key, count, last_request) VALUES (?1, ?1, 1, ?2)
-     ON CONFLICT (key) DO UPDATE SET
-       count = CASE WHEN last_request <= ?3 THEN 1 ELSE count + 1 END,
-       last_request = CASE WHEN last_request <= ?3 THEN ?2 ELSE last_request END
-     RETURNING count`,
-  )
-    .bind(key, now, now - LOGIN_WINDOW_MS)
-    .first<{ count: number }>();
-  return row !== null && row.count <= MAX_LOGIN_ATTEMPTS;
-}
+export const mayTryLogin = (env: Pick<Env, "DB">, address: string, now = Date.now()) =>
+  isWithinRate(env, attemptKey(address), MAX_LOGIN_ATTEMPTS, LOGIN_WINDOW_MS, now);
 
 export const clearLoginAttempts = ({ DB }: Pick<Env, "DB">, address: string) =>
   DB.prepare("DELETE FROM rate_limit WHERE key = ?").bind(attemptKey(address)).run();

@@ -12,6 +12,7 @@ import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { verifyAccessJwt } from "./access";
+import { sendAlert } from "./alerts";
 import { createAuth, getAppOrigin, isBanned } from "./auth";
 import {
   createConversation,
@@ -24,15 +25,19 @@ import {
   updateConversation,
 } from "./conversations";
 import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFile } from "./files";
+import { checkModels } from "./health";
+import { log } from "./log";
+import { clearOldRates, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
+import { cleanUsage } from "./usage";
 
 export { AdminApi } from "./admin-api";
 export { ChatAgent } from "./chat-agent";
 
 interface AppEnv {
   Bindings: Env;
-  Variables: { db: DrizzleD1Database<typeof schema>; userId: string };
+  Variables: { db: DrizzleD1Database<typeof schema>; userId: string; requestId: string };
 }
 
 const app = new Hono<AppEnv>();
@@ -44,13 +49,21 @@ const readJson = (c: Context<AppEnv>): Promise<unknown> => c.req.json().catch(()
 
 app.onError((error, c) => {
   // Database errors can carry the query's values, so log only the name.
-  console.error("request.failed", { path: routePath(c), error: error.name });
+  log.error("request.failed", {
+    requestId: c.var.requestId,
+    path: routePath(c),
+    error: error.name,
+  });
   return c.json({ error: "Internal server error" }, 500);
 });
 
 app.use(async (c, next) => {
+  // Cloudflare sets Cf-Ray itself, so a browser cannot choose it.
+  c.set("requestId", c.req.header("Cf-Ray") ?? crypto.randomUUID());
   c.set("db", drizzle(c.env.DB, { schema }));
   await next();
+  // The response of a WebSocket upgrade cannot be changed.
+  if (!c.res.webSocket) c.header("X-Request-Id", c.var.requestId);
 });
 
 // Cloudflare Access, until the public launch. A deploy without its settings stays closed.
@@ -140,7 +153,8 @@ app.delete("/api/conversations/:id", async (c) => {
     await finishDelete(db, c.env, id);
   } catch (error) {
     // Already gone for the user. The scheduled job clears what is left.
-    console.error("conversation.delete.failed", {
+    log.error("conversation.delete.failed", {
+      requestId: c.var.requestId,
       conversationId: id,
       error: error instanceof Error ? error.name : typeof error,
     });
@@ -155,6 +169,9 @@ app.post("/api/conversations/:id/files", async (c) => {
   const conversationId = c.req.param("id");
   // Before the body is read, so nobody can make the Worker work for a chat that is not theirs.
   if (!(await isOwner(db, userId, conversationId))) return notFound(c);
+  if (!(await mayUpload(c.env, userId))) {
+    return c.json({ error: "Too many files in a short time. Wait a minute and try again." }, 429);
+  }
   try {
     const owner = { userId, conversationId };
     const file = await saveFile(db, c.env, owner, query.data.name, c.req.raw.body);
@@ -193,8 +210,12 @@ app.get("/api/models", requireUser, async (c) => {
 
 // The chat itself: the WebSocket and the saved messages of one conversation's ChatAgent.
 app.all("/agents/*", requireUser, async (c) => {
-  const authorize = async (_request: Request, { name }: { name: string }) => {
+  const authorize = async (request: Request, { name }: { name: string }) => {
     if (!(await isOwner(c.var.db, c.var.userId, name))) return notFound(c);
+    // The agent logs the same ID.
+    const headers = new Headers(request.headers);
+    headers.set("X-Request-Id", c.var.requestId);
+    return new Request(request, { headers });
   };
   const response = await routeAgentRequest(c.req.raw, c.env, {
     onBeforeConnect: authorize,
@@ -206,15 +227,32 @@ app.all("/agents/*", requireUser, async (c) => {
 /** The daily schedule in wrangler.jsonc. */
 const DAILY = "17 3 * * *";
 
+/** One after the other, and a job that fails does not stop the next. */
+async function runDaily(env: Env, db: AppEnv["Variables"]["db"]): Promise<void> {
+  const jobs = {
+    "files.unsent.removed": async () => ({ count: await removeUnsentFiles(db, env) }),
+    "usage.cleaned": () => cleanUsage(env),
+    "rates.cleaned": async () => ({ count: (await clearOldRates(env)).meta.changes }),
+    "models.checked": () => checkModels(db, env),
+  };
+  const failed: string[] = [];
+  for (const [event, job] of Object.entries(jobs)) {
+    try {
+      log.info(event, await job());
+    } catch (error) {
+      failed.push(event);
+      log.error("job.failed", { job: event, error: error instanceof Error ? error.name : "" });
+    }
+  }
+  if (failed.length > 0) await sendAlert(env, `A daily job failed: ${failed.join(", ")}.`);
+}
+
 export default {
   fetch: app.fetch,
   async scheduled({ cron }, env) {
     const db = drizzle(env.DB, { schema });
-    if (cron === DAILY) {
-      console.info("files.unsent.removed", { count: await removeUnsentFiles(db, env) });
-      return;
-    }
+    if (cron === DAILY) return runDaily(env, db);
     const result = await retryDeletes(db, env);
-    if (result.finished || result.failed) console.info("conversation.delete.retried", result);
+    if (result.finished || result.failed) log.info("conversation.delete.retried", result);
   },
 } satisfies ExportedHandler<Env>;

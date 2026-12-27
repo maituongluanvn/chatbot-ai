@@ -10,7 +10,7 @@ import { useOnline } from "../lib/use-online";
 import { useStickToBottom } from "../lib/use-stick-to-bottom";
 
 const props = defineProps<{ id: string }>();
-const { messages, status, error, isReconnecting, title, send, edit, regenerate, stop } =
+const { messages, status, error, isReconnecting, unsent, title, send, edit, regenerate, stop } =
   useConversation(() => props.id);
 const { touch, applyTitle } = useConversations();
 const isOnline = useOnline();
@@ -159,6 +159,7 @@ const tryAgain = () => {
           :has-images="hasImages"
           :is-answering="isAnswering"
           :can-send="canSend"
+          :unsent="unsent"
           :send="(text, files) => sent(send(text, files))"
           @stop="stop"
         />

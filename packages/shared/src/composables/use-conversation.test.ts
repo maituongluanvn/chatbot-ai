@@ -194,6 +194,7 @@ describe("useConversation", () => {
     socket.end(await requestId(socket), "The message was not accepted.");
     await vi.waitFor(() => expect(texts(chat)).toEqual(["One", "First", "Two", "Second"]));
     expect(chat.error.value).toBe("The message was not accepted.");
+    expect(chat.unsent.value).toBeNull();
   });
 
   const file = {
@@ -221,10 +222,14 @@ describe("useConversation", () => {
   it("takes back a message that the server refuses", async () => {
     const chat = await open();
     const [socket] = FakeSocket.open();
-    expect(chat.send("", [file])).toBe(true);
+    expect(chat.send("What is it?", [file])).toBe(true);
     socket.end(await requestId(socket), "This model cannot read images.");
     await vi.waitFor(() => expect(chat.messages.value).toEqual([]));
     expect(chat.error.value).toBe("This model cannot read images.");
+    expect(chat.unsent.value).toEqual({ text: "What is it?", files: [file] });
+
+    expect(chat.send("Hello")).toBe(true);
+    expect(chat.unsent.value).toBeNull();
   });
 
   it("changes nothing while an answer is written", async () => {

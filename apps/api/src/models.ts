@@ -107,6 +107,25 @@ export const describeError = (error: unknown): string => {
   return [error.name, status, typeof code === "number" && `code ${code}`].filter(Boolean).join(" ");
 };
 
+/** The HTTP status that a model call failed with. */
+export const statusOf = (error: unknown): number | undefined => {
+  if (RetryError.isInstance(error)) return statusOf(error.lastError);
+  return APICallError.isInstance(error) ? error.statusCode : undefined;
+};
+
+/** What the user reads when an answer fails. */
+export const explainFailure = (error: unknown): string => {
+  const status = statusOf(error);
+  if (status === 429) return "The model is busy. Please try again in a few minutes.";
+  if (status !== undefined && (status >= 500 || [401, 403, 404, 410].includes(status))) {
+    return "This model is not available now. Choose another model, or try again later.";
+  }
+  return "The model could not answer. Please try again.";
+};
+
+/** Cloudflare must keep no copy of a prompt or an answer, and a chat is never cached. */
+export const PRIVATE_CALL = { collectLog: false, skipCache: true } as const;
+
 /** The fallbacks are tried in order, only while there is no output yet. */
 export function getModel(
   env: ModelEnv,
@@ -138,7 +157,7 @@ function getProvider(env: ModelEnv): ReturnType<typeof createAI> | null {
   if (env.ENVIRONMENT !== "local") {
     if (!AI) throw new ModelSetupError("The AI binding is missing");
     if (!AI_GATEWAY_ID) throw new ModelSetupError("AI_GATEWAY_ID is missing");
-    return createAI({ binding: AI, id: AI_GATEWAY_ID });
+    return createAI({ binding: AI, id: AI_GATEWAY_ID, ...PRIVATE_CALL });
   }
 
   const credentials = { AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID };
@@ -150,5 +169,10 @@ function getProvider(env: ModelEnv): ReturnType<typeof createAI> | null {
   if (!AI_ACCOUNT_ID || !AI_API_TOKEN || !AI_GATEWAY_ID) {
     throw new ModelSetupError(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
   }
-  return createAI({ accountId: AI_ACCOUNT_ID, apiToken: AI_API_TOKEN, id: AI_GATEWAY_ID });
+  return createAI({
+    accountId: AI_ACCOUNT_ID,
+    apiToken: AI_API_TOKEN,
+    id: AI_GATEWAY_ID,
+    ...PRIVATE_CALL,
+  });
 }

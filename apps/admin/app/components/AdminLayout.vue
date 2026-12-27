@@ -6,6 +6,8 @@ import { signOut } from "../lib/api";
 
 const pages = [
   { to: "/models", label: "Models" },
+  { to: "/usage", label: "Usage" },
+  { to: "/users", label: "Users" },
   { to: "/settings", label: "Settings" },
   { to: "/audit", label: "Audit" },
 ];
