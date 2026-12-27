@@ -2,7 +2,8 @@
   "extends": "@chatbot-ai/config/tsconfig",
   "compilerOptions": {
     "lib": ["ES2023"],
+    "allowImportingTsExtensions": true,
     "types": ["@cloudflare/workers-types", "@cloudflare/vitest-plugin/types"]
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "scripts", "vitest.config.ts"]
 }

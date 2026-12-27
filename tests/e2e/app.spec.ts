@@ -1,30 +1,27 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./signed-in";
+
+const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
 
 test.describe("Chat and Admin apps", () => {
-  test("chat app loads and displays model info", async ({ page }) => {
-    await page.goto("http://localhost:5173");
-    await expect(page.getByRole("heading", { name: "Chat", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Model Information" })).toBeVisible();
-    // Wait for health check to complete
-    await expect(page.getByText("Status: ok")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText("Database: connected")).toBeVisible();
+  test("the API is healthy", async ({ request }) => {
+    const response = await request.get("/api/health");
+    expect(await response.json()).toMatchObject({ status: "ok", database: "connected" });
   });
 
   test("chat app shows chat entry point", async ({ page }) => {
-    await page.goto("http://localhost:5173");
-    const button = page.getByRole("button", { name: "Start New Chat" });
-    await expect(button).toBeVisible();
-    await expect(button).toBeEnabled();
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: "Start New Chat" })).toBeEnabled();
   });
 
   test("admin app loads", async ({ page }) => {
-    await page.goto("http://localhost:5174");
+    await page.goto(adminUrl);
     await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
     await expect(page.getByRole("heading", { name: "Admin Dashboard" })).toBeVisible();
   });
 
-  test("admin path on public hostname returns 404", async ({ request }) => {
-    const response = await request.get("http://localhost:8787/api/admin/models");
-    expect(response.status()).toBe(404);
+  test("admin paths on the public hostname return 404", async ({ request }) => {
+    for (const path of ["/api/admin/models", "/api/auth/admin/list-users"]) {
+      expect((await request.get(path)).status()).toBe(404);
+    }
   });
 });

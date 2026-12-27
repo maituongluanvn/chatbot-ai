@@ -1,4 +1,4 @@
-import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
+import { LOCAL_AUTH_SECRET } from "./local-auth-secret.ts";
 
 const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
 

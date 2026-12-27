@@ -1,4 +1,4 @@
-import { expect, type Page, test } from "@playwright/test";
+import { expect, type Page, test } from "./signed-in";
 
 // The mock model repeats the prompt at about 20 ms a word, so this takes a few seconds.
 const LONG_TEXT = Array.from({ length: 200 }, (_, index) => `word${index}`).join(" ");

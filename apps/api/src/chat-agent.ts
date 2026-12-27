@@ -60,6 +60,10 @@ export class ChatAgent extends AIChatAgent<Env> {
     await this.destroy();
   }
 
+  countMessages(): number {
+    return this.messages.length;
+  }
+
   private reject(connection: Connection, requestId: string) {
     const frame: OutgoingMessage = {
       type: MessageType.CF_AGENT_USE_CHAT_RESPONSE,

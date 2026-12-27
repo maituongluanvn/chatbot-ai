@@ -48,6 +48,31 @@ Restart the dev servers after you change these (`docker compose restart dev` wit
 then use a real model and are billed to that account. Clear them and restart before
 `pnpm run e2e`, which must run on the mock.
 
+### Signing in locally
+
+With an empty `.env` there is no Google or GitHub app to sign in with. Add a signed-in user to the
+local database instead:
+
+```bash
+docker compose exec dev pnpm --filter api run db:seed-sessions
+```
+
+It prints a cookie, `better-auth.session_token=...`. Add it for `http://localhost:5173` in the
+browser's developer tools (Application, then Cookies) and reload.
+
+To use real sign-in, create an OAuth app, set its ID and secret in `.env`, and restart. The redirect
+URLs are `http://localhost:5173/api/auth/callback/google` and `.../callback/github`.
+
+### The first admin
+
+After that person has signed in once:
+
+```bash
+pnpm --filter api run make-admin someone@example.com staging
+```
+
+It works only while there is no admin. Use `local` (run it in the container) or `production` as needed.
+
 ### Available Commands
 
 ```bash
@@ -76,6 +101,12 @@ pnpm run dev        # Start development servers
 ```bash
 pnpm run deploy:staging
 ```
+
+Before the first deploy of an environment, set `APP_ORIGIN` in `apps/api/wrangler.jsonc` to the chat
+app's address and add these secrets with `wrangler secret put <name> --env staging` in `apps/api`:
+`BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. The OAuth redirect URLs are
+`<APP_ORIGIN>/api/auth/callback/google` and `<APP_ORIGIN>/api/auth/callback/github`.
 
 ### Production
 

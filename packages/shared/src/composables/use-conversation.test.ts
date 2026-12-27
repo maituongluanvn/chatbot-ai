@@ -228,10 +228,14 @@ describe("useConversation", () => {
     expect(FakeSocket.open()).toEqual([]);
   });
 
-  it("reports a conversation that does not exist, and stops trying", async () => {
-    httpStatus = 404;
+  it.each([
+    [404, "not-found"],
+    [401, "signed-out"],
+    [403, "signed-out"],
+  ])("stops trying when the server answers %i", async (status, expected) => {
+    httpStatus = status;
     const chat = await open();
-    expect(chat.status.value).toBe("not-found");
+    expect(chat.status.value).toBe(expected);
     expect(FakeSocket.open()).toEqual([]);
     expect(chat.send("Hello")).toBe(false);
   });

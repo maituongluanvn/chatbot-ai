@@ -4,8 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm run db:migrate:local && wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8787 $([ -f ../../.env ] && echo --env-file ../../.env)",
+    "dev": "pnpm run db:migrate:local && wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8787 --var CHAT_PORT:${CHAT_PORT:-5173} --var APP_ORIGIN:${APP_ORIGIN:-} $([ -f ../../.env ] && echo --env-file ../../.env)",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --env local --force",
+    "db:seed-sessions": "node scripts/seed-sessions.ts",
+    "make-admin": "node scripts/make-admin.ts",
     "auth:generate": "pnpm dlx auth@1.7.32 generate --config src/auth.cli.ts --adapter drizzle --dialect sqlite --output ../../packages/db/src/auth-schema.ts --yes",
     "typecheck": "tsc",
     "lint": "biome check .",

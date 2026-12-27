@@ -102,9 +102,15 @@ export async function markDeleted(db: Db, userId: string, id: string): Promise<b
 
 /** Only for a conversation already marked as deleted. Safe to repeat. */
 export async function finishDelete(db: Db, env: Env, id: string): Promise<void> {
-  // Any error keeps the row, so the scheduled job tries again.
   const agent = await getAgentByName(env.ChatAgent, id);
-  await agent.clearStorage();
+  try {
+    await agent.clearStorage();
+  } catch (error) {
+    // The agent stops itself when it is done, and that can cut off its reply. Ask the next
+    // instance. If messages are left, keep the row, so the scheduled job tries again.
+    const restarted = await getAgentByName(env.ChatAgent, id);
+    if ((await restarted.countMessages()) > 0) throw error;
+  }
   await db.delete(conversations).where(eq(conversations.id, id));
 }
 

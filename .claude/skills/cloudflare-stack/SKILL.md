@@ -37,6 +37,9 @@ something here does not match what you see, then correct this file.
 - `agents/chat` and the `MessageType` enum import Node modules. In browser code, import
   only their types, as `chat-session.ts` does.
 
+- `destroy()` stops the agent, which can reject the RPC call that asked for it with "destroyed" (agents 0.38). It
+  happens with an idle agent in `wrangler dev`, not in Vitest. `finishDelete` asks a new instance what is left.
+
 ## Access
 
 - Use hostname-based Access applications. Worker-level Access answers WebSocket upgrades
@@ -49,6 +52,8 @@ something here does not match what you see, then correct this file.
 
 - D1 has no interactive transactions. Use `batch()`.
 - A query takes at most 100 bound parameters. Split large inserts and `IN` lists.
+- Better Auth checks a ban only when it creates a session, and its admin plugin serves `/api/auth/admin/*` on whichever
+  app mounts the handler. `apps/api/src/index.ts` checks the ban on each request and hides those routes (rule 13).
 - Generate the auth schema with `npx auth generate`, not `@better-auth/cli`.
 
 ## Local development and Docker

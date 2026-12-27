@@ -205,6 +205,34 @@ describe("deleting a conversation", () => {
     expect(await findRow(kept)).not.toBeNull();
   });
 
+  it("is done when the agent stops before it can reply, but only if its messages are gone", async () => {
+    /** Replaces the agent's own shutdown, then deletes the conversation. */
+    const removeWith = async (clears: boolean) => {
+      const id = await createConversation("alice");
+      await ask(id);
+      await runInDurableObject(env.ChatAgent.get(env.ChatAgent.idFromName(id)), (agent, ctx) => {
+        agent.destroy = async () => {
+          if (clears) {
+            await ctx.storage.deleteAll();
+            await ctx.storage.sync();
+          }
+          ctx.abort("destroyed");
+        };
+      });
+      expect((await remove(id, "alice")).status).toBe(204);
+      return id;
+    };
+
+    expect(await findRow(await removeWith(true))).toBeNull();
+
+    const unfinished = await removeWith(false);
+    expect(await findRow(unfinished)).toMatchObject({ deleted_at: expect.any(Number) });
+    expect(await hasStoredText(unfinished)).toBe(true);
+    await retryDeletes(db, env, Date.now() + 120_000);
+    expect(await findRow(unfinished)).toBeNull();
+    expect(await hasStoredText(unfinished)).toBe(false);
+  });
+
   it("leaves nothing behind when an answer is still being written", async () => {
     const id = await createConversation("alice");
     const tab = await openTab(id);

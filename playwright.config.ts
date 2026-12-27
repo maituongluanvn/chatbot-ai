@@ -12,15 +12,18 @@ if (existsSync(".env")) {
   }
 }
 
+const chatUrl = `http://localhost:${process.env.CHAT_PORT || 5173}`;
+
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalSetup: "./tests/e2e/global-setup.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   workers: process.env.CI ? 1 : 4,
   reporter: "html",
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: chatUrl,
     trace: "on-first-retry",
   },
 
@@ -33,7 +36,7 @@ export default defineConfig({
 
   webServer: {
     command: "docker compose up --build",
-    url: "http://localhost:5173/api/health",
+    url: `${chatUrl}/api/health`,
     timeout: 300000,
     reuseExistingServer: true,
   },
