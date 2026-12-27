@@ -4,11 +4,10 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
-    "binding": "ASSETS",
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    // The Worker checks Access before it serves any file.
-    "run_worker_first": true
+    // The files are public, because they include the login page. AdminApi guards the data.
+    "run_worker_first": ["/api/*"]
   },
   "env": {
     "local": {
@@ -19,10 +18,7 @@
           "service": "api-local",
           "entrypoint": "AdminApi"
         }
-      ],
-      "vars": {
-        "ENVIRONMENT": "local"
-      }
+      ]
     },
     "production": {
       "name": "admin-production",
@@ -34,13 +30,7 @@
           "service": "chat-staging",
           "entrypoint": "AdminApi"
         }
-      ],
-      "vars": {
-        "ENVIRONMENT": "production",
-        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
-        // The same value as in apps/api, which checks the token again.
-        "ADMIN_POLICY_AUD": "595a54314812cace2e9656a7482f475a7213f2cabc6d1c5a302dbeda42d40d81"
-      }
+      ]
     }
   }
 }

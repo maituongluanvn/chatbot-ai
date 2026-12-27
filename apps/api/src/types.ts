@@ -14,7 +14,8 @@ export interface Env {
   AI_API_TOKEN?: string;
   TEAM_DOMAIN?: string;
   CHAT_POLICY_AUD?: string;
-  ADMIN_POLICY_AUD?: string;
+  /** The admin site's password. A deployed Worker refuses a short one. */
+  ADMIN_PASSWORD?: string;
   /** The chat app's public origin, such as https://chat.example.com. */
   APP_ORIGIN?: string;
   /** The admin app's public origin. */

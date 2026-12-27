@@ -1,6 +1,6 @@
-import { verifyAccessJwt } from "@chatbot-ai/shared/access";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { verifyAccessJwt } from "./access";
 
 const config = { teamDomain: "team.example", audience: "chat" };
 

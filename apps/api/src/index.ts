@@ -1,5 +1,4 @@
 import { schema } from "@chatbot-ai/db/schema";
-import { verifyAccessJwt } from "@chatbot-ai/shared/access";
 import {
   ConversationListQuerySchema,
   CreateConversationSchema,
@@ -11,6 +10,7 @@ import { type DrizzleD1Database, drizzle } from "drizzle-orm/d1";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
+import { verifyAccessJwt } from "./access";
 import { createAuth, getAppOrigin, isBanned } from "./auth";
 import {
   createConversation,

@@ -2,14 +2,14 @@ import { schema } from "@chatbot-ai/db/schema";
 import type { AdminModel, AuditPage } from "@chatbot-ai/shared/admin";
 import { MockLanguageModelV4 } from "ai/test";
 import { drizzle } from "drizzle-orm/d1";
-import { exportJWK, generateKeyPair, SignJWT } from "jose";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { SignJWT } from "jose";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "./admin-api";
 import { testModel } from "./admin-models";
-import { LOCAL_ADMIN } from "./local-admin";
+import { ADMIN_USERNAME, createAdminSession } from "./admin-session";
 import { getMockModel } from "./models";
 import { ADMIN_ORIGIN, callAdmin, resetModels } from "./test-admin";
-import { env, fetchWorker, request } from "./test-chat";
+import { env, fetchWorker, request, signIn } from "./test-chat";
 import type { Env } from "./types";
 
 const db = drizzle(env.DB, { schema });
@@ -22,6 +22,7 @@ const ROUTES = [
   ["GET", "/settings"],
   ["PATCH", "/settings"],
   ["GET", "/audit"],
+  ["GET", "/nothing-here"],
 ] as const;
 
 const getModelRow = async (id: string) => {
@@ -32,104 +33,147 @@ const audit = async () => (await (await callAdmin("/audit")).json<AuditPage>()).
 
 beforeEach(resetModels);
 
-describe("who may use AdminApi when deployed", () => {
+describe("signing in to AdminApi", () => {
+  const PASSWORD = "a-long-enough-password";
+  const ORIGIN = "https://admin.example";
   const deployed: Env = {
     ...env,
     ENVIRONMENT: "production",
-    TEAM_DOMAIN: "team.example",
-    ADMIN_POLICY_AUD: "admin",
-    ADMIN_ORIGIN: "https://admin.example",
+    ADMIN_ORIGIN: ORIGIN,
+    ADMIN_PASSWORD: PASSWORD,
+    BETTER_AUTH_SECRET: "a-secret-of-the-deployed-worker",
   };
-  let keys: Awaited<ReturnType<typeof generateKeyPair>>;
 
-  const token = (claims: Record<string, unknown>, audience = "admin") =>
-    new SignJWT(claims)
-      .setProtectedHeader({ alg: "RS256", kid: "k" })
-      .setIssuer("https://team.example")
-      .setAudience(audience)
-      .setExpirationTime("1h")
-      .sign(keys.privateKey);
-
-  const call = (method: string, path: string, jwt?: string, workerEnv = deployed) =>
+  const call = (
+    method: string,
+    path: string,
+    { cookie = "", body = {}, origin = ORIGIN, ip = "192.0.2.1", workerEnv = deployed } = {},
+  ) =>
     adminApp.request(
-      `https://admin.example/api/admin${path}`,
+      `${ORIGIN}/api/admin${path}`,
       {
         method,
-        headers: {
-          Origin: "https://admin.example",
-          ...(jwt && { "Cf-Access-Jwt-Assertion": jwt }),
-        },
-        ...(method !== "GET" && { body: "{}" }),
+        headers: { Origin: origin, Cookie: cookie, "CF-Connecting-IP": ip },
+        ...(method !== "GET" && { body: JSON.stringify(body) }),
       },
       workerEnv,
     );
+  const login = (password: string, options: Parameters<typeof call>[2] = {}) =>
+    call("POST", "/session", { body: { username: "admin", password }, ...options });
+  const cookieOf = (response: Response) => response.headers.get("Set-Cookie")?.split(";")[0] ?? "";
 
-  const addUser = (id: string, role: string | null, banned = 0) =>
-    env.DB.prepare(
-      `INSERT OR REPLACE INTO user (id, name, email, email_verified, role, banned)
-       VALUES (?1, ?1, ?1 || '@example.com', 1, ?2, ?3)`,
-    )
-      .bind(id, role, banned)
-      .run();
-
-  beforeEach(async () => {
-    keys = await generateKeyPair("RS256", { extractable: true });
-    const jwk = { ...(await exportJWK(keys.publicKey)), kid: "k", alg: "RS256" };
-    vi.stubGlobal(
-      "fetch",
-      vi.fn(async () => Response.json({ keys: [jwk] })),
-    );
-  });
-  afterEach(() => vi.unstubAllGlobals());
-
-  const expectAll = async (status: number, jwt?: string, workerEnv?: Env) => {
+  const expectAll = async (status: number, options?: Parameters<typeof call>[2]) => {
     for (const [method, path] of ROUTES) {
-      expect((await call(method, path, jwt, workerEnv)).status, `${method} ${path}`).toBe(status);
+      expect((await call(method, path, options)).status, `${method} ${path}`).toBe(status);
     }
   };
 
-  it("lets an admin in, whatever the case of the email", async () => {
-    await addUser("boss", "admin");
-    const jwt = await token({ email: "Boss@Example.com" });
-    expect((await call("GET", "/models", jwt)).status).toBe(200);
+  it("lets the admin in with the password, with a cookie that scripts cannot read", async () => {
+    const response = await login(PASSWORD);
+    expect(response.status).toBe(204);
+    const header = response.headers.get("Set-Cookie");
+    for (const part of ["HttpOnly", "Secure", "SameSite=Strict"]) expect(header).toContain(part);
+    expect((await call("GET", "/models", { cookie: cookieOf(response) })).status).toBe(200);
   });
 
-  it("refuses a valid Access user who is not an admin, on every route", async () => {
-    await addUser("carol", "user");
-    await expectAll(403, await token({ email: "carol@example.com" }));
-  });
-
-  it("refuses an unknown user and a banned admin, on every route", async () => {
-    await addUser("dave", "admin", 1);
-    await expectAll(403, await token({ email: "nobody@example.com" }));
-    await expectAll(403, await token({ email: "dave@example.com" }));
-  });
-
-  it("refuses a missing token, the chat app's token and one without an email", async () => {
-    await addUser("boss", "admin");
-    await expectAll(401);
-    await expectAll(401, await token({ email: "boss@example.com" }, "chat"));
-    await expectAll(401, await token({ common_name: "service" }));
-  });
-
-  it("does not use the local admin outside the local environment", async () => {
-    for (const ENVIRONMENT of ["production", "staging", "Local", "", undefined]) {
-      await expectAll(401, undefined, { ...deployed, ENVIRONMENT });
+  it("refuses a wrong username or password in the same way", async () => {
+    const attempts = [
+      await login("wrong"),
+      await call("POST", "/session", { body: { username: "root", password: PASSWORD } }),
+    ];
+    for (const response of attempts) {
+      expect(response.status).toBe(401);
+      expect(response.headers.get("Set-Cookie")).toBeNull();
+      expect(await response.json()).toEqual({ error: "Wrong username or password." });
     }
-    await expectAll(500, undefined, { ...deployed, ADMIN_POLICY_AUD: undefined });
   });
 
-  it("refuses a change from another origin, or when its own origin is not set", async () => {
-    await addUser("boss", "admin");
-    const jwt = await token({ email: "boss@example.com" });
-    const changes = ROUTES.filter(([method]) => method !== "GET");
-    for (const ADMIN_ORIGIN of ["https://chat.example", undefined]) {
-      for (const [method, path] of changes) {
-        expect((await call(method, path, jwt, { ...deployed, ADMIN_ORIGIN })).status).toBe(403);
+  it("refuses every route without a valid session", async () => {
+    const session = await createAdminSession(deployed, PASSWORD);
+    const [header, claims] = session.split(".");
+    const key = new TextEncoder().encode("guessed");
+    const forged = await new SignJWT({ sub: "admin", aud: "admin-site" })
+      .setProtectedHeader({ alg: "HS256" })
+      .setExpirationTime("1h")
+      .sign(key);
+    const unsigned = `${btoa('{"alg":"none"}').replaceAll("=", "")}.${claims}.`;
+    for (const token of ["", "x", `${header}.${claims}.x`, forged, unsigned]) {
+      await expectAll(401, { cookie: `admin_session=${token}` });
+    }
+    await expectAll(401);
+  });
+
+  it("does not accept a chat user's session, even of a user with the admin role", async () => {
+    const { Cookie } = await signIn("boss");
+    await env.DB.prepare("UPDATE user SET role = 'admin' WHERE id = 'boss'").run();
+    await expectAll(401, { cookie: Cookie });
+  });
+
+  it("ends a session after 12 hours, and when the password changes", async () => {
+    const cookie = `admin_session=${await createAdminSession(deployed, PASSWORD)}`;
+    const changed = { ...deployed, ADMIN_PASSWORD: "another-long-password" };
+    await expectAll(401, { cookie, workerEnv: changed });
+
+    vi.useFakeTimers({ now: Date.now() + 12 * 60 * 60 * 1000 + 1000, toFake: ["Date"] });
+    try {
+      await expectAll(401, { cookie });
+    } finally {
+      vi.useRealTimers();
+    }
+    expect((await call("GET", "/models", { cookie })).status).toBe(200);
+  });
+
+  it("does not accept the local password or a short one when deployed", async () => {
+    for (const ADMIN_PASSWORD of [undefined, "", "adminadmin", "fifteen-letters"]) {
+      for (const ENVIRONMENT of ["production", "staging", "Local", undefined]) {
+        const workerEnv = { ...deployed, ENVIRONMENT, ADMIN_PASSWORD };
+        expect((await login(ADMIN_PASSWORD || "adminadmin", { workerEnv })).status).toBe(500);
       }
+      await expectAll(500, { workerEnv: { ...deployed, ADMIN_PASSWORD } });
+    }
+    // A session made with the local secret and password is worth nothing either.
+    const local = await createAdminSession({ ...env, ENVIRONMENT: "local" }, "adminadmin");
+    await expectAll(401, { cookie: `admin_session=${local}` });
+  });
+
+  it("stops guessing after five attempts from one address, even with the password", async () => {
+    const guesses = await Promise.all(Array.from({ length: 5 }, () => login("wrong")));
+    expect(guesses.map(({ status }) => status)).toEqual([401, 401, 401, 401, 401]);
+    expect((await login(PASSWORD)).status).toBe(429);
+    expect((await login(PASSWORD, { ip: "192.0.2.2" })).status).toBe(204);
+
+    await env.DB.prepare("UPDATE rate_limit SET last_request = last_request - 900000").run();
+    expect((await login(PASSWORD)).status).toBe(204);
+  });
+
+  it("does not count attempts from before a successful login", async () => {
+    for (let round = 0; round < 3; round += 1) {
+      for (let count = 0; count < 4; count += 1) await login("wrong");
+      expect((await login(PASSWORD)).status).toBe(204);
+    }
+  });
+
+  it("refuses a login or change from another origin, or when its own is not set", async () => {
+    const cookie = `admin_session=${await createAdminSession(deployed, PASSWORD)}`;
+    const changes = [...ROUTES.filter(([method]) => method !== "GET"), ["POST", "/session"]];
+    for (const [method, path] of changes) {
+      const origin = "https://chat.example";
+      expect((await call(method, path, { cookie, origin })).status).toBe(403);
+      const workerEnv = { ...deployed, ADMIN_ORIGIN: undefined };
+      expect((await call(method, path, { cookie, workerEnv })).status).toBe(403);
     }
     // The right origin gets past the check, to the validation of the empty body.
-    expect((await call("PATCH", "/settings", jwt)).status).toBe(400);
+    expect((await call("PATCH", "/settings", { cookie })).status).toBe(400);
+  });
+
+  it("removes the cookie on sign-out", async () => {
+    const response = await call("DELETE", "/session");
+    expect(response.headers.get("Set-Cookie")).toMatch(/^admin_session=;.*Max-Age=0/);
+  });
+
+  it("accepts admin / adminadmin locally", async () => {
+    const response = await login("adminadmin", { workerEnv: { ...env, ADMIN_ORIGIN: ORIGIN } });
+    expect(response.status).toBe(204);
   });
 });
 
@@ -175,7 +219,7 @@ describe("models", () => {
   });
 
   it("cannot be enabled after a failed test, whose content is not recorded", async () => {
-    const failed = await testModel(db, env, LOCAL_ADMIN.id, "glm-5.3", () => {
+    const failed = await testModel(db, env, ADMIN_USERNAME, "glm-5.3", () => {
       return new MockLanguageModelV4({
         doStream: async () => {
           throw new Error("echo: private");
@@ -190,7 +234,7 @@ describe("models", () => {
   it("are tested without their fallback", async () => {
     await callAdmin("/models/gpt-oss-120b", "PATCH", { fallbackModelId: "qwen3.8-27b" });
     const createModel = vi.fn(() => getMockModel("x"));
-    await testModel(db, env, LOCAL_ADMIN.id, "gpt-oss-120b", createModel);
+    await testModel(db, env, ADMIN_USERNAME, "gpt-oss-120b", createModel);
     expect(createModel).toHaveBeenCalledExactlyOnceWith(
       env,
       expect.objectContaining({ id: "gpt-oss-120b" }),
@@ -257,7 +301,7 @@ describe("the audit log", () => {
     await callAdmin("/models/qwen3.8-27b", "PATCH", { inputPrice: 0.5 });
     await callAdmin("/settings", "PATCH", { systemPrompt: "Be brief." });
     expect(await audit()).toMatchObject([
-      { actor: "Local admin", action: "setting.edit", target: "system_prompt", after: "Be brief." },
+      { actor: "admin", action: "setting.edit", target: "system_prompt", after: "Be brief." },
       {
         action: "model.edit",
         target: "qwen3.8-27b",

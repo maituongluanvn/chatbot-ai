@@ -15,8 +15,7 @@ test.describe("Chat and Admin apps", () => {
 
   test("admin app loads", async ({ page }) => {
     await page.goto(adminUrl);
-    await expect(page.getByRole("heading", { name: "Admin", exact: true })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Sign in to admin" })).toBeVisible();
   });
 
   test("admin paths on the public hostname return 404", async ({ request }) => {

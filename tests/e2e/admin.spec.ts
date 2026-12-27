@@ -13,6 +13,13 @@ const setDefault = async (page: Page, defaultModelId: string) => {
   expect(response.ok()).toBe(true);
 };
 
+const signInAsAdmin = async (page: Page, password = "adminadmin") => {
+  await page.goto(`${adminUrl}/login`);
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill(password);
+  await page.getByRole("button", { name: "Sign in" }).click();
+};
+
 const answeredBy = async (page: Page) => {
   const id = new URL(page.url()).pathname.split("/").at(-1);
   const response = await page.request.get(`/agents/chat-agent/${id}/get-messages`);
@@ -27,9 +34,25 @@ const ask = async (page: Page, text: string) => {
   await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
 };
 
+test("the admin site needs a login, and signing out ends it", async ({ page }) => {
+  await page.goto(`${adminUrl}/settings`);
+  await expect(page).toHaveURL(`${adminUrl}/login`);
+
+  await signInAsAdmin(page, "wrong-password");
+  await expect(page.getByRole("alert")).toHaveText("Wrong username or password.");
+
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page).toHaveURL(`${adminUrl}/login`);
+  await page.goto(`${adminUrl}/models`);
+  await expect(page).toHaveURL(`${adminUrl}/login`);
+});
+
 test("a new default model answers the next message of an open chat", async ({ page, context }) => {
   const admin = await context.newPage();
-  await admin.goto(adminUrl);
+  await signInAsAdmin(admin);
+  await expect(admin.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
   await setDefault(admin, "gpt-oss-120b");
 
   await page.goto("/");
@@ -68,7 +91,8 @@ test("a user picks a model for one chat, and it stays after a reload", async ({ 
 });
 
 test("the settings page saves the system prompt", async ({ page }) => {
-  await page.goto(`${adminUrl}/settings`);
+  await signInAsAdmin(page);
+  await page.getByRole("link", { name: "Settings" }).click();
   const prompt = page.getByRole("textbox", { name: "System prompt" });
   const text = `Be brief. ${Date.now()}`;
   await prompt.fill(text);

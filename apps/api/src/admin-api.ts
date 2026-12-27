@@ -1,15 +1,15 @@
 import { WorkerEntrypoint } from "cloudflare:workers";
-import { schema, user } from "@chatbot-ai/db/schema";
-import { verifyAccessJwt } from "@chatbot-ai/shared/access";
+import { schema } from "@chatbot-ai/db/schema";
 import {
+  AdminLoginSchema,
   AuditQuerySchema,
   CreateModelSchema,
   UpdateModelSchema,
   UpdateSettingsSchema,
 } from "@chatbot-ai/shared/admin";
-import { eq, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/d1";
 import { type Context, Hono } from "hono";
+import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { routePath } from "hono/route";
 import {
   AdminRuleError,
@@ -21,15 +21,33 @@ import {
   updateModel,
   updateSettings,
 } from "./admin-models";
-import { isBanned } from "./auth";
-import { LOCAL_ADMIN } from "./local-admin";
+import {
+  ADMIN_USERNAME,
+  clearLoginAttempts,
+  createAdminSession,
+  getAdminPassword,
+  isAdminLogin,
+  isAdminSession,
+  mayTryLogin,
+  SESSION_SECONDS,
+} from "./admin-session";
 import type { Db } from "./resolve-model";
 import { type Env, version } from "./types";
 
 interface AdminEnv {
   Bindings: Env;
-  Variables: { db: Db; email: string; adminId: string };
+  Variables: { db: Db; password: string };
 }
+
+const SESSION_COOKIE = "admin_session";
+// "Strict" also keeps the session out of frames and links on other sites.
+const cookieOptions = (env: Env) =>
+  ({
+    httpOnly: true,
+    sameSite: "Strict",
+    secure: env.ENVIRONMENT !== "local",
+    path: "/",
+  }) as const;
 
 /** Every admin route (rule 13). Reached only through AdminApi's service binding. */
 export const adminApp = new Hono<AdminEnv>();
@@ -48,41 +66,7 @@ adminApp.onError((error, c) => {
   return c.json({ error: "Internal server error" }, 500);
 });
 
-// The admin Worker checks the token too. This check holds if that Worker has a mistake.
-adminApp.use(async (c, next) => {
-  if (c.env.ENVIRONMENT === "local") {
-    c.set("email", LOCAL_ADMIN.email);
-    return next();
-  }
-  const { ADMIN_POLICY_AUD: audience, TEAM_DOMAIN: teamDomain } = c.env;
-  if (!teamDomain || !audience) return c.json({ error: "Access configuration missing" }, 500);
-  const token = c.req.header("Cf-Access-Jwt-Assertion");
-  const claims = await verifyAccessJwt(token, { teamDomain, audience });
-  // A service token is valid but has no email, and it is nobody's admin account.
-  if (typeof claims?.email !== "string" || !claims.email) {
-    return c.json({ error: "Unauthorized" }, 401);
-  }
-  c.set("email", claims.email);
-  await next();
-});
-
 adminApp.get("/api/health", (c) => c.json({ status: "ok", version }));
-
-// Access says who it is. Only the database says who is an admin.
-adminApp.use(async (c, next) => {
-  const db = drizzle(c.env.DB, { schema });
-  const row = await db
-    .select()
-    .from(user)
-    .where(eq(sql`lower(${user.email})`, c.var.email.toLowerCase()))
-    .get();
-  if (!row?.role?.split(",").includes("admin") || isBanned(row)) {
-    return c.json({ error: "This account is not an admin." }, 403);
-  }
-  c.set("db", db);
-  c.set("adminId", row.id);
-  await next();
-});
 
 adminApp.use(async (c, next) => {
   const changesState = !["GET", "HEAD"].includes(c.req.method);
@@ -92,6 +76,43 @@ adminApp.use(async (c, next) => {
       return c.json({ error: "Origin not allowed" }, 403);
     }
   }
+  const password = getAdminPassword(c.env);
+  if (!password) return c.json({ error: "The admin password is not set up on the server." }, 500);
+  c.set("password", password);
+  c.set("db", drizzle(c.env.DB, { schema }));
+  await next();
+});
+
+adminApp.post("/api/admin/session", async (c) => {
+  const body = AdminLoginSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const address = c.req.header("CF-Connecting-IP") ?? "unknown";
+  if (!(await mayTryLogin(c.env, address))) {
+    return c.json({ error: "Too many attempts. Try again in 15 minutes." }, 429);
+  }
+  const { password } = c.var;
+  if (!isAdminLogin(password, body.data)) {
+    console.warn("admin.login.refused");
+    return c.json({ error: "Wrong username or password." }, 401);
+  }
+  await clearLoginAttempts(c.env, address);
+  setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, password), {
+    ...cookieOptions(c.env),
+    maxAge: SESSION_SECONDS,
+  });
+  return c.body(null, 204);
+});
+
+adminApp.delete("/api/admin/session", (c) => {
+  deleteCookie(c, SESSION_COOKIE, cookieOptions(c.env));
+  return c.body(null, 204);
+});
+
+// Everything below needs a session.
+adminApp.use(async (c, next) => {
+  if (!(await isAdminSession(c.env, c.var.password, getCookie(c, SESSION_COOKIE)))) {
+    return c.json({ error: "Sign in first." }, 401);
+  }
   await next();
 });
 
@@ -100,18 +121,17 @@ adminApp.get("/api/admin/models", async (c) => c.json({ models: await listModels
 adminApp.post("/api/admin/models", async (c) => {
   const body = CreateModelSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  return c.json(await addModel(c.var.db, c.env, c.var.adminId, body.data), 201);
+  return c.json(await addModel(c.var.db, c.env, ADMIN_USERNAME, body.data), 201);
 });
 
 adminApp.patch("/api/admin/models/:id", async (c) => {
   const body = UpdateModelSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  const { db, adminId } = c.var;
-  return c.json(await updateModel(db, c.env, adminId, c.req.param("id"), body.data));
+  return c.json(await updateModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"), body.data));
 });
 
 adminApp.post("/api/admin/models/:id/test", async (c) =>
-  c.json(await testModel(c.var.db, c.env, c.var.adminId, c.req.param("id"))),
+  c.json(await testModel(c.var.db, c.env, ADMIN_USERNAME, c.req.param("id"))),
 );
 
 adminApp.get("/api/admin/settings", async (c) => c.json(await getSettings(c.var.db)));
@@ -119,7 +139,7 @@ adminApp.get("/api/admin/settings", async (c) => c.json(await getSettings(c.var.
 adminApp.patch("/api/admin/settings", async (c) => {
   const body = UpdateSettingsSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  return c.json(await updateSettings(c.var.db, c.env, c.var.adminId, body.data));
+  return c.json(await updateSettings(c.var.db, c.env, ADMIN_USERNAME, body.data));
 });
 
 adminApp.get("/api/admin/audit", async (c) => {

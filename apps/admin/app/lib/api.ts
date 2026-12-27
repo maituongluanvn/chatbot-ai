@@ -1,5 +1,6 @@
 import {
   AdminErrorSchema,
+  type AdminLogin,
   type AdminModel,
   AdminModelSchema,
   AdminModelsSchema,
@@ -25,9 +26,19 @@ async function call(path: string, method = "GET", body?: unknown): Promise<unkno
   });
   const data: unknown = await response.json().catch(() => undefined);
   if (response.ok) return data;
+  // A new page load also clears what the last session left in memory.
+  if (response.status === 401 && path !== "/session") window.location.assign("/login");
   const failure = AdminErrorSchema.safeParse(data);
   throw new Error(failure.success ? failure.data.error : UNREACHABLE);
 }
+
+export const signIn = async (login: AdminLogin): Promise<void> => {
+  await call("/session", "POST", login);
+};
+
+export const signOut = async (): Promise<void> => {
+  await call("/session", "DELETE");
+};
 
 export const fetchModels = async (): Promise<AdminModel[]> =>
   AdminModelsSchema.parse(await call("/models")).models;

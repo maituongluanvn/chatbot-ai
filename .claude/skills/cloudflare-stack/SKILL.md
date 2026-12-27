@@ -1,6 +1,6 @@
 ---
 name: cloudflare-stack
-description: Known problems and required patterns for this project's Workers, Durable Objects, D1, R2, AI Gateway, Access, Better Auth and Docker setup. Use when writing, testing, debugging or deploying anything in apps/api, apps/admin/src or packages/db.
+description: Known problems and required patterns for this project's Workers, Durable Objects, D1, R2, AI Gateway, Access, admin login, Better Auth and Docker setup. Use when writing, testing, debugging or deploying anything in apps/api, apps/admin/src or packages/db.
 ---
 
 # Cloudflare stack notes
@@ -49,7 +49,17 @@ something here does not match what you see, then correct this file.
   with 403.
 - `ctx.access` is missing in a Worker with static assets. Verify
   `Cf-Access-Jwt-Assertion` with `jose` instead.
-- The chat and admin hostnames have different audience values.
+- Only the chat hostname uses Access. The admin site has its own login (next section).
+
+## Admin login
+
+- `admin-session.ts` holds all of it. There is one account, `admin`, and no link to the chat app's users: the `role`
+  column in D1 gives no access to the admin site.
+- `adminadmin` works only while `ENVIRONMENT` is `local`. Deployed, the password is the `ADMIN_PASSWORD` secret, and
+  under 16 characters every admin route answers 500. Never weaken this check to make a deploy work.
+- The password is a Worker secret, not a hash in D1, because the Workers Free plan allows 10 ms of CPU time for a request
+  and a slow hash such as scrypt needs more. Do not move it to D1 on that plan.
+- A new admin route goes below the session check in `admin-api.ts` and into `ROUTES` in `admin-api.test.ts`.
 
 ## D1 and Better Auth
 
