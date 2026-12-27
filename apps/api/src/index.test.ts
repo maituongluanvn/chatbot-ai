@@ -1,11 +1,22 @@
+import { schema } from "@chatbot-ai/db/schema";
+import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
-import app from "./index";
+import { createAuth, getAppOrigin } from "./auth";
+import worker from "./index";
+import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
 import { getModel } from "./models";
-import { createConversation, env, request } from "./test-chat";
+import { createConversation, env, fetchWorker, ORIGIN, request, signIn } from "./test-chat";
+import type { Env } from "./types";
+
+const local = { ...env, ENVIRONMENT: "local" };
+const upgrade = { Upgrade: "websocket" };
+
+const callWorker = (path: string, workerEnv: Env, init?: RequestInit) =>
+  worker.fetch(new Request(`${ORIGIN}${path}`, init), workerEnv, {} as ExecutionContext);
 
 describe("GET /api/health", () => {
   it("returns the version, environment and database status", async () => {
-    const response = await request("/api/health", "alice");
+    const response = await fetchWorker("/api/health");
     expect(response.status).toBe(200);
     expect(await response.json()).toEqual({
       status: "ok",
@@ -14,36 +25,143 @@ describe("GET /api/health", () => {
       database: "connected",
     });
   });
+});
 
-  it("does not trust the dev user header when ENVIRONMENT is missing", async () => {
-    const response = await app.request(
-      "/api/health",
-      { headers: { "x-dev-user-id": "alice" } },
-      { ...env, ENVIRONMENT: undefined },
-    );
+describe("a deployed Worker", () => {
+  const access = { TEAM_DOMAIN: "team.example", CHAT_POLICY_AUD: "aud" };
+
+  it("stays closed when ENVIRONMENT or the Access settings are missing", async () => {
+    const response = await callWorker("/api/health", { ...env, ENVIRONMENT: undefined });
     expect(response.status).toBe(500);
+  });
+
+  it("refuses a signed-in user who did not come through Access", async () => {
+    const headers = await signIn("alice");
+    const deployed = { ...env, ...access, ENVIRONMENT: "staging", APP_ORIGIN: ORIGIN };
+    const response = await callWorker("/api/conversations", deployed, { headers });
+    expect(response.status).toBe(401);
+  });
+
+  it("never uses the local secret or a guessed origin", () => {
+    const settings = { ENVIRONMENT: "production", APP_ORIGIN: "https://chat.example" };
+    const db = drizzle(env.DB, { schema });
+    expect(() => createAuth(settings, db)).toThrow("BETTER_AUTH_SECRET is missing");
+    expect(() => createAuth({ ...settings, BETTER_AUTH_SECRET: LOCAL_AUTH_SECRET }, db)).toThrow(
+      "BETTER_AUTH_SECRET is missing",
+    );
+    expect(() => getAppOrigin({ ENVIRONMENT: "production" })).toThrow("APP_ORIGIN is missing");
   });
 });
 
-describe("conversation access", () => {
-  const paths = (id: string): { path: string; headers: Record<string, string> }[] => [
-    { path: `/agents/chat-agent/${id}/get-messages`, headers: {} },
-    { path: `/agents/chat-agent/${id}`, headers: { Upgrade: "websocket" } },
-  ];
-
-  it("returns 404 over HTTP and WebSocket for another user's conversation", async () => {
+describe("sign-in", () => {
+  it("refuses every private route without a valid session", async () => {
     const id = await createConversation("alice");
-    for (const { path, headers } of paths(id)) {
-      const response = await request(path, "bob", { headers });
-      expect(response.status).toBe(404);
-      expect(response.webSocket).toBeNull();
+    const { Cookie } = await signIn("alice");
+    const forged = `${Cookie.slice(0, Cookie.indexOf("."))}.session_token=token-alice.forged`;
+    for (const cookie of ["", forged]) {
+      const headers = { Origin: ORIGIN, Cookie: cookie };
+      const attempts = [
+        fetchWorker("/api/conversations", { headers }),
+        fetchWorker("/api/conversations", { headers, method: "POST", body: "{}" }),
+        fetchWorker(`/api/conversations/${id}`, { headers, method: "DELETE" }),
+        fetchWorker(`/agents/chat-agent/${id}/get-messages`, { headers }),
+        fetchWorker(`/agents/chat-agent/${id}`, { headers: { ...headers, ...upgrade } }),
+      ];
+      for (const response of await Promise.all(attempts)) expect(response.status).toBe(401);
     }
   });
 
-  it("returns 404 for a conversation that does not exist", async () => {
-    for (const { path, headers } of paths(crypto.randomUUID())) {
-      expect((await request(path, "alice", { headers })).status).toBe(404);
+  it("refuses an expired session", async () => {
+    const headers = await signIn("expired");
+    await env.DB.prepare("UPDATE session SET expires_at = 1 WHERE user_id = 'expired'").run();
+    expect((await fetchWorker("/api/conversations", { headers })).status).toBe(401);
+  });
+
+  it("sends the user to the provider, and offers no password sign-in", async () => {
+    const configured = { ...local, GOOGLE_CLIENT_ID: "client", GOOGLE_CLIENT_SECRET: "secret" };
+    const post = (path: string, body: unknown) =>
+      callWorker(path, configured, {
+        method: "POST",
+        headers: { Origin: ORIGIN, "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+    const social = await post("/api/auth/sign-in/social", { provider: "google", callbackURL: "/" });
+    expect(social.status).toBe(200);
+    const url = new URL((await social.json<{ url: string }>()).url);
+    expect(url.hostname).toBe("accounts.google.com");
+    expect(url.searchParams.get("redirect_uri")).toBe(`${ORIGIN}/api/auth/callback/google`);
+
+    const user = { email: "a@example.com", password: "long-password", name: "A" };
+    for (const path of ["/api/auth/sign-up/email", "/api/auth/sign-in/email"]) {
+      const response = await post(path, user);
+      expect(response.status).toBeGreaterThanOrEqual(400);
+      expect(response.headers.get("Set-Cookie")).toBeNull();
     }
+  });
+
+  it("limits sign-in attempts, counted in D1 for each address", async () => {
+    const attempt = (ip: string) =>
+      fetchWorker("/api/auth/sign-in/social", {
+        method: "POST",
+        headers: { Origin: ORIGIN, "Content-Type": "application/json", "CF-Connecting-IP": ip },
+        body: JSON.stringify({ provider: "google" }),
+      });
+    for (let count = 0; count < 10; count += 1) {
+      expect((await attempt("192.0.2.1")).status).not.toBe(429);
+    }
+    expect((await attempt("192.0.2.1")).status).toBe(429);
+    expect((await attempt("192.0.2.2")).status).not.toBe(429);
+
+    const row = await env.DB.prepare(
+      "SELECT count FROM rate_limit WHERE key LIKE '%192.0.2.1%'",
+    ).first();
+    expect(row).toEqual({ count: 10 });
+  });
+
+  it("hides the admin plugin's routes, even from an admin", async () => {
+    await signIn("admin");
+    await env.DB.prepare("UPDATE user SET role = 'admin' WHERE id = 'admin'").run();
+    expect((await request("/api/auth/admin/list-users", "admin")).status).toBe(404);
+    expect((await request("/api/auth/x/..%2fadmin/list-users", "admin")).status).toBe(404);
+    expect((await request("/api/admin/models", "admin")).status).toBe(404);
+  });
+
+  it("does not let a user make themselves an admin", async () => {
+    await request("/api/auth/update-user", "mallory", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ name: "Mallory", role: "admin" }),
+    });
+    const user = await env.DB.prepare("SELECT role FROM user WHERE id = 'mallory'").first();
+    expect(user?.role).not.toBe("admin");
+  });
+});
+
+describe("Origin check", () => {
+  it("refuses another site's writes and WebSocket upgrades, and allows its own", async () => {
+    const id = await createConversation("alice");
+    const headers = await signIn("alice");
+    const send = (path: string, init: RequestInit, origin?: string) =>
+      fetchWorker(path, {
+        ...init,
+        headers: { Cookie: headers.Cookie, ...init.headers, ...(origin && { Origin: origin }) },
+      });
+
+    for (const origin of [undefined, "null", "https://evil.example", `${ORIGIN}.evil.example`]) {
+      const create = await send("/api/conversations", { method: "POST", body: "{}" }, origin);
+      expect(create.status).toBe(403);
+      const remove = await send(`/api/conversations/${id}`, { method: "DELETE" }, origin);
+      expect(remove.status).toBe(403);
+      const socket = await send(`/agents/chat-agent/${id}`, { headers: upgrade }, origin);
+      expect(socket.status).toBe(403);
+      expect(socket.webSocket).toBeNull();
+    }
+
+    const allowed = await send(`/agents/chat-agent/${id}`, { headers: upgrade }, ORIGIN);
+    expect(allowed.status).toBe(101);
+    allowed.webSocket?.accept();
+    allowed.webSocket?.close();
   });
 });
 

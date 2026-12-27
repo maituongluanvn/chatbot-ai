@@ -5,11 +5,12 @@ import type { Connection } from "agents";
 import { APICallError, convertToModelMessages, RetryError, streamText } from "ai";
 import { readClientFrame } from "./client-frames";
 import { trimContext } from "./context";
-import { getModel, ModelSetupError } from "./models";
+import { DEFAULT_MODEL_ID, getModel, ModelSetupError } from "./models";
 import type { Env } from "./types";
 
 type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
 
+const NOT_ALLOWED = "This conversation is no longer available.";
 const ANSWER_FAILED = "The model could not answer. Please try again.";
 
 // AI SDK errors carry the full prompt, so log only the name and the HTTP status.
@@ -20,6 +21,10 @@ const describeError = (error: unknown): string => {
   const status = APICallError.isInstance(error) ? error.statusCode : undefined;
   return status ? `${error.name} ${status}` : error.name;
 };
+
+class TurnRefusedError extends Error {
+  override name = "TurnRefusedError";
+}
 
 /** One Durable Object per conversation, named by its ID. It alone holds the message text. */
 export class ChatAgent extends AIChatAgent<Env> {
@@ -49,6 +54,16 @@ export class ChatAgent extends AIChatAgent<Env> {
     };
   }
 
+  /** Deletes every message. Safe to repeat. The agent stops itself afterwards. */
+  async clearStorage(): Promise<void> {
+    for (const connection of this.getConnections()) connection.close(1000, "Deleted");
+    await this.destroy();
+  }
+
+  countMessages(): number {
+    return this.messages.length;
+  }
+
   private reject(connection: Connection, requestId: string) {
     const frame: OutgoingMessage = {
       type: MessageType.CF_AGENT_USE_CHAT_RESPONSE,
@@ -68,15 +83,21 @@ export class ChatAgent extends AIChatAgent<Env> {
     if (options) this.turns.set(options.requestId, turn);
 
     try {
-      // Read on every turn, so a new model applies to a socket that is already open.
+      // Read on every turn: a socket stays open after its user is banned, after
+      // the conversation is deleted and after its model changes.
       const conversation = await this.env.DB.prepare(
-        "UPDATE conversations SET updated_at = ? WHERE id = ? RETURNING model_id",
+        `UPDATE conversations SET updated_at = ?1
+         WHERE id = ?2 AND deleted_at IS NULL AND EXISTS (
+           SELECT 1 FROM user WHERE user.id = conversations.user_id
+             AND (COALESCE(banned, 0) = 0 OR ban_expires <= ?1)
+         )
+         RETURNING model_id`,
       )
         .bind(turn.startedAt, this.name)
-        .first<{ model_id: string }>();
-      if (!conversation) throw new Error("CONVERSATION_NOT_FOUND");
+        .first<{ model_id: string | null }>();
+      if (!conversation) throw new TurnRefusedError();
 
-      const model = this.createModel(this.env, conversation.model_id);
+      const model = this.createModel(this.env, conversation.model_id ?? DEFAULT_MODEL_ID);
       const result = streamText({
         model,
         messages: trimContext(await convertToModelMessages(this.messages)),
@@ -108,7 +129,7 @@ export class ChatAgent extends AIChatAgent<Env> {
         error: describeError(error),
       });
       // The framework sends the message of what is thrown here to the browser.
-      throw new Error(ANSWER_FAILED);
+      throw new Error(error instanceof TurnRefusedError ? NOT_ALLOWED : ANSWER_FAILED);
     }
   }
 

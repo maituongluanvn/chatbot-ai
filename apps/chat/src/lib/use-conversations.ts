@@ -1,0 +1,58 @@
+import type { Conversation } from "@chatbot-ai/shared";
+import { computed, ref } from "vue";
+import { deleteConversation, fetchConversations, patchConversation, postConversation } from "./api";
+import { groupByDate } from "./group-by-date";
+
+// One list for the whole app. Signing out reloads the page, which clears it.
+const byId = ref(new Map<string, Conversation>());
+const status = ref<"idle" | "loading" | "ready" | "error">("idle");
+const nextCursor = ref<string | null>(null);
+
+async function loadMore() {
+  if (status.value === "loading") return;
+  status.value = "loading";
+  try {
+    const page = await fetchConversations(nextCursor.value);
+    // By ID, because a conversation can move between pages while they load.
+    for (const conversation of page.conversations) byId.value.set(conversation.id, conversation);
+    nextCursor.value = page.nextCursor;
+    status.value = "ready";
+  } catch {
+    status.value = "error";
+  }
+}
+
+async function create(): Promise<string> {
+  const conversation = await postConversation();
+  byId.value.set(conversation.id, conversation);
+  return conversation.id;
+}
+
+async function rename(id: string, title: string) {
+  byId.value.set(id, await patchConversation(id, title));
+}
+
+async function remove(id: string) {
+  await deleteConversation(id);
+  byId.value.delete(id);
+}
+
+/** The server moves a conversation to the top when a message is sent. Show that at once. */
+function touch(id: string) {
+  const conversation = byId.value.get(id);
+  if (conversation) byId.value.set(id, { ...conversation, updatedAt: Date.now() });
+}
+
+export const titleOf = (conversation?: Conversation) => conversation?.title ?? "New chat";
+
+export const useConversations = () => ({
+  groups: computed(() => groupByDate([...byId.value.values()])),
+  status,
+  hasMore: computed(() => nextCursor.value !== null),
+  find: (id: string) => byId.value.get(id),
+  loadMore,
+  create,
+  rename,
+  remove,
+  touch,
+});

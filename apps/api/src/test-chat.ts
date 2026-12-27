@@ -2,15 +2,25 @@ import { runInDurableObject } from "cloudflare:test";
 import { exports, env as workerEnv } from "cloudflare:workers";
 import type { ChatMessage } from "@chatbot-ai/shared/schemas";
 import type { ChatAgent } from "./chat-agent";
+import { createDevSession } from "./dev-session";
 import type { Env } from "./types";
 
 export const env = workerEnv as unknown as Env;
 
-export const request = (path: string, userId: string, init: RequestInit = {}) =>
-  (exports as unknown as { default: Fetcher }).default.fetch(`http://localhost${path}`, {
-    ...init,
-    headers: { "x-dev-user-id": userId, ...init.headers },
-  });
+export const ORIGIN = "http://localhost:5173";
+
+/** What the browser sends for a signed-in user. Creates the user on first use. */
+export async function signIn(userId: string): Promise<Record<string, string>> {
+  const session = await createDevSession({ userId, token: `token-${userId}` });
+  await env.DB.batch(session.statements.map((sql) => env.DB.prepare(sql)));
+  return { Cookie: session.cookie, Origin: ORIGIN };
+}
+
+export const fetchWorker = (path: string, init?: RequestInit) =>
+  (exports as unknown as { default: Fetcher }).default.fetch(`${ORIGIN}${path}`, init);
+
+export const request = async (path: string, userId: string, init: RequestInit = {}) =>
+  fetchWorker(path, { ...init, headers: { ...(await signIn(userId)), ...init.headers } });
 
 export async function createConversation(userId = "alice"): Promise<string> {
   const response = await request("/api/conversations", userId, { method: "POST", body: "{}" });

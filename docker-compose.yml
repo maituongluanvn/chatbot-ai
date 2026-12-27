@@ -24,6 +24,8 @@ services:
     environment:
       DEV_HOST: "0.0.0.0"
       WATCH_POLLING: "${WATCH_POLLING:-false}"
+      # The address in the browser, which sign-in and the Origin check compare with.
+      APP_ORIGIN: "http://localhost:${CHAT_PORT:-5173}"
     ports:
       - "127.0.0.1:${CHAT_PORT:-5173}:5173"
       - "127.0.0.1:${ADMIN_PORT:-5174}:5174"

@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { type ChatMessage, MAX_MESSAGE_LENGTH, useConversation } from "@chatbot-ai/shared";
 import { Button, Input } from "@chatbot-ai/ui/components";
-import { computed, ref } from "vue";
-import { useRoute } from "vue-router";
+import { computed, ref, watch } from "vue";
+import { goToSignIn } from "../lib/auth";
+import { useConversations } from "../lib/use-conversations";
 
-const route = useRoute();
-const { messages, status, error, send, stop } = useConversation(() => String(route.params.id));
+const props = defineProps<{ id: string }>();
+const { messages, status, error, send, stop } = useConversation(() => props.id);
+const { touch } = useConversations();
+
+watch(status, (value) => {
+  if (value === "signed-out") goToSignIn();
+});
 
 const inputText = ref("");
 
@@ -24,18 +30,15 @@ const textOf = (message: ChatMessage) =>
 
 const handleSubmit = () => {
   if (isAnswering.value) void stop();
-  else if (send(inputText.value)) inputText.value = "";
+  else if (send(inputText.value)) {
+    inputText.value = "";
+    touch(props.id);
+  }
 };
 </script>
 
 <template>
-  <div class="flex flex-col h-screen bg-canvas">
-    <header class="border-b border-hairline bg-canvas">
-      <div class="max-w-4xl mx-auto px-4 py-4">
-        <h1 class="text-lg font-semibold text-ink">Chat</h1>
-      </div>
-    </header>
-
+  <div class="flex min-h-0 flex-1 flex-col">
     <main class="flex-1 overflow-y-auto">
       <div class="max-w-4xl mx-auto px-4 py-6 space-y-6">
         <div v-if="status === 'not-found'" class="py-12 text-center">

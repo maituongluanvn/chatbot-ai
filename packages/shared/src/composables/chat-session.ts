@@ -5,7 +5,8 @@ import { AgentClient } from "agents/client";
 import { computed, ref } from "vue";
 import type { ChatMessage } from "../schemas";
 
-export type ChatStatus = "connecting" | "ready" | "thinking" | "streaming" | "error" | "not-found";
+export type ChatStatus =
+  "connecting" | "ready" | "thinking" | "streaming" | "error" | "not-found" | "signed-out";
 
 const LOAD_RETRY_MS = 2000;
 const NOT_DELIVERED = "The connection was lost before your message was delivered. Send it again.";
@@ -40,7 +41,7 @@ export function createChatSession(id: string, host: string) {
 
   const isSynced = ref(false);
   const isProbing = ref(false);
-  const isNotFound = ref(false);
+  const refusal = ref<"not-found" | "signed-out" | null>(null);
   const pendingTurnId = ref<string | null>(null);
   const failure = ref<string | null>(null);
 
@@ -63,7 +64,7 @@ export function createChatSession(id: string, host: string) {
   const isAnswering = () => chat.status === "submitted" || chat.status === "streaming";
 
   const status = computed<ChatStatus>(() => {
-    if (isNotFound.value) return "not-found";
+    if (refusal.value) return refusal.value;
     if (!isSynced.value) return "connecting";
     if (chat.status === "streaming") return "streaming";
     if (chat.status === "submitted" || pendingTurnId.value) return "thinking";
@@ -86,17 +87,14 @@ export function createChatSession(id: string, host: string) {
         : messages;
   };
 
-  /** Resolves to null when the conversation does not exist or is not the user's. */
+  /** Resolves to null, and sets the refusal, when trying again cannot help. */
   const loadMessages = async (): Promise<ChatMessage[] | null> => {
     const response = await fetch(messagesUrl, { signal: listeners.signal });
-    if (response.status === 404) return null;
+    if (response.status === 404) refusal.value = "not-found";
+    if (response.status === 401 || response.status === 403) refusal.value = "signed-out";
+    if (refusal.value) return null;
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
     return response.json();
-  };
-
-  const giveUp = () => {
-    isNotFound.value = true;
-    client.close();
   };
 
   /** Attach to the answer the server is streaming, if there is one. */
@@ -119,7 +117,7 @@ export function createChatSession(id: string, host: string) {
     try {
       const messages = await loadMessages();
       if (isStale()) return;
-      if (!messages) return giveUp();
+      if (!messages) return client.close();
 
       const sentId = undeliveredId;
       showMessages(messages);
@@ -200,7 +198,7 @@ export function createChatSession(id: string, host: string) {
 
     // A refused upgrade does not say why, so ask over HTTP before the next attempt.
     const messages = await loadMessages().catch(() => []);
-    if (messages === null && !listeners.signal.aborted) giveUp();
+    if (messages === null && !listeners.signal.aborted) client.close();
   };
 
   // Before the transport adds its own, so ownRequestIds still holds an ending request.

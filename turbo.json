@@ -26,7 +26,7 @@
       "cache": false,
       "persistent": true,
       "dependsOn": ["chat#build"],
-      "env": ["DEV_HOST"]
+      "env": ["DEV_HOST", "CHAT_PORT", "APP_ORIGIN"]
     },
     "admin#dev:worker": {
       "cache": false,

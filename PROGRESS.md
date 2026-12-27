@@ -5,10 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M1 Streaming chat. The code is merged (#9, #12); only its "Done when" check on staging is left.
-- **Branch:** none. Start the next work from master.
+- **Milestone:** M2 Accounts and chat list. The code is done; its "Done when" check needs staging, like M1's.
+- **Branch:** none once the M2 pull request is merged. Start the next work from master.
 - **Next step:** Get a first answer from a real model with AI Gateway credentials in `.env`. Then set up staging
-  and check M1 there, before M2.
+  and check M1 and M2 there, before M3.
 - **Blocked by:** both steps need values from the owner (see "Waiting for the owner").
 
 ## Milestones
@@ -20,7 +20,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | in progress | #6, #7, #9, #12 (merged) |
-| M2 Accounts and chat list | not started | |
+| M2 Accounts and chat list | in review | #14 |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
 | M5 Files | not started | |
@@ -30,6 +30,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Open tasks
 
 - M1 "Done when": reloading during a long answer was seen to pass in Docker (tests/e2e/chat.spec.ts), not on staging.
+- M2 "Done when": two real accounts on staging cannot reach each other's chats. Seen to pass only locally, with seeded
+  sessions. No real Google or GitHub sign-in has been tried yet.
 - No real model has answered yet: every check used the mock. If one fails, `chat.turn.failed` in the dev log gives
   the missing setting or the HTTP status.
 - `pnpm run deploy:staging` applies the D1 migrations and deploys the API, but has only been dry-run. It fails until
@@ -37,7 +39,9 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - CI on master is red only in `deploy-staging`, because `CLOUDFLARE_API_TOKEN` is not set. The test and Playwright
   jobs pass, so check which job failed before treating it as a code problem.
 - The staging deploy leaves out the admin app on purpose, until its Worker verifies Access.
-- Drop the unused D1 `messages` table once no deployed code writes to it.
+- The CI smoke test sends its token as `Authorization: Bearer`. Access service tokens use the `CF-Access-Client-Id` and
+  `CF-Access-Client-Secret` headers, so expect to change it when staging exists.
+- axe is not installed, so no accessibility scan was run on the M2 screens (M4 adds it).
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
 
 ## Waiting for the owner
@@ -48,12 +52,15 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
-- Confirm sign-in with Google and GitHub only, before M2 starts.
+- Staging sign-in: a Google and a GitHub OAuth app, and the secrets listed under "Staging" in README.md.
 
 ## Decisions
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: The owner allowed M2 to start before M1 passed on staging. This was a one-time exception.
+- 2026-12-27: `conversations.user_id` has no foreign key: a cascade would skip clearing the Durable Object.
+- 2026-12-27: Untitled chats show "New chat". Do not use the first message as the title: rule 1 keeps its text out of D1.
 - 2026-12-26: Reload, reconnect and other tabs all use one path: ask the server for the running answer and replay it
   from its first chunk. Do not append other tabs' live chunks directly; that is how text gets lost or repeated.
 - 2026-12-26: `Chat` from @ai-sdk/vue is used as CLAUDE.md says, although 4.0.210 marks it deprecated for `useChat`.

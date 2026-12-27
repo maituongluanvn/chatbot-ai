@@ -14,4 +14,13 @@ export interface Env {
   TEAM_DOMAIN?: string;
   CHAT_POLICY_AUD?: string;
   ADMIN_POLICY_AUD?: string;
+  /** The chat app's public origin, such as https://chat.example.com. */
+  APP_ORIGIN?: string;
+  /** Local only: the port of the Vite dev server. */
+  CHAT_PORT?: string;
+  BETTER_AUTH_SECRET?: string;
+  GOOGLE_CLIENT_ID?: string;
+  GOOGLE_CLIENT_SECRET?: string;
+  GITHUB_CLIENT_ID?: string;
+  GITHUB_CLIENT_SECRET?: string;
 }
