@@ -63,7 +63,7 @@
         "APP_ORIGIN": "https://chat-staging.mailuan-aus.workers.dev",
         "AI_GATEWAY_ID": "chatbot-ai-staging",
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
-        "CHAT_POLICY_AUD": "your-chat-aud"
+        "CHAT_POLICY_AUD": "b0da8a236ac2c9ad7ca80c6e7ddcec0da7b63d102de4b9e34a05fbb8d13adef5"
       }
     },
     "production": {
