@@ -5,9 +5,9 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M7 Public launch. The code is done; what is left are the open boxes in `docs/launch.md`.
-- **Next step:** Deploy M6 and M7 when the owner agrees. The site stays behind Access (`IS_PUBLIC` is "false").
-- **Blocked by:** the owner, see "Waiting for the owner".
+- **Milestone:** M8 Admin upgrade, not started. The code of M7 is done; its open boxes are in `docs/launch.md`.
+- **Next step:** Build M8 Part 1. Deploy M6 and M7 when the owner agrees. `IS_PUBLIC` stays "false", behind Access.
+- **Blocked by:** nothing for M8. The live checks of M2 to M7 wait for the owner, see "Waiting for the owner".
 
 ## Milestones
 
@@ -22,8 +22,9 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M3 Admin and model switching | in progress | #17, #18, #19 (merged) |
 | M4 Chat experience | done | #20 (merged) |
 | M5 Files | in progress | #21 (merged, deployed) |
-| M6 Limits and operations | in progress | #22 |
-| M7 Public launch | in progress | #23, and #24 to master |
+| M6 Limits and operations | in progress | #22 (merged) |
+| M7 Public launch | in progress | #23, #24 (merged) |
+| M8 Admin upgrade | not started | |
 
 ## Open tasks
 
@@ -57,11 +58,11 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: The admin site will take the AI Gateway token (issue #26). D1 holds it encrypted, with the key in a secret.
 - 2026-12-28: The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
 - 2026-12-27: Only the five Better Auth routes that the app uses are open (`AUTH_ROUTES`). A new feature must add its own.
 - 2026-12-27: A deleted account's usage moves to the user "deleted", so the site's daily cost limit still counts it.
 - 2026-12-27: Sign-ups are off until an admin opens them, and a deployed site also needs Turnstile keys for that.
-- 2026-12-27: The owner put off the M5 live check (an image and a PDF with real models) to go on with M6 and M7.
 - 2026-12-27: A turn is reserved before its message is saved, with the key `conversation:request`, so a refusal changes
   nothing. The framework can repeat a turn after a restart; it then finds its reservation and does not count twice.
 - 2026-12-27: AI Gateway keeps no log of a call (`collectLog: false`), because its log holds prompts. Usage is in D1.
@@ -70,8 +71,7 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-27: A row in `files` exists before its objects in R2, and goes after them, so no object is ever untracked.
 - 2026-12-27: TXT, MD and CSV are read as they are. `toMarkdown` is only for PDFs, with its image step off, because that
   step calls a billed model for each picture.
-- 2026-12-27: The owner put off two live checks to start M4: two accounts (M2) and a model switch (M3). A one-time
-  exception. Do the M2 check before anyone else uses the site.
+- 2026-12-27: The owner put off the live checks of M2, M3 and M5. Do the M2 check before anyone else uses the site.
 - 2026-12-27: To edit or regenerate, the browser names a saved message and the server cuts the transcript. The browser
   never sends the history, and a refused request removes nothing.
 - 2026-12-27: Markdown becomes Vue elements from a parsed tree, with no HTML string and no sanitizer to keep up to date.
