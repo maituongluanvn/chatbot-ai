@@ -49,14 +49,18 @@ describe("ChatAgent", () => {
       const [question, answer] = await savedMessages(id);
       expect(textOf(question)).toBe("Hello");
       expect(textOf(answer)).toBe("Mock response to: Hello");
-      expect(answer.metadata).toEqual({ modelId: "mock", inputTokens: 10, outputTokens: 20 });
+      expect(answer.metadata).toEqual({
+        modelId: "mock:@cf/openai/gpt-oss-120b",
+        inputTokens: 10,
+        outputTokens: 20,
+      });
     });
     await vi.waitFor(() =>
       expect(logger.info).toHaveBeenCalledWith(
         "chat.turn.ended",
         expect.objectContaining({
           conversationId: id,
-          modelId: "mock",
+          modelId: "mock:@cf/openai/gpt-oss-120b",
           inputTokens: 10,
           outputTokens: 20,
           latencyMs: expect.any(Number),
@@ -195,8 +199,8 @@ describe("ChatAgent", () => {
 
   it("logs which setting is missing when the model cannot be created", async () => {
     await withAgent(id, (agent) => {
-      agent.createModel = (_env, modelId) =>
-        getModel({ ENVIRONMENT: "local", AI_ACCOUNT_ID: "my-account" }, modelId);
+      agent.createModel = (_env, model) =>
+        getModel({ ENVIRONMENT: "local", AI_ACCOUNT_ID: "my-account" }, model);
     });
     const tab = await openTab(id);
     tab.send("r1", "my secret");

@@ -4,9 +4,11 @@
   "compatibility_date": "2026-12-01",
   "compatibility_flags": ["nodejs_compat"],
   "assets": {
+    "binding": "ASSETS",
     "directory": "./dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*"]
+    // The Worker checks Access before it serves any file.
+    "run_worker_first": true
   },
   "env": {
     "local": {
@@ -14,21 +16,29 @@
       "services": [
         {
           "binding": "ADMIN_API",
-          "service": "api-local"
-        }
-      ]
-    },
-    "production": {
-      "name": "admin-production",
-      "services": [
-        {
-          "binding": "ADMIN_API",
-          "service": "chat-staging"
+          "service": "api-local",
+          "entrypoint": "AdminApi"
         }
       ],
       "vars": {
-        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
-        "ADMIN_POLICY_AUD": "your-admin-aud"
+        "ENVIRONMENT": "local"
+      }
+    },
+    "production": {
+      "name": "admin-production",
+      "preview_urls": false,
+      "services": [
+        {
+          "binding": "ADMIN_API",
+          "service": "chat-staging",
+          "entrypoint": "AdminApi"
+        }
+      ],
+      // Closed until ADMIN_POLICY_AUD is added, here and in apps/api, from the admin
+      // hostname's own Access application.
+      "vars": {
+        "ENVIRONMENT": "production",
+        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com"
       }
     }
   }

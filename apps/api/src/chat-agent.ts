@@ -1,12 +1,14 @@
+import { schema } from "@chatbot-ai/db/schema";
 import type { ChatMessage, MessageMetadata } from "@chatbot-ai/shared/schemas";
 import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
 import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
 import type { Connection } from "agents";
-import { CloudflareAIError } from "agents/models/ai-sdk";
-import { APICallError, convertToModelMessages, RetryError, streamText } from "ai";
+import { convertToModelMessages, streamText } from "ai";
+import { drizzle } from "drizzle-orm/d1";
 import { readClientFrame } from "./client-frames";
-import { trimContext } from "./context";
-import { DEFAULT_MODEL_ID, getModel, ModelSetupError } from "./models";
+import { MAX_CONTEXT_TOKENS, trimContext } from "./context";
+import { describeError, getModel } from "./models";
+import { resolveModel } from "./resolve-model";
 import type { Env } from "./types";
 
 type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
@@ -14,20 +16,8 @@ type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
 const NOT_ALLOWED = "This conversation is no longer available.";
 const ANSWER_FAILED = "The model could not answer. Please try again.";
 
-// Without a limit, Workers AI cuts an answer off after 256 tokens. Reasoning counts too.
-const MAX_OUTPUT_TOKENS = 8192;
-
-// AI SDK errors carry the full prompt, so log only the name, the HTTP status and
-// Cloudflare's own error code.
-const describeError = (error: unknown): string => {
-  if (!(error instanceof Error)) return typeof error;
-  if (error instanceof ModelSetupError) return `${error.name}: ${error.message}`;
-  if (RetryError.isInstance(error) && error.lastError) return describeError(error.lastError);
-  const status = APICallError.isInstance(error) ? error.statusCode : undefined;
-  const data = error instanceof CloudflareAIError ? error.data : undefined;
-  const code = (data as { internalCode?: unknown } | undefined)?.internalCode;
-  return [error.name, status, typeof code === "number" && `code ${code}`].filter(Boolean).join(" ");
-};
+const hasImage = ({ parts }: Pick<ChatMessage, "parts">): boolean =>
+  parts.some((part) => part.type === "file" && part.mediaType.startsWith("image/"));
 
 class TurnRefusedError extends Error {
   override name = "TurnRefusedError";
@@ -104,12 +94,30 @@ export class ChatAgent extends AIChatAgent<Env> {
         .first<{ model_id: string | null }>();
       if (!conversation) throw new TurnRefusedError();
 
-      const model = this.createModel(this.env, conversation.model_id ?? DEFAULT_MODEL_ID);
+      const { model, fallbacks, unavailableModel, systemPrompt } = await resolveModel(
+        drizzle(this.env.DB, { schema }),
+        conversation.model_id,
+        { hasImages: this.messages.some(hasImage) },
+      );
+      const languageModel = this.createModel(this.env, model, fallbacks);
+
+      // One request serves every model that may answer, so it must fit the smallest.
+      const candidates = [model, ...fallbacks];
+      const maxOutputTokens = Math.min(...candidates.map((row) => row.maxOutputTokens));
+      const contextTokens = Math.min(...candidates.map((row) => row.contextTokens));
+      const maxInputTokens = Math.max(1, contextTokens - maxOutputTokens);
+
+      let answeredBy = languageModel.modelId;
       const result = streamText({
-        model,
-        messages: trimContext(await convertToModelMessages(this.messages)),
+        model: languageModel,
+        instructions: systemPrompt,
+        messages: trimContext(
+          await convertToModelMessages(this.messages),
+          Math.min(MAX_CONTEXT_TOKENS, maxInputTokens),
+        ),
         abortSignal: options?.abortSignal,
-        maxOutputTokens: MAX_OUTPUT_TOKENS,
+        // Without a limit, Workers AI cuts an answer off after 256 tokens, reasoning included.
+        maxOutputTokens,
         // The default logs the whole error, prompt included.
         onError: ({ error }) => {
           turn.error = describeError(error);
@@ -118,10 +126,14 @@ export class ChatAgent extends AIChatAgent<Env> {
 
       return result.toUIMessageStreamResponse<ChatMessage>({
         messageMetadata: ({ part }): MessageMetadata | undefined => {
-          if (part.type === "start") return { modelId: model.modelId };
+          if (part.type === "start") return { modelId: answeredBy, unavailableModel };
+          if (part.type === "finish-step") {
+            const actual = part.providerMetadata?.cloudflare?.model;
+            if (typeof actual === "string") answeredBy = actual;
+          }
           if (part.type === "finish") {
             const { inputTokens, outputTokens } = part.totalUsage;
-            return { modelId: model.modelId, inputTokens, outputTokens };
+            return { modelId: answeredBy, inputTokens, outputTokens };
           }
         },
         onError: () => ANSWER_FAILED,

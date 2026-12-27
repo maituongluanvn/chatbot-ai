@@ -1,27 +1,31 @@
 import { schema } from "@chatbot-ai/db/schema";
+import { verifyAccessJwt } from "@chatbot-ai/shared/access";
 import {
   ConversationListQuerySchema,
   CreateConversationSchema,
-  RenameConversationSchema,
+  type ModelOption,
+  UpdateConversationSchema,
 } from "@chatbot-ai/shared/schemas";
 import { routeAgentRequest } from "agents";
 import { type DrizzleD1Database, drizzle } from "drizzle-orm/d1";
 import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
-import { verifyAccessJwt } from "./access";
 import { createAuth, getAppOrigin, isBanned } from "./auth";
 import {
   createConversation,
   finishDelete,
+  getConversation,
   isOwner,
   listConversations,
   markDeleted,
-  renameConversation,
   retryDeletes,
+  updateConversation,
 } from "./conversations";
+import { loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
 
+export { AdminApi } from "./admin-api";
 export { ChatAgent } from "./chat-agent";
 
 interface AppEnv {
@@ -110,12 +114,20 @@ app.get("/api/conversations", async (c) => {
   return c.json(await listConversations(c.var.db, c.var.userId, query.data));
 });
 
+app.get("/api/conversations/:id", async (c) => {
+  const conversation = await getConversation(c.var.db, c.var.userId, c.req.param("id"));
+  return conversation ? c.json(conversation) : notFound(c);
+});
+
 app.patch("/api/conversations/:id", async (c) => {
-  const body = RenameConversationSchema.safeParse(await readJson(c));
+  const body = UpdateConversationSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
   const { db, userId } = c.var;
-  const conversation = await renameConversation(db, userId, c.req.param("id"), body.data.title);
-  return conversation ? c.json(conversation) : notFound(c);
+  const id = c.req.param("id");
+  const conversation = await updateConversation(db, userId, id, body.data);
+  if (conversation) return c.json(conversation);
+  // The owner learns that the model was refused. Anyone else sees a missing conversation.
+  return (await isOwner(db, userId, id)) ? invalid(c) : notFound(c);
 });
 
 app.delete("/api/conversations/:id", async (c) => {
@@ -132,6 +144,19 @@ app.delete("/api/conversations/:id", async (c) => {
     });
   }
   return c.body(null, 204);
+});
+
+app.get("/api/models", requireUser, async (c) => {
+  const { rows, settings } = await loadModels(c.var.db);
+  const options: ModelOption[] = rows
+    .filter(({ enabled }) => enabled)
+    .map(({ id, label, description }) => ({
+      id,
+      label,
+      description,
+      isDefault: id === settings.default_model_id,
+    }));
+  return c.json({ models: options });
 });
 
 // The chat itself: the WebSocket and the saved messages of one conversation's ChatAgent.

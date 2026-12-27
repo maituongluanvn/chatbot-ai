@@ -1,0 +1,75 @@
+<script setup lang="ts">
+import type { AuditPage } from "@chatbot-ai/shared/admin";
+import { Button } from "@chatbot-ai/ui/components";
+import { onMounted, ref } from "vue";
+import { fetchAudit, messageOf } from "../lib/api";
+
+const entries = ref<AuditPage["entries"]>([]);
+const nextBefore = ref<number | null>(null);
+const status = ref<"loading" | "ready" | "error">("loading");
+const error = ref("");
+
+async function loadMore() {
+  status.value = "loading";
+  try {
+    const page = await fetchAudit(nextBefore.value);
+    entries.value.push(...page.entries);
+    nextBefore.value = page.nextBefore;
+    status.value = "ready";
+  } catch (cause) {
+    error.value = messageOf(cause);
+    status.value = "error";
+  }
+}
+onMounted(loadMore);
+
+const ACTIONS: Record<string, string> = {
+  "model.add": "Added model",
+  "model.edit": "Edited model",
+  "model.enable": "Enabled model",
+  "model.disable": "Disabled model",
+  "model.test": "Tested model",
+  "setting.edit": "Changed setting",
+};
+
+const show = (value: unknown) =>
+  typeof value === "string" ? value : value === null ? "None" : JSON.stringify(value, null, 2);
+</script>
+
+<template>
+  <h2 class="mb-4 text-lg font-semibold text-ink">Audit</h2>
+  <p v-if="status === 'ready' && entries.length === 0" class="text-ink-muted">No changes yet</p>
+
+  <ul class="divide-y divide-hairline">
+    <li v-for="entry in entries" :key="entry.id" class="py-3 text-sm">
+      <p class="text-ink wrap-anywhere">
+        <span class="font-semibold">{{ ACTIONS[entry.action] ?? entry.action }}</span>
+        {{ entry.target }}
+      </p>
+      <p class="text-ink-muted">{{ entry.actor }}, {{ new Date(entry.at).toLocaleString() }}</p>
+      <details class="mt-1">
+        <summary class="w-fit cursor-pointer text-link focus-visible:outline-2 focus-visible:outline-focus">
+          Details
+        </summary>
+        <dl class="mt-2 grid gap-4 sm:grid-cols-2">
+          <div v-for="part in (['before', 'after'] as const)" :key="part">
+            <dt class="text-ink-muted">{{ part === "before" ? "Before" : "After" }}</dt>
+            <dd class="whitespace-pre-wrap text-ink wrap-anywhere">{{ show(entry[part]) }}</dd>
+          </div>
+        </dl>
+      </details>
+    </li>
+  </ul>
+
+  <p v-if="status === 'loading'" role="status" class="mt-4 text-ink-muted">Loading...</p>
+  <p v-if="status === 'error'" role="alert" class="mt-4 text-danger">{{ error }}</p>
+  <Button
+    v-if="status === 'error' || (status === 'ready' && nextBefore !== null)"
+    variant="secondary"
+    size="sm"
+    class="mt-4"
+    @click="loadMore"
+  >
+    {{ status === "error" ? "Try again" : "Show more" }}
+  </Button>
+</template>

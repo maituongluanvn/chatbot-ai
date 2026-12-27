@@ -16,13 +16,22 @@ export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
 export const MAX_TITLE_LENGTH = 100;
 
-export const RenameConversationSchema = z
-  .object({ title: z.string().trim().min(1).max(MAX_TITLE_LENGTH) })
-  .strict();
+/** Null as the model follows the default. The server checks that the model is enabled. */
+export const UpdateConversationSchema = z
+  .object({
+    title: z.string().trim().min(1).max(MAX_TITLE_LENGTH).optional(),
+    modelId: z.string().min(1).max(100).nullable().optional(),
+  })
+  .strict()
+  .refine((body) => body.title !== undefined || body.modelId !== undefined);
+
+export type UpdateConversation = z.infer<typeof UpdateConversationSchema>;
 
 export const ConversationSchema = z.object({
   id: z.uuid(),
   title: z.string().nullable(),
+  /** Null follows the default model. */
+  modelId: z.string().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -49,6 +58,18 @@ export const ConversationPageSchema = z.object({
 
 export type ConversationPage = z.infer<typeof ConversationPageSchema>;
 
+/** What the model picker shows. Only enabled models are listed. */
+export const ModelOptionSchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  description: z.string(),
+  isDefault: z.boolean(),
+});
+
+export const ModelOptionsSchema = z.object({ models: z.array(ModelOptionSchema) });
+
+export type ModelOption = z.infer<typeof ModelOptionSchema>;
+
 export const MAX_MESSAGE_LENGTH = 32_000;
 
 /** The body of a chat request: one new text message, never the history. */
@@ -73,7 +94,10 @@ export const ChatRequestBodySchema = z.object({
 
 /** Saved with each assistant message. */
 export const MessageMetadataSchema = z.object({
+  /** The provider's ID of the model that answered, after any fallback. */
   modelId: z.string().optional(),
+  /** The label of the chosen model, when it was turned off and the default answered. */
+  unavailableModel: z.string().optional(),
   inputTokens: z.number().optional(),
   outputTokens: z.number().optional(),
 });

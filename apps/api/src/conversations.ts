@@ -1,8 +1,13 @@
-import { conversations, type schema } from "@chatbot-ai/db/schema";
-import type { Conversation, ConversationPage } from "@chatbot-ai/shared/schemas";
+import { conversations, models, type schema } from "@chatbot-ai/db/schema";
+import type {
+  Conversation,
+  ConversationPage,
+  UpdateConversation,
+} from "@chatbot-ai/shared/schemas";
 import { getAgentByName } from "agents";
-import { and, desc, eq, isNull, lt, or } from "drizzle-orm";
+import { and, desc, eq, exists, isNull, lt, or } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { DEFAULT_MODEL_ID } from "./models";
 import type { Env } from "./types";
 
 type Db = DrizzleD1Database<typeof schema>;
@@ -11,9 +16,10 @@ type Row = typeof conversations.$inferSelect;
 const RETRY_AFTER_MS = 60_000;
 const RETRY_BATCH = 50;
 
-const toConversation = ({ id, title, createdAt, updatedAt }: Row): Conversation => ({
+const toConversation = ({ id, title, modelId, createdAt, updatedAt }: Row): Conversation => ({
   id,
   title,
+  modelId: modelId === DEFAULT_MODEL_ID ? null : modelId,
   createdAt: createdAt.getTime(),
   updatedAt: updatedAt.getTime(),
 });
@@ -74,16 +80,35 @@ export async function listConversations(
 }
 
 /** Returns null when the conversation is not this user's. */
-export async function renameConversation(
+export async function getConversation(
   db: Db,
   userId: string,
   id: string,
-  title: string,
 ): Promise<Conversation | null> {
+  const row = await db.select().from(conversations).where(ownedBy(userId, id)).get();
+  return row ? toConversation(row) : null;
+}
+
+/** Returns null when nothing changed: not this user's conversation, or not an enabled model. */
+export async function updateConversation(
+  db: Db,
+  userId: string,
+  id: string,
+  { title, modelId }: UpdateConversation,
+): Promise<Conversation | null> {
+  const isEnabled =
+    typeof modelId === "string"
+      ? exists(
+          db
+            .select({ id: models.id })
+            .from(models)
+            .where(and(eq(models.id, modelId), eq(models.enabled, true))),
+        )
+      : undefined;
   const row = await db
     .update(conversations)
-    .set({ title })
-    .where(ownedBy(userId, id))
+    .set({ title, modelId })
+    .where(and(ownedBy(userId, id), isEnabled))
     .returning()
     .get();
   return row ? toConversation(row) : null;

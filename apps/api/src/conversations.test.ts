@@ -19,6 +19,12 @@ const rename = (id: string, userId: string, title: unknown) =>
     body: JSON.stringify({ title }),
   });
 
+const pickModel = (id: string, userId: string, modelId: string | null) =>
+  request(`/api/conversations/${id}`, userId, {
+    method: "PATCH",
+    body: JSON.stringify({ modelId }),
+  });
+
 const remove = (id: string, userId: string) =>
   request(`/api/conversations/${id}`, userId, { method: "DELETE" });
 
@@ -59,14 +65,21 @@ describe("another user's conversation", () => {
     const attempts = [
       await request(`/agents/chat-agent/${id}/get-messages`, "bob"),
       await request(`/agents/chat-agent/${id}`, "bob", { headers: { Upgrade: "websocket" } }),
+      await request(`/api/conversations/${id}`, "bob"),
       await rename(id, "bob", "Mine now"),
+      await pickModel(id, "bob", "gpt-oss-120b"),
       await remove(id, "bob"),
     ];
     for (const response of attempts) {
       expect(response.status).toBe(404);
       expect(response.webSocket).toBeNull();
     }
-    expect(await findRow(id)).toMatchObject({ user_id: "alice", title: null, deleted_at: null });
+    expect(await findRow(id)).toMatchObject({
+      user_id: "alice",
+      title: null,
+      model_id: null,
+      deleted_at: null,
+    });
     expect((await list("bob")).conversations).toEqual([]);
   });
 
@@ -75,6 +88,7 @@ describe("another user's conversation", () => {
     const attempts = [
       await request(`/agents/chat-agent/${id}/get-messages`, "alice"),
       await request(`/agents/chat-agent/${id}`, "alice", { headers: { Upgrade: "websocket" } }),
+      await request(`/api/conversations/${id}`, "alice"),
       await rename(id, "alice", "Title"),
       await remove(id, "alice"),
     ];
@@ -249,5 +263,39 @@ describe("deleting a conversation", () => {
     expect((await remove(id, "alice")).status).toBe(204);
     await new Promise((resolve) => setTimeout(resolve, 200));
     expect(await hasStoredText(id)).toBe(false);
+  });
+});
+
+describe("the model of a conversation", () => {
+  it("can be an enabled model or the default", async () => {
+    const id = await createConversation("alice");
+    const picked = await pickModel(id, "alice", "gpt-oss-120b");
+    expect(await picked.json()).toMatchObject({ id, modelId: "gpt-oss-120b" });
+    expect(await (await request(`/api/conversations/${id}`, "alice")).json()).toMatchObject({
+      id,
+      modelId: "gpt-oss-120b",
+    });
+    expect(await (await pickModel(id, "alice", null)).json()).toMatchObject({ modelId: null });
+  });
+
+  it("cannot be a disabled or unknown model, or a provider's ID", async () => {
+    const id = await createConversation("alice");
+    for (const modelId of ["glm-5.3", "nope", "@cf/openai/gpt-oss-120b"]) {
+      expect((await pickModel(id, "alice", modelId)).status).toBe(400);
+    }
+    expect(await findRow(id)).toMatchObject({ model_id: null });
+  });
+
+  it("is chosen from a list of enabled models only, without prices", async () => {
+    expect(await (await request("/api/models", "alice")).json()).toEqual({
+      models: [
+        {
+          id: "gpt-oss-120b",
+          label: "GPT-OSS 120B",
+          description: "General purpose",
+          isDefault: true,
+        },
+      ],
+    });
   });
 });
