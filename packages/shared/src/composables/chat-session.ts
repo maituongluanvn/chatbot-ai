@@ -3,7 +3,7 @@ import type { MessageType } from "@cloudflare/ai-chat/types";
 import { WebSocketChatTransport } from "agents/chat/transport";
 import { AgentClient } from "agents/client";
 import { computed, ref } from "vue";
-import { type ChatMessage, type TITLE_FRAME, TitleFrameSchema } from "../schemas";
+import { type ChatMessage, type FileInfo, type TITLE_FRAME, TitleFrameSchema } from "../schemas";
 
 export type ChatStatus =
   "connecting" | "ready" | "thinking" | "streaming" | "error" | "not-found" | "signed-out";
@@ -51,8 +51,8 @@ export function createChatSession(id: string, host: string) {
   let hasOpened = false;
   let syncRun = 0;
   let undeliveredId: string | null = null;
-  /** Set while this tab shows a shorter transcript than the server has confirmed. */
-  let hasCut = false;
+  /** Set while this tab shows a change that the server has not accepted yet. */
+  let isUnconfirmed = false;
 
   const client = new AgentClient({ agent: "chat-agent", name: id, host });
   const transport = new WebSocketChatTransport<ChatMessage>({
@@ -159,12 +159,13 @@ export function createChatSession(id: string, host: string) {
   const onResponse = (frame: ResponseFrame) => {
     if (undeliveredId && ownRequestIds.has(frame.id)) undeliveredId = null;
 
+    // An error with no output before it can be a refusal, so show what the server has.
+    if (isUnconfirmed && ownRequestIds.has(frame.id)) {
+      isUnconfirmed = false;
+      if (frame.error) void restore();
+    }
+
     if (frame.done || frame.error) {
-      // The server may have refused to cut the transcript, so show what it has.
-      if (hasCut && ownRequestIds.has(frame.id)) {
-        hasCut = false;
-        if (frame.error) void restore();
-      }
       // An answer that failed while this tab was away has no stream here to report it.
       if (frame.error && frame.id === transport.activeServerTurnId && !isAnswering()) {
         failure.value = frame.body || "The answer failed.";
@@ -233,11 +234,19 @@ export function createChatSession(id: string, host: string) {
 
   const canSend = () => status.value === "ready" || status.value === "error";
 
-  const submit = (text: string, body?: { replaces: string }) => {
+  const submit = (text: string, files: FileInfo[], body?: { replaces: string }) => {
     failure.value = null;
+    isUnconfirmed = true;
     undeliveredId = crypto.randomUUID();
     void chat.sendMessage(
-      { id: undeliveredId, role: "user", parts: [{ type: "text", text }] },
+      {
+        id: undeliveredId,
+        role: "user",
+        parts: [
+          ...files.map((data) => ({ type: "data-file", data }) as const),
+          ...(text.trim() ? [{ type: "text", text } as const] : []),
+        ],
+      },
       { body },
     );
   };
@@ -252,19 +261,21 @@ export function createChatSession(id: string, host: string) {
     title,
 
     /** Returns false, and sends nothing, unless the conversation is ready. */
-    send(text: string): boolean {
-      if (!text.trim() || !canSend()) return false;
-      submit(text);
+    send(text: string, files: FileInfo[] = []): boolean {
+      if ((!text.trim() && files.length === 0) || !canSend()) return false;
+      submit(text, files);
       return true;
     },
 
-    /** Replaces a user message, and removes every message after it. */
+    /** Replaces the text of a user message, keeps its files, and removes every message after it. */
     edit(messageId: string, text: string): boolean {
       const index = chat.messages.findIndex(({ id }) => id === messageId);
       if (index === -1 || !text.trim() || !canSend()) return false;
+      const files = chat.messages[index].parts.flatMap((part) =>
+        part.type === "data-file" ? [part.data] : [],
+      );
       chat.messages = chat.messages.slice(0, index);
-      hasCut = true;
-      submit(text, { replaces: messageId });
+      submit(text, files, { replaces: messageId });
       return true;
     },
 
@@ -272,7 +283,7 @@ export function createChatSession(id: string, host: string) {
     regenerate(messageId: string): boolean {
       if (!chat.messages.some(({ id }) => id === messageId) || !canSend()) return false;
       failure.value = null;
-      hasCut = true;
+      isUnconfirmed = true;
       void chat.regenerate({ messageId });
       return true;
     },

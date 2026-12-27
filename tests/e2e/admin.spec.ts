@@ -2,6 +2,11 @@ import { expect, type Page, test } from "./signed-in";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
 
+const PNG = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
+  "base64",
+);
+
 // They change the settings of the whole site, so one after the other.
 test.describe.configure({ mode: "serial" });
 
@@ -100,4 +105,34 @@ test("the settings page saves the system prompt", async ({ page }) => {
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.reload();
   await expect(prompt).toHaveValue(text);
+});
+
+test("an image stops at a model that cannot read it, which offers one that can", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  const picker = page.getByRole("combobox", { name: "Model" });
+  await picker.selectOption({ label: "GPT-OSS 120B" });
+  await page.getByLabel("Files", { exact: true }).setInputFiles({
+    name: "dot.png",
+    mimeType: "image/png",
+    buffer: PNG,
+  });
+  await expect(page.getByText("GPT-OSS 120B cannot read images.")).toBeVisible();
+  await page.getByRole("textbox", { name: "Message" }).fill("What is it?");
+  const send = page.getByRole("button", { name: "Send" });
+  await expect(send).toBeDisabled();
+
+  await page.getByRole("button", { name: "Use Gemma 4 26B" }).click();
+  await expect(picker).toHaveValue("gemma-4-26b-a4b-it");
+  await send.click();
+  await expect(page.getByText("Mock response to: What is it?")).toBeVisible();
+
+  await page.reload();
+  const image = page.getByRole("img", { name: "dot.png" });
+  await expect(image).toBeVisible();
+  await expect
+    .poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth))
+    .toBe(1);
 });

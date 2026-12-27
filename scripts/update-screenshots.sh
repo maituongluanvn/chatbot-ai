@@ -1,6 +1,6 @@
 #!/bin/sh
 # Compares the screens with tests/e2e/screenshots, using the Linux browser that CI has.
-# Add --update-snapshots after a wanted change, then look at the new pictures.
+# Add --update-snapshots=all after a wanted change, then look at the new pictures.
 # The apps must be running (docker compose up).
 set -eu
 cd "$(dirname "$0")/.."

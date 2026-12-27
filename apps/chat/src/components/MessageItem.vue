@@ -4,6 +4,7 @@ import { Button, Textarea } from "@chatbot-ai/ui/components";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import { useCopy } from "../lib/copy-text";
 import MarkdownText from "./MarkdownText.vue";
+import MessageFiles from "./MessageFiles.vue";
 
 const props = defineProps<{ message: ChatMessage; isWriting: boolean; canChange: boolean }>();
 const emit = defineEmits<{ edit: [text: string]; regenerate: [] }>();
@@ -15,6 +16,10 @@ const join = (type: "text" | "reasoning") =>
   props.message.parts.map((part) => (part.type === type ? part.text : "")).join("");
 const text = computed(() => join("text"));
 const reasoning = computed(() => join("reasoning").trim());
+
+const files = computed(() =>
+  props.message.parts.flatMap((part) => (part.type === "data-file" ? [part.data] : [])),
+);
 
 const draft = ref<string | null>(null);
 const editor = useTemplateRef<HTMLFormElement>("editor");
@@ -68,12 +73,13 @@ const ACTION =
     </form>
 
     <template v-else>
+      <MessageFiles v-if="files.length > 0" :files="files" />
       <p
-        v-if="isUser"
+        v-if="isUser && text"
         data-text
         class="max-w-[85%] rounded-card bg-surface px-4 py-2.5 text-ink whitespace-pre-wrap wrap-anywhere"
       >{{ text }}</p>
-      <template v-else>
+      <template v-if="!isUser">
         <details v-if="reasoning" class="mb-3 text-sm">
           <summary
             class="w-fit cursor-pointer rounded-lg text-ink-muted focus-visible:outline-2 focus-visible:outline-focus"
@@ -86,10 +92,13 @@ const ACTION =
         <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
           {{ message.metadata.unavailableModel }} is not available now, so the default model answered.
         </p>
+        <p v-if="message.metadata?.cutFiles?.length" class="mt-2 text-sm text-ink-muted">
+          Too long to read whole, so the end was left out: {{ message.metadata.cutFiles.join(", ") }}.
+        </p>
       </template>
 
       <div v-if="!isWriting" class="-mx-2 mt-1 flex">
-        <button type="button" :class="ACTION" @click="copy(text)">
+        <button v-if="text" type="button" :class="ACTION" @click="copy(text)">
           <span aria-live="polite">{{ copyLabel }}</span>
         </button>
         <button

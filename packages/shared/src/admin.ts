@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { MAX_FILES } from "./schemas";
 
 /** What AdminApi and the admin app send each other. */
 
@@ -72,6 +73,8 @@ export const AdminSettingsSchema = z.object({
   /** Null uses the default model. */
   titleModelId: z.string().nullable(),
   systemPrompt: z.string(),
+  maxFileMb: z.number(),
+  maxFilesPerMessage: z.number(),
 });
 
 export type AdminSettings = z.infer<typeof AdminSettingsSchema>;
@@ -81,6 +84,9 @@ export const UpdateSettingsSchema = z.union([
   z.object({ defaultModelId: z.string().max(100) }).strict(),
   z.object({ titleModelId: z.string().max(100).nullable() }).strict(),
   z.object({ systemPrompt: z.string().trim().max(MAX_SYSTEM_PROMPT_LENGTH) }).strict(),
+  // The Worker holds a whole upload in memory, so this cannot be much higher.
+  z.object({ maxFileMb: z.number().int().min(1).max(20) }).strict(),
+  z.object({ maxFilesPerMessage: z.number().int().min(1).max(MAX_FILES) }).strict(),
 ]);
 
 export type UpdateSettings = z.infer<typeof UpdateSettingsSchema>;

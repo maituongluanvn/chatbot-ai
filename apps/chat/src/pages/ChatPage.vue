@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { type ChatMessage, useConversation } from "@chatbot-ai/shared";
+import { type ChatMessage, isImage, useConversation } from "@chatbot-ai/shared";
 import { Button, Dialog } from "@chatbot-ai/ui/components";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
@@ -22,6 +22,28 @@ const { isAtBottom, toBottom } = useStickToBottom(scroller, content);
 const isAnswering = computed(() => status.value === "thinking" || status.value === "streaming");
 const canSend = computed(() => status.value === "ready" || status.value === "error");
 const lastQuestion = computed(() => messages.value.findLast(({ role }) => role === "user"));
+
+const hasImages = computed(() =>
+  messages.value.some(({ parts }) =>
+    parts.some((part) => part.type === "data-file" && isImage(part.data.mime)),
+  ),
+);
+
+const composer = useTemplateRef("composer");
+const isDragging = ref(false);
+const onDrag = (event: DragEvent) => {
+  // Dragged text belongs to the text box.
+  if (!event.dataTransfer?.types.includes("Files")) return;
+  event.preventDefault();
+  isDragging.value = true;
+};
+const onDrop = (event: DragEvent) => {
+  isDragging.value = false;
+  const files = event.dataTransfer?.files;
+  if (!files?.length) return;
+  event.preventDefault();
+  composer.value?.add(files);
+};
 
 const announcement = ref("");
 watch(status, (value, before) => {
@@ -70,7 +92,19 @@ const tryAgain = () => {
 </script>
 
 <template>
-  <div class="relative flex min-h-0 flex-1 flex-col">
+  <div
+    class="relative flex min-h-0 flex-1 flex-col"
+    @dragover="onDrag"
+    @dragleave.self="isDragging = false"
+    @drop="onDrop"
+  >
+    <div
+      v-if="isDragging"
+      class="absolute inset-2 z-10 flex items-center justify-center rounded-card border-2 border-dashed border-focus bg-canvas text-ink"
+      @dragleave="isDragging = false"
+    >
+      Drop the files to attach them
+    </div>
     <main ref="scroller" class="flex-1 overflow-y-auto" tabindex="-1">
       <div ref="content" class="mx-auto max-w-3xl space-y-6 px-4 py-6 text-[17px] leading-[1.47] tracking-[-0.374px]">
         <div v-if="status === 'not-found'" class="py-12 text-center">
@@ -120,9 +154,12 @@ const tryAgain = () => {
       </Button>
       <div class="mx-auto max-w-3xl px-4 py-3">
         <MessageComposer
+          ref="composer"
+          :conversation-id="id"
+          :has-images="hasImages"
           :is-answering="isAnswering"
           :can-send="canSend"
-          :send="(text) => sent(send(text))"
+          :send="(text, files) => sent(send(text, files))"
           @stop="stop"
         />
       </div>

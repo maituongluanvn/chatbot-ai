@@ -5,9 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M4 Chat experience. The code is done and its checks passed locally.
-- **Branch:** none open once the M4 pull request is merged.
-- **Next step:** Deploy M4 when the owner agrees, then M5 Files (needs R2 turned on, see below).
+- **Milestone:** M5 Files. The code is done; its "Done when" check needs the deployed site and a real model.
+- **Branch:** none open once the M5 pull request is merged.
+- **Next step:** Deploy M5 when the owner agrees. Then test and enable Gemma on the admin site, ask about an image and a
+  PDF, delete that chat, and check that the bucket is empty.
 - **Blocked by:** nothing.
 
 ## Milestones
@@ -21,8 +22,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M1 Streaming chat | done | #6, #7, #9, #12 (merged) |
 | M2 Accounts and chat list | in progress | #14 (merged) |
 | M3 Admin and model switching | in progress | #17, #18, #19 (merged) |
-| M4 Chat experience | in review | see the M4 pull request |
-| M5 Files | not started | |
+| M4 Chat experience | done | #20 (merged) |
+| M5 Files | in review | see the M5 pull request |
 | M6 Limits and operations | not started | |
 | M7 Public launch | not started | |
 
@@ -38,9 +39,10 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
   All five sign-in secrets are set. The GitHub deploy workflow has not been tried.
 - The mock model wrote every title, edit and reasoning section so far. Check them with a real model on the deployed site.
-- M5 must decide what happens when a chat with an image uses a model that cannot read images. `resolveModel()` checks this
-  only for fallbacks, which is safe while messages are text only.
-- Production has no R2 bucket yet. Before M5, turn on R2 in the account, create a bucket and add the binding.
+- PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
+- Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
+- On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
+  volume instead of the shared folder it did not restart at all. CI is not affected.
 
 ## Waiting for the owner
 
@@ -53,6 +55,11 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: A message holds a `data-file` part with the file's ID, and the server fills in the rest from D1. The
+  content is added only when the model is called.
+- 2026-12-27: A row in `files` exists before its objects in R2, and goes after them, so no object is ever untracked.
+- 2026-12-27: TXT, MD and CSV are read as they are. `toMarkdown` is only for PDFs, with its image step off, because that
+  step calls a billed model for each picture.
 - 2026-12-27: The owner put off two live checks to start M4: two accounts (M2) and a model switch (M3). A one-time
   exception. Do the M2 check before anyone else uses the site.
 - 2026-12-27: To edit or regenerate, the browser names a saved message and the server cuts the transcript. The browser

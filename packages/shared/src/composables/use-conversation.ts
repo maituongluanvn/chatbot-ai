@@ -7,6 +7,7 @@ import {
   toValue,
   watch,
 } from "vue";
+import type { FileInfo } from "../schemas";
 import { createChatSession } from "./chat-session";
 
 type ChatSession = ReturnType<typeof createChatSession>;
@@ -34,7 +35,7 @@ export function useConversation(
     error: computed(() => session.value.error.value),
     isReconnecting: computed(() => session.value.isReconnecting.value),
     title: computed(() => session.value.title.value),
-    send: (text: string) => session.value.send(text),
+    send: (text: string, files?: FileInfo[]) => session.value.send(text, files),
     edit: (messageId: string, text: string) => session.value.edit(messageId, text),
     regenerate: (messageId: string) => session.value.regenerate(messageId),
     stop: () => session.value.stop(),

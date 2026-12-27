@@ -3,6 +3,10 @@ import {
   type ConversationPage,
   ConversationPageSchema,
   ConversationSchema,
+  ErrorSchema,
+  type FileInfo,
+  FileInfoSchema,
+  type FileLimits,
   type ModelOption,
   ModelOptionsSchema,
   type UpdateConversation,
@@ -33,8 +37,46 @@ export async function fetchConversation(id: string): Promise<Conversation> {
   return ConversationSchema.parse(await read(await call(`/conversations/${id}`)));
 }
 
-export async function fetchModels(): Promise<ModelOption[]> {
-  return ModelOptionsSchema.parse(await read(await call("/models"))).models;
+export async function fetchModels(): Promise<{ models: ModelOption[]; files: FileLimits }> {
+  return ModelOptionsSchema.parse(await read(await call("/models")));
+}
+
+export const fileUrl = (id: string): string => `/api/files/${encodeURIComponent(id)}`;
+
+/** Uses XMLHttpRequest, because fetch does not report the progress of an upload. */
+export function uploadFile(
+  conversationId: string,
+  file: File,
+  { signal, onProgress }: { signal: AbortSignal; onProgress: (part: number) => void },
+): Promise<FileInfo> {
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    const fail = (message = "The upload failed.") => reject(new Error(message));
+    request.open(
+      "POST",
+      `/api/conversations/${conversationId}/files?name=${encodeURIComponent(file.name)}`,
+    );
+    request.responseType = "json";
+    request.setRequestHeader("Content-Type", "application/octet-stream");
+    request.upload.onprogress = ({ loaded, total }) => onProgress(total ? loaded / total : 0);
+    request.onerror = () => fail();
+    request.onabort = () => fail();
+    request.onload = () => {
+      if (request.status === 401) goToSignIn();
+      const info = FileInfoSchema.safeParse(request.response);
+      if (request.status === 201 && info.success) return resolve(info.data);
+      const refusal = ErrorSchema.safeParse(request.response);
+      const isExplained = request.status >= 400 && request.status < 500 && request.status !== 404;
+      fail(isExplained && refusal.success ? refusal.data.error : undefined);
+    };
+    signal.addEventListener("abort", () => request.abort());
+    if (signal.aborted) return fail();
+    request.send(file);
+  });
+}
+
+export async function deleteFile(id: string): Promise<void> {
+  await call(`/files/${id}`, { method: "DELETE" });
 }
 
 export async function postConversation(): Promise<Conversation> {

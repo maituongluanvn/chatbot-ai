@@ -12,8 +12,8 @@
     "enabled": true
   },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatAgent"] }],
-  // Finishes conversation deletes that were interrupted.
-  "triggers": { "crons": ["*/15 * * * *"] },
+  // Finishes interrupted deletes, and once a day removes uploads that were never sent.
+  "triggers": { "crons": ["*/15 * * * *", "17 3 * * *"] },
   "env": {
     "local": {
       "name": "api-local",
@@ -54,7 +54,12 @@
           "migrations_dir": "../../packages/db/migrations"
         }
       ],
-      // No R2 bucket yet: nothing uses it before M5, and R2 is not turned on in the account.
+      "r2_buckets": [
+        {
+          "binding": "BUCKET",
+          "bucket_name": "chatbot-ai"
+        }
+      ],
       "ai": {
         "binding": "AI"
       },

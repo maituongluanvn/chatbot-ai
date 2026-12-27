@@ -14,7 +14,9 @@ const INSTRUCTIONS =
 
 const excerpt = (message?: ChatMessage): string =>
   (message?.parts ?? [])
-    .map((part) => (part.type === "text" ? part.text : ""))
+    .map((part) =>
+      part.type === "text" ? part.text : part.type === "data-file" ? `[${part.data.name}] ` : "",
+    )
     .join("")
     .slice(0, EXCERPT_LENGTH);
 
