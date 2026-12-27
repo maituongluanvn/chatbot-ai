@@ -38,7 +38,7 @@ uses `AI_GATEWAY_ID` from `wrangler.jsonc` through its own binding.
 
 - **Change the token:** create the new one in Cloudflare, enter it on the Connection page, press "Test and save", then
   delete the old one in Cloudflare.
-- **Change `CONNECTION_KEY`:** `pnpm --filter api run set-connection-key`. The saved token cannot be read from that moment
+- **Change `BETTER_AUTH_SECRET`:** the key of the saved token is made from it. The token cannot be read from that moment
   and chats fail, because the site never uses another account in its place. Enter the token again at once, or first
   switch to "This Cloudflare account".
 - **Someone else changed it:** you received an alert that you did not expect. Remove the connection, change
@@ -119,11 +119,10 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 
 | Secret | What else to do, and what happens |
 | --- | --- |
-| `BETTER_AUTH_SECRET` | Signs out every user and the admin. Stored OAuth tokens become unreadable; users sign in again. |
+| `BETTER_AUTH_SECRET` | Signs out every user and the admin. Users sign in again. The AI Gateway token must be entered again. |
 | `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET` | Create the new one at the provider, set it here, test a sign-in, then delete the old one. |
 | `ADMIN_PASSWORD` | At least 16 characters. Signs the admin out everywhere. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Change both together. With a wrong pair nobody can sign in; people already signed in stay. |
-| `CONNECTION_KEY` | At least 32 characters. The saved AI Gateway token must be entered again. See "The AI Gateway connection". |
 | `ALERT_WEBHOOK_URL` | Then use "Send a test alert" in Settings. |
 
 ## Alerts
@@ -134,7 +133,7 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 | ... and has no enabled fallback | Chats fail now. Test and enable another model, and set it as the default. |
 | A model failed 3 daily checks | Press Test on the admin site. If it fails again, disable the model. |
 | The site reached its daily cost limit | Look at Usage for one user with most of the cost. Ban them, lower their limit, or raise the site's. |
-| Chats fail. The saved token cannot be read | `CONNECTION_KEY` changed or is missing. Enter the token again on the Connection page. |
+| Chats fail. The saved token cannot be read | `BETTER_AUTH_SECRET` changed. Enter the token again on the Connection page. |
 | The connection was changed or removed | Nothing, if it was you. If not, see "The AI Gateway connection". |
 | A daily job failed | Search the logs for `event = job.failed`. The job runs again the next day. |
 

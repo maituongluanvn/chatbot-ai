@@ -21,6 +21,7 @@ import {
   saveConnection,
 } from "./connection";
 import { checkModels } from "./health";
+import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
 import { log } from "./log";
 import { getMockModel, type getModel, type ModelConnection } from "./models";
 import { loadModels } from "./resolve-model";
@@ -78,7 +79,7 @@ const deployed: Env = {
   AI_GATEWAY_ID: "of-the-deployment",
   AI_ACCOUNT_ID: undefined,
   AI_API_TOKEN: undefined,
-  CONNECTION_KEY: "k".repeat(32),
+  BETTER_AUTH_SECRET: "k".repeat(32),
 };
 
 beforeEach(async () => {
@@ -225,9 +226,9 @@ describe("a token that cannot be read", () => {
   it("gives an error and one alert, and never uses the environment's values", async () => {
     await save();
     const others: Env[] = [
-      { ...withValues, CONNECTION_KEY: "another-key" },
-      { ...deployed, CONNECTION_KEY: undefined },
-      { ...deployed, CONNECTION_KEY: "z".repeat(32) },
+      { ...withValues, BETTER_AUTH_SECRET: "another-secret" },
+      { ...deployed, BETTER_AUTH_SECRET: undefined },
+      { ...deployed, BETTER_AUTH_SECRET: "z".repeat(32) },
     ];
     for (const other of others) {
       await expect(loadConnection(other, alert)).rejects.toThrow("cannot be read");
@@ -263,10 +264,10 @@ describe("a token that cannot be read", () => {
 });
 
 describe("a deployed Worker", () => {
-  it("refuses to save a token without a key of 32 characters, and names the command", async () => {
-    for (const CONNECTION_KEY of [undefined, "", "k".repeat(31), "local-connection-key"]) {
-      const without = { ...deployed, CONNECTION_KEY };
-      await expect(save({}, answers, without)).rejects.toThrow("set-connection-key");
+  it("refuses to save a token without a sign-in secret of its own", async () => {
+    for (const BETTER_AUTH_SECRET of [undefined, "", LOCAL_AUTH_SECRET]) {
+      const without = { ...deployed, BETTER_AUTH_SECRET };
+      await expect(save({}, answers, without)).rejects.toThrow("BETTER_AUTH_SECRET");
       expect((await loadConnection(without)).connection).toEqual({
         kind: "binding",
         binding: deployed.AI,
@@ -276,8 +277,8 @@ describe("a deployed Worker", () => {
     expect(answers).not.toHaveBeenCalled();
   });
 
-  it("can use another gateway of its own account, without a key", async () => {
-    const without = { ...deployed, CONNECTION_KEY: undefined };
+  it("can use another gateway of its own account, without a secret", async () => {
+    const without = { ...deployed, BETTER_AUTH_SECRET: undefined };
     const binding = { mode: "binding", gatewayId: "second", password } as const;
     await saveConnection(db, without, ADMIN_USERNAME, binding, answers, alert);
     expect((await loadConnection(without)).connection).toMatchObject({

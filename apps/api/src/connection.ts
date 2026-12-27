@@ -6,22 +6,19 @@ import {
 } from "@chatbot-ai/shared/admin";
 import { AdminRuleError, auditLastWrite, type Change, changedMeanwhile } from "./admin-models";
 import { sendAlert } from "./alerts";
+import { AuthSetupError, getSecret } from "./auth";
 import { environmentConnection, getModel, type ModelConnection, ModelSetupError } from "./models";
 import { type Probe, probeModel } from "./probe-model";
 import { isWithinRate } from "./rate-limit";
 import { type Db, followFallbacks, loadModels, type ModelRow } from "./resolve-model";
 import type { Env } from "./types";
 
-/** Too short for a deployed Worker, so that one never encrypts with it. */
-const LOCAL_CONNECTION_KEY = "local-connection-key";
-const MIN_KEY_LENGTH = 32;
 const IV_BYTES = 12;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 const UNREADABLE =
   "The saved AI Gateway token cannot be read. Enter it again on the Connection page.";
-const NO_KEY =
-  "The server cannot keep a token yet. Set its key first: pnpm --filter api run set-connection-key";
+const NO_KEY = "The server cannot keep a token: BETTER_AUTH_SECRET is missing.";
 
 interface Row {
   mode: "environment" | "binding" | "token";
@@ -33,9 +30,14 @@ interface Row {
   updated_at: number;
 }
 
-function getConnectionKey({ ENVIRONMENT, CONNECTION_KEY }: Env): string | null {
-  if (ENVIRONMENT === "local") return CONNECTION_KEY || LOCAL_CONNECTION_KEY;
-  return CONNECTION_KEY && CONNECTION_KEY.length >= MIN_KEY_LENGTH ? CONNECTION_KEY : null;
+/** Made from the sign-in secret, so a deployment has nothing more to set up. */
+function getConnectionKey(env: Env): string | null {
+  try {
+    return `ai-connection:${getSecret(env)}`;
+  } catch (error) {
+    if (error instanceof AuthSetupError) return null;
+    throw error;
+  }
 }
 
 const encode = (text: string) => new TextEncoder().encode(text);

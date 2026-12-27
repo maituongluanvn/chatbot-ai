@@ -16,8 +16,6 @@ export interface Env {
   CHAT_POLICY_AUD?: string;
   /** The admin site's password. A deployed Worker refuses a short one. */
   ADMIN_PASSWORD?: string;
-  /** Encrypts the AI Gateway token that the admin site saves. */
-  CONNECTION_KEY?: string;
   /** Where alerts go: a Slack or Discord webhook. It is a secret. */
   ALERT_WEBHOOK_URL?: string;
   /** The chat app's public origin, such as https://chat.example.com. */

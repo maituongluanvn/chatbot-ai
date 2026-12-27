@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import {
   type AdminConnection,
+  gatewayUrl,
   MOCK_ACCOUNT_ID,
+  parseGatewayUrl,
   SaveConnectionSchema,
   type SavedConnection,
 } from "@chatbot-ai/shared/admin";
@@ -24,7 +26,7 @@ const status = ref<"loading" | "ready" | "error">("loading");
 const loadError = ref<string | null>(null);
 const form = reactive({
   mode: "token" as "binding" | "token",
-  accountId: "",
+  url: "",
   gatewayId: "",
   token: "",
   password: "",
@@ -35,7 +37,7 @@ function show(next: AdminConnection) {
   const saved = next.source === "saved" ? next : null;
   Object.assign(form, {
     mode: saved?.mode ?? (next.hasBinding ? "binding" : "token"),
-    accountId: saved?.accountId ?? "",
+    url: saved?.accountId && saved.gatewayId ? gatewayUrl(saved.accountId, saved.gatewayId) : "",
     gatewayId: next.gatewayId ?? "",
     token: "",
     password: "",
@@ -63,7 +65,7 @@ const keepsToken = computed(
   () =>
     connection.value?.tokenLast4 != null &&
     !connection.value.problem &&
-    connection.value.accountId === form.accountId.trim(),
+    connection.value.accountId === parseGatewayUrl(form.url)?.accountId,
 );
 const tokenHint = computed(() =>
   keepsToken.value
@@ -74,9 +76,10 @@ const tokenHint = computed(() =>
 const localHint = import.meta.env.DEV
   ? `On this computer, the account ID ${MOCK_ACCOUNT_ID} with any token reaches the mock model.`
   : "";
+const urlHint = `It looks like ${gatewayUrl("<account ID>", "<gateway ID>")}. ${localHint}`;
 
+const URL_NAME = "Gateway URL (the address of a gateway in Cloudflare AI Gateway)";
 const FIELD_NAMES: Record<string, string> = {
-  accountId: "Account ID (32 characters, 0 to 9 and a to f)",
   gatewayId: "Gateway ID (letters, digits, - and _, 64 at most)",
   token: "API token",
   password: "Admin password",
@@ -89,21 +92,21 @@ const tests = ref<SavedConnection["tests"]>([]);
 async function submit() {
   error.value = null;
   tests.value = [];
-  const common = { gatewayId: form.gatewayId.trim(), password: form.password };
+  const address = form.mode === "token" ? parseGatewayUrl(form.url) : null;
+  if (form.mode === "token" && !address) {
+    error.value = `Check this field: ${URL_NAME}.`;
+    return;
+  }
   const token = form.token.trim();
   if (form.mode === "token" && !token && !keepsToken.value) {
     error.value = `Check this field: ${FIELD_NAMES.token}.`;
     return;
   }
+  const { password } = form;
   const parsed = SaveConnectionSchema.safeParse(
-    form.mode === "binding"
-      ? { mode: "binding", ...common }
-      : {
-          mode: "token",
-          accountId: form.accountId.trim().toLowerCase(),
-          ...(token && { token }),
-          ...common,
-        },
+    address
+      ? { mode: "token", ...address, ...(token && { token }), password }
+      : { mode: "binding", gatewayId: form.gatewayId.trim(), password },
   );
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0]);
@@ -240,10 +243,10 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
                 :class="LINK"
                 >AI Gateway in Cloudflare</a
               >
-              and create a gateway. Its ID is the gateway ID.
+              and create a gateway.
+              {{ form.mode === "token" ? "Copy its API endpoint URL." : "Its ID is the gateway ID." }}
             </li>
             <template v-if="form.mode === 'token'">
-              <li>The account ID is in the address of that page, after dash.cloudflare.com/.</li>
               <li>
                 Create a token on
                 <a
@@ -262,19 +265,19 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
 
         <template v-if="form.mode === 'token'">
           <p v-if="!connection.canSaveToken" class="text-sm text-danger">
-            The server cannot keep a token yet. Run this first:
-            <code>pnpm --filter api run set-connection-key</code>
+            The server cannot keep a token: BETTER_AUTH_SECRET is missing.
           </p>
-          <Field label="Account ID" :hint="localHint || undefined">
+          <Field label="Gateway URL" :hint="urlHint">
             <Input
-              v-model="form.accountId"
+              v-model="form.url"
+              type="url"
               autocomplete="off"
               spellcheck="false"
               :disabled="isSaving"
             />
           </Field>
         </template>
-        <Field label="Gateway ID">
+        <Field v-if="form.mode === 'binding'" label="Gateway ID">
           <Input
             v-model="form.gatewayId"
             autocomplete="off"

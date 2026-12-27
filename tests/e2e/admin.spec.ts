@@ -253,8 +253,10 @@ test("a new connection and default answer the next message of an open chat", asy
   await setDefault(admin, "gpt-oss-120b");
   await openPage(admin, "Connection");
   const save = admin.getByRole("button", { name: "Test and save" });
-  await admin.getByLabel("Account ID").fill("0".repeat(32)); // The mock, on a local Worker only.
-  await admin.getByLabel("Gateway ID").fill("e2e");
+  // Account ID 32 zeros reaches the mock, on a local Worker only.
+  await admin
+    .getByLabel("Gateway URL")
+    .fill(`https://gateway.ai.cloudflare.com/v1/${"0".repeat(32)}/e2e`);
   await admin.getByLabel("API token", { exact: false }).last().fill("token-of-the-browser-test");
   await admin.getByLabel("Admin password").fill("wrong");
   await save.click();

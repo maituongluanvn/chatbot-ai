@@ -81,19 +81,16 @@ pnpm --filter api run set-admin-password
 ### Connecting an AI Gateway
 
 On the admin site, open Connection. "This Cloudflare account" needs only a gateway ID and works on the deployed site.
-"API token" works everywhere, with an account ID, a gateway ID and a token that has one permission, Workers AI Read.
+"API token" works everywhere, with the gateway URL
+(`https://gateway.ai.cloudflare.com/v1/ACCOUNT_ID/GATEWAY_ID`) and a token that has one permission, Workers AI Read.
 The page tests the values with the default model and saves them only when it answers. A saved connection wins over the
 `AI_*` values of the deployment, from the next message on.
 
-The token is stored encrypted. A deployed site needs a key for that, once. This command makes a random one and does not
-show it:
+The token is stored encrypted in D1. The key is made from `BETTER_AUTH_SECRET`, so there is nothing more to set up.
 
-```bash
-pnpm --filter api run set-connection-key
-```
-
-To try the page without an account, use the account ID `00000000000000000000000000000000` with any token of 20
-characters or more on a local site. It reaches the mock model.
+To try the page without an account, enter
+`https://gateway.ai.cloudflare.com/v1/00000000000000000000000000000000/test` and any token of 20 characters or more on a
+local site. It reaches the mock model.
 
 ### Alerts and limits
 
