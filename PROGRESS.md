@@ -39,8 +39,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - CI on master is red only in `deploy-staging`, because `CLOUDFLARE_API_TOKEN` is not set. The test and Playwright
   jobs pass, so check which job failed before treating it as a code problem.
 - The staging deploy leaves out the admin app on purpose, until its Worker verifies Access.
-- The CI smoke test sends its token as `Authorization: Bearer`. Access service tokens use the `CF-Access-Client-Id` and
-  `CF-Access-Client-Secret` headers, so expect to change it when staging exists.
 - axe is not installed, so no accessibility scan was run on the M2 screens (M4 adds it).
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
 - Staging has its D1 database but no R2 bucket. Before M5, turn on R2 in the account, create `chatbot-ai-staging` and
@@ -49,8 +47,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
-- The staging hostname, and the `CLOUDFLARE_API_TOKEN` and `CF_ACCESS_TOKEN` secrets in GitHub. Neither was set on
-  2026-12-27.
+- The account's workers.dev subdomain, for `APP_ORIGIN` and the smoke test. Staging is `chat-staging.<it>.workers.dev`.
+- In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Staging: the Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
@@ -60,6 +58,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: Staging uses a free workers.dev address, because the owner does not want to buy a domain now. Protect it with
+  a self-hosted Access application for that hostname. The Worker's own "Access" tab blocks WebSockets.
 - 2026-12-27: The owner allowed M2 to start before M1 passed on staging. This was a one-time exception.
 - 2026-12-27: `conversations.user_id` has no foreign key: a cascade would skip clearing the Durable Object.
 - 2026-12-27: Untitled chats show "New chat". Do not use the first message as the title: rule 1 keeps its text out of D1.

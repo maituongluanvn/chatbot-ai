@@ -97,6 +97,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Smoke test
+        env:
+          CF_ACCESS_CLIENT_ID: ${{ secrets.CF_ACCESS_CLIENT_ID }}
+          CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
         run: |
-          curl -f -H "Authorization: Bearer ${{ secrets.CF_ACCESS_TOKEN }}" \
+          curl -fsS -A "chatbot-ai-smoke-test" \
+            -H "CF-Access-Client-Id: $CF_ACCESS_CLIENT_ID" \
+            -H "CF-Access-Client-Secret: $CF_ACCESS_CLIENT_SECRET" \
             https://staging.chatbot.example.com/api/health

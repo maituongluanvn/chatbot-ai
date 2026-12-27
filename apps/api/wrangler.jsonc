@@ -39,7 +39,10 @@
       }
     },
     "staging": {
-      "name": "api-staging",
+      // The Worker name is the first part of its workers.dev address.
+      "name": "chat-staging",
+      "workers_dev": true,
+      "preview_urls": false,
       "durable_objects": {
         "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
       },

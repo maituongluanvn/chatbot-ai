@@ -23,7 +23,7 @@
       "services": [
         {
           "binding": "ADMIN_API",
-          "service": "api-staging"
+          "service": "chat-staging"
         }
       ],
       "vars": {
