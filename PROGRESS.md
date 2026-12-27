@@ -6,8 +6,8 @@ instead of adding to it. Git history holds the details.
 ## Now
 
 - **Milestone:** M8 Admin upgrade, code done. What is open in M2 to M8 are live checks, below and in `docs/launch.md`.
-- **Next step:** The owner saves a real gateway URL and token on the deployed Connection page. `IS_PUBLIC` stays "false".
-- **Blocked by:** that real gateway and token, for the M8 "Done when" check.
+- **Next step:** Deploy the chat icons and dialog change (#33) when the owner agrees. `IS_PUBLIC` stays "false".
+- **Blocked by:** the owner's answer about that deploy.
 
 ## Milestones
 
@@ -49,7 +49,6 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Waiting for the owner
 
-- For M8: a real gateway URL and token on the Connection page.
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
 - Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.
@@ -60,6 +59,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 ## Decisions
 
 Not in CLAUDE.md or DESIGN.md, newest first, with the reason.
+- 2026-12-28: A chat's icon is a topic from a fixed list, picked by the title model (#33). Older chats keep the plain one.
 - 2026-12-28: No extra setup: the token's key comes from `BETTER_AUTH_SECRET`, not `CONNECTION_KEY` (M8 file).
 - 2026-12-28: `ai_connection` always has one row and its version only grows. Do not delete the row: a test counts only for
   the version it ran with. A token that cannot be read stops chats; it never falls back to the environment.

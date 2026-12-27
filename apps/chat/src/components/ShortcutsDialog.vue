@@ -15,7 +15,7 @@ const shortcuts = [
 </script>
 
 <template>
-  <Dialog title="Keyboard shortcuts" :open="open" @close="emit('close')">
+  <Dialog title="Keyboard shortcuts" :open="open" close-on-backdrop @close="emit('close')">
     <dl class="space-y-2 text-sm">
       <div v-for="{ keys, action } in shortcuts" :key="keys" class="flex justify-between gap-4">
         <dt class="text-ink">{{ action }}</dt>

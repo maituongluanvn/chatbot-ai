@@ -20,6 +20,8 @@ export const conversations = sqliteTable(
     // No foreign key: a cascade would skip clearing the conversation's Durable Object.
     userId: text("user_id").notNull(),
     title: text("title"),
+    /** A topic name from the shared list, chosen with the automatic title. */
+    icon: text("icon"),
     /** A models.id. Null follows the default model. Rows from before M2 say "default" instead. */
     modelId: text("model_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),

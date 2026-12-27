@@ -50,6 +50,21 @@ describe("the automatic title", () => {
     expect(await titleOf(id)).toBe("Baking bread");
   });
 
+  it.each([
+    ["food | Baking bread", "Baking bread", "food"],
+    ['"Travel | Three days in Hue."', "Three days in Hue", "travel"],
+    ["vim | tmux setup", "vim | tmux setup", null],
+    ["<svg> | Icons", "<svg> | Icons", null],
+  ])("takes only a known topic from %s", async (reply, title, icon) => {
+    await useTitles(async () => reply);
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    const frame = await tab.waitFor(({ type }) => type === "chatbot_title");
+    expect(frame).toMatchObject({ title, icon });
+    const response = await request(`/api/conversations/${id}`, "alice");
+    expect(await response.json()).toMatchObject({ title, icon });
+  });
+
   it("never replaces a name that the user gave, even while it is being written", async () => {
     await useTitles(async () => {
       await setTitle(id, "Mine");

@@ -44,9 +44,9 @@ async function setModel(id: string, modelId: string | null) {
 }
 
 /** The server names a chat after its first answer. */
-function applyTitle(id: string, title: string) {
+function applyTitle(id: string, title: string, icon: Conversation["icon"]) {
   const conversation = byId.value.get(id);
-  if (conversation) byId.value.set(id, { ...conversation, title });
+  if (conversation) byId.value.set(id, { ...conversation, title, icon });
 }
 
 /** The newest chats with this text in their title. */

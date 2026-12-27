@@ -29,9 +29,30 @@ export const UpdateConversationSchema = z
 
 export type UpdateConversation = z.infer<typeof UpdateConversationSchema>;
 
+/** What a chat can be about. The chat app has an icon for each. */
+export const TOPICS = [
+  "code",
+  "writing",
+  "language",
+  "math",
+  "science",
+  "learning",
+  "idea",
+  "travel",
+  "food",
+  "health",
+  "money",
+  "chat",
+] as const;
+export type Topic = (typeof TOPICS)[number];
+/** A topic from a newer or older version counts as none. */
+const TopicSchema = z.enum(TOPICS).nullable().catch(null);
+
 export const ConversationSchema = z.object({
   id: z.uuid(),
   title: z.string().nullable(),
+  /** Chosen with the automatic title. */
+  icon: TopicSchema,
   /** Null follows the default model. */
   modelId: z.string().nullable(),
   createdAt: z.number(),
@@ -172,7 +193,11 @@ export type ChatRequestBody = z.infer<typeof ChatRequestBodySchema>;
 
 /** Sent to every open tab when the server has named the conversation. */
 export const TITLE_FRAME = "chatbot_title";
-export const TitleFrameSchema = z.object({ type: z.literal(TITLE_FRAME), title: z.string() });
+export const TitleFrameSchema = z.object({
+  type: z.literal(TITLE_FRAME),
+  title: z.string(),
+  icon: TopicSchema,
+});
 
 /** Saved with each assistant message. */
 export const MessageMetadataSchema = z.object({
