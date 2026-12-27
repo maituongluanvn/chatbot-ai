@@ -1,9 +1,10 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { schema } from "@chatbot-ai/db/schema";
 import { betterAuth } from "better-auth";
-import { admin } from "better-auth/plugins";
+import { admin, captcha } from "better-auth/plugins";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
+import type { SettingValues } from "./resolve-model";
 import type { Env } from "./types";
 
 type AuthEnv = Pick<
@@ -16,6 +17,8 @@ type AuthEnv = Pick<
   | "GOOGLE_CLIENT_SECRET"
   | "GITHUB_CLIENT_ID"
   | "GITHUB_CLIENT_SECRET"
+  | "TURNSTILE_SITE_KEY"
+  | "TURNSTILE_SECRET_KEY"
 >;
 
 /** Sign-in is not configured. The message names settings, never their values. */
@@ -39,11 +42,27 @@ export function getSecret(env: AuthEnv): string {
   return env.BETTER_AUTH_SECRET;
 }
 
-const provider = (clientId?: string, clientSecret?: string) =>
-  clientId && clientSecret ? { clientId, clientSecret } : undefined;
+export const hasTurnstile = (env: AuthEnv): boolean =>
+  Boolean(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY);
 
-/** Create one per request (rule 4). */
-export function createAuth(env: AuthEnv, db: DrizzleD1Database<typeof schema>) {
+/** What an admin must do before strangers can create accounts, or null. */
+export const signUpProblem = (env: AuthEnv): string | null =>
+  env.ENVIRONMENT === "local" || hasTurnstile(env)
+    ? null
+    : "Set TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY on the server first.";
+
+/** Off unless an admin turned it on, and never without Turnstile on a deployed site. */
+export const allowsSignUps = (env: AuthEnv, values: SettingValues): boolean =>
+  values.allows_sign_ups === "true" && signUpProblem(env) === null;
+
+/** Create one per request (rule 4). Without "canSignUp", only existing users can sign in. */
+export function createAuth(
+  env: AuthEnv,
+  db: DrizzleD1Database<typeof schema>,
+  { canSignUp = false }: { canSignUp?: boolean } = {},
+) {
+  const provider = (clientId?: string, clientSecret?: string) =>
+    clientId && clientSecret ? { clientId, clientSecret, disableSignUp: !canSignUp } : undefined;
   const google = provider(env.GOOGLE_CLIENT_ID, env.GOOGLE_CLIENT_SECRET);
   const github = provider(env.GITHUB_CLIENT_ID, env.GITHUB_CLIENT_SECRET);
 
@@ -66,7 +85,22 @@ export function createAuth(env: AuthEnv, db: DrizzleD1Database<typeof schema>) {
         "/get-session": false,
       },
     },
-    plugins: [admin()],
+    plugins: [
+      admin(),
+      ...(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY
+        ? [
+            captcha({
+              provider: "cloudflare-turnstile",
+              secretKey: env.TURNSTILE_SECRET_KEY,
+              // The defaults are only for passwords, which this app does not have.
+              endpoints: ["/sign-in/*"],
+              ...(env.ENVIRONMENT !== "local" && {
+                allowedHostnames: [new URL(getAppOrigin(env)).hostname],
+              }),
+            }),
+          ]
+        : []),
+    ],
   });
 }
 

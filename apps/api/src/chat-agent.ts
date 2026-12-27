@@ -365,6 +365,11 @@ export class ChatAgent extends AIChatAgent<Env> {
     await this.destroy();
   }
 
+  /** Every message as JSON, for the user's own copy of their data. */
+  exportMessages(): string {
+    return JSON.stringify(this.messages);
+  }
+
   countMessages(): number {
     return this.messages.length;
   }

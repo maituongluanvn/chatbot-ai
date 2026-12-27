@@ -28,6 +28,9 @@ export const mayUpload = (env: Pick<Env, "DB">, userId: string) =>
 export const maySend = (env: Pick<Env, "DB">, userId: string) =>
   isWithinRate(env, `message:${userId}`, 20, MINUTE_MS);
 
+export const mayExport = (env: Pick<Env, "DB">, userId: string) =>
+  isWithinRate(env, `export:${userId}`, 5, 60 * MINUTE_MS);
+
 /** Better Auth and the limits above never remove their rows. No window is longer than a day. */
 export const clearOldRates = ({ DB }: Pick<Env, "DB">, now = Date.now()) =>
   DB.prepare("DELETE FROM rate_limit WHERE last_request < ?")

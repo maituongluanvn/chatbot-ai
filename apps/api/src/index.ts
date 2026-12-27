@@ -2,7 +2,9 @@ import { schema } from "@chatbot-ai/db/schema";
 import {
   ConversationListQuerySchema,
   CreateConversationSchema,
+  DeleteAccountSchema,
   type ModelOption,
+  type SignInOptions,
   UpdateConversationSchema,
   UploadQuerySchema,
 } from "@chatbot-ai/shared/schemas";
@@ -12,9 +14,11 @@ import { type Context, Hono } from "hono";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { verifyAccessJwt } from "./access";
+import { deleteAccount, exportAccount } from "./account";
 import { sendAlert } from "./alerts";
-import { createAuth, getAppOrigin, isBanned } from "./auth";
+import { allowsSignUps, createAuth, getAppOrigin, hasTurnstile, isBanned } from "./auth";
 import {
+  clearConversations,
   createConversation,
   finishDelete,
   getConversation,
@@ -27,7 +31,7 @@ import {
 import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFile } from "./files";
 import { checkModels } from "./health";
 import { log } from "./log";
-import { clearOldRates, mayUpload } from "./rate-limit";
+import { clearOldRates, mayExport, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
 import { cleanUsage } from "./usage";
@@ -41,6 +45,14 @@ interface AppEnv {
 }
 
 const app = new Hono<AppEnv>();
+
+/** For the API. The pages have theirs in apps/chat/public/_headers. */
+const API_HEADERS = {
+  "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
+  "X-Content-Type-Options": "nosniff",
+  "Referrer-Policy": "no-referrer",
+  "Strict-Transport-Security": "max-age=31536000",
+};
 
 const notFound = (c: Context<AppEnv>) => c.json({ error: "Not found" }, 404);
 const invalid = (c: Context<AppEnv>) => c.json({ error: "Invalid request" }, 400);
@@ -63,12 +75,17 @@ app.use(async (c, next) => {
   c.set("db", drizzle(c.env.DB, { schema }));
   await next();
   // The response of a WebSocket upgrade cannot be changed.
-  if (!c.res.webSocket) c.header("X-Request-Id", c.var.requestId);
+  if (c.res.webSocket) return;
+  c.header("X-Request-Id", c.var.requestId);
+  for (const [name, value] of Object.entries(API_HEADERS)) {
+    // A file has a policy of its own.
+    if (!c.res.headers.has(name)) c.header(name, value);
+  }
 });
 
 // Cloudflare Access, until the public launch. A deploy without its settings stays closed.
 app.use(async (c, next) => {
-  if (c.env.ENVIRONMENT !== "local") {
+  if (c.env.ENVIRONMENT !== "local" && c.env.IS_PUBLIC !== "true") {
     const { CHAT_POLICY_AUD: audience, TEAM_DOMAIN: teamDomain } = c.env;
     if (!teamDomain || !audience) return c.json({ error: "Access configuration missing" }, 500);
     const token = c.req.header("Cf-Access-Jwt-Assertion");
@@ -114,13 +131,52 @@ app.get("/api/health", async (c) => {
 
 // The admin plugin also serves its API here. Admin routes belong only in AdminApi (rule 13).
 app.all("/api/auth/admin/*", notFound);
-app.on(["GET", "POST"], "/api/auth/*", (c) => createAuth(c.env, c.var.db).handler(c.req.raw));
+app.on(["GET", "POST"], "/api/auth/*", async (c) => {
+  const { settings } = await loadModels(c.var.db);
+  const canSignUp = allowsSignUps(c.env, settings);
+  return createAuth(c.env, c.var.db, { canSignUp }).handler(c.req.raw);
+});
+
+app.get("/api/sign-in-options", async (c) => {
+  const options: SignInOptions = {
+    allowsSignUps: allowsSignUps(c.env, (await loadModels(c.var.db)).settings),
+    turnstileSiteKey: hasTurnstile(c.env) ? (c.env.TURNSTILE_SITE_KEY ?? null) : null,
+  };
+  return c.json(options);
+});
+
+app.use("/api/account/*", requireUser);
+
+app.get("/api/account/export", async (c) => {
+  if (!(await mayExport(c.env, c.var.userId))) {
+    return c.json({ error: "You can do this 5 times an hour. Please try again later." }, 429);
+  }
+  return new Response(await exportAccount(c.var.db, c.env, c.var.userId), {
+    headers: {
+      "Content-Type": "application/json; charset=utf-8",
+      "Content-Disposition": 'attachment; filename="my-chat-data.json"',
+      "Cache-Control": "no-store",
+    },
+  });
+});
+
+app.delete("/api/account", async (c) => {
+  const body = DeleteAccountSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const conversationIds = await deleteAccount(c.env, c.var.userId, body.data.email);
+  if (!conversationIds) return c.json({ error: "This is not the address of your account." }, 400);
+  // The account is gone. What takes longer goes on after the answer, and the scheduled job
+  // finishes whatever is left.
+  c.executionCtx.waitUntil(clearConversations(c.var.db, c.env, conversationIds));
+  return c.body(null, 204);
+});
 
 app.use("/api/conversations/*", requireUser);
 
 app.post("/api/conversations", async (c) => {
   if (!CreateConversationSchema.safeParse(await readJson(c)).success) return invalid(c);
-  return c.json(await createConversation(c.var.db, c.var.userId), 201);
+  const conversation = await createConversation(c.var.db, c.var.userId);
+  return conversation ? c.json(conversation, 201) : c.json({ error: "Unauthorized" }, 401);
 });
 
 app.get("/api/conversations", async (c) => {

@@ -1,12 +1,16 @@
+import { schema } from "@chatbot-ai/db/schema";
 import type { AdminUser, AdminUserPage, UsageReport } from "@chatbot-ai/shared/admin";
+import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "./admin-api";
+import { updateSettings } from "./admin-models";
 import { createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
 import { sendAlert } from "./alerts";
 import { ADMIN_ORIGIN, callAdmin, resetModels } from "./test-admin";
 import { createConversation, env, openTab, request, signIn } from "./test-chat";
 import { dayOf } from "./usage";
 
+const db = drizzle(env.DB, { schema });
 const users = async (query = "") =>
   (await callAdmin(`/users${query}`)).json<AdminUserPage>().then((page) => page.users);
 const find = async (id: string) => (await users(`?search=${id}@`))[0] as AdminUser;
@@ -208,5 +212,21 @@ describe("alerts", () => {
     const settings = await (await call("/settings", "GET")).text();
     expect(settings).toContain('"hasAlertWebhook":true');
     expect(settings).not.toContain("hooks.example");
+  });
+});
+
+describe("the switch for sign-ups", () => {
+  it("is off at first, and a deployed site needs Turnstile to turn it on", async () => {
+    const settings = async () => (await callAdmin("/settings")).json<{ allowsSignUps: boolean }>();
+    expect((await settings()).allowsSignUps).toBe(false);
+    expect((await callAdmin("/settings", "PATCH", { allowsSignUps: true })).status).toBe(200);
+    expect((await settings()).allowsSignUps).toBe(true);
+
+    const deployed = { ...env, ENVIRONMENT: "production" };
+    const input = { allowsSignUps: true };
+    await expect(updateSettings(db, deployed, "admin", input)).rejects.toThrow("TURNSTILE");
+    await updateSettings(db, deployed, "admin", { allowsSignUps: false });
+    const ready = { ...deployed, TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
+    expect((await updateSettings(db, ready, "admin", input)).allowsSignUps).toBe(true);
   });
 });

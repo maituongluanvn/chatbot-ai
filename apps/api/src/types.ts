@@ -26,6 +26,11 @@ export interface Env {
   CHAT_PORT?: string;
   ADMIN_PORT?: string;
   BETTER_AUTH_SECRET?: string;
+  /** Turnstile on the sign-in page. A deployed site needs both to allow sign-ups. */
+  TURNSTILE_SITE_KEY?: string;
+  TURNSTILE_SECRET_KEY?: string;
+  /** "true" opens the chat site to everyone. Anything else keeps Cloudflare Access required. */
+  IS_PUBLIC?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GITHUB_CLIENT_ID?: string;

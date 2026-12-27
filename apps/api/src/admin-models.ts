@@ -8,6 +8,7 @@ import type {
   UpdateSettings,
 } from "@chatbot-ai/shared/admin";
 import { desc, eq, lt } from "drizzle-orm";
+import { signUpProblem } from "./auth";
 import type { getModel } from "./models";
 import { probeModel } from "./probe-model";
 import {
@@ -255,6 +256,7 @@ export async function getSettings(
     ...fileLimits(settings),
     ...usageLimits(settings),
     hasAlertWebhook: Boolean(env.ALERT_WEBHOOK_URL),
+    allowsSignUps: settings.allows_sign_ups === "true",
   };
 }
 
@@ -267,9 +269,10 @@ const SETTING_KEYS = {
   userDailyMessages: "user_daily_messages",
   userDailyTokens: "user_daily_tokens",
   siteDailyCostUsd: "site_daily_cost_usd",
+  allowsSignUps: "allows_sign_ups",
 } as const satisfies Partial<Record<keyof AdminSettings, keyof SettingValues>>;
 
-const toText = (value: string | number | null) => (value === null ? null : String(value));
+const toText = (value: string | number | boolean | null) => (value === null ? null : String(value));
 
 export async function updateSettings(
   db: Db,
@@ -279,8 +282,10 @@ export async function updateSettings(
 ): Promise<AdminSettings> {
   const [name, given] = Object.entries(input)[0] as [
     keyof typeof SETTING_KEYS,
-    string | number | null,
+    string | number | boolean | null,
   ];
+  const problem = name === "allowsSignUps" && given === true ? signUpProblem(env) : null;
+  if (problem) throw new AdminRuleError(problem);
   const key = SETTING_KEYS[name];
   const previous = toText((await getSettings(db, env))[name]);
   const value = toText(given) ?? "";

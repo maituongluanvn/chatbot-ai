@@ -39,14 +39,18 @@ export async function isOwner(db: Db, userId: string, id: string): Promise<boole
   return row !== undefined;
 }
 
-export async function createConversation(db: Db, userId: string): Promise<Conversation> {
-  const now = new Date();
-  const row = await db
-    .insert(conversations)
-    .values({ id: crypto.randomUUID(), userId, createdAt: now, updatedAt: now })
-    .returning()
-    .get();
-  return toConversation(row);
+/** Null when the account was deleted while the request was on its way. */
+export async function createConversation(db: Db, userId: string): Promise<Conversation | null> {
+  const id = crypto.randomUUID();
+  const now = Date.now();
+  const { meta } = await db.run(
+    sql`INSERT INTO conversations (id, user_id, created_at, updated_at)
+        SELECT ${id}, ${userId}, ${now}, ${now}
+        WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})`,
+  );
+  return meta.changes > 0
+    ? { id, title: null, modelId: null, createdAt: now, updatedAt: now }
+    : null;
 }
 
 const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
@@ -171,4 +175,18 @@ export async function retryDeletes(
     }
   }
   return { finished: rows.length - failed, failed };
+}
+
+/** Only for conversations already marked as deleted. The scheduled job retries a failure. */
+export async function clearConversations(db: Db, env: Env, ids: string[]): Promise<void> {
+  for (const id of ids) {
+    try {
+      await finishDelete(db, env, id);
+    } catch (error) {
+      log.error("conversation.delete.failed", {
+        conversationId: id,
+        error: error instanceof Error ? error.name : typeof error,
+      });
+    }
+  }
 }
