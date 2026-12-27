@@ -41,8 +41,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - M7 "Done when": closing sign-ups was seen in Docker only. No restore drill was done, because there is no staging.
 - M8 "Done when": seen with the mock only. With a real token, confirm that "Workers AI Read" is enough, that the model
   list loads, and that `explainProbe` in `connection.ts` names the right value (codes 2001 and 7003 are not in a doc).
-- The API test "logs which setting is missing" sometimes sees two error logs instead of one. It failed twice in CI and
-  once in 8 full local runs. The cause is not known.
+- API test "logs which setting is missing" sometimes gets two error logs, so CI can fail. Cause unknown.
 - PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
 - Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
 - On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
@@ -60,10 +59,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Decisions
 
-Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
-
-- 2026-12-28: The owner wants no extra setup, so the key of the saved token is made from `BETTER_AUTH_SECRET`, not from
-  `CONNECTION_KEY` as `docs/milestones/M8.md` says. The Connection page takes a gateway URL instead of two IDs.
+Not in CLAUDE.md or DESIGN.md, newest first, with the reason.
+- 2026-12-28: No extra setup: the token's key comes from `BETTER_AUTH_SECRET`, not `CONNECTION_KEY` (M8 file).
 - 2026-12-28: `ai_connection` always has one row and its version only grows. Do not delete the row: a test counts only for
   the version it ran with. A token that cannot be read stops chats; it never falls back to the environment.
 - 2026-12-28: Account ID 32 zeros reaches the mock on a local Worker only, so browser tests can connect without a model.
