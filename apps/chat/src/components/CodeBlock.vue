@@ -43,13 +43,13 @@ const Content = () => {
 </script>
 
 <template>
-  <div class="overflow-hidden rounded-lg border border-hairline bg-surface">
-    <div class="flex items-center justify-between border-b border-hairline px-3 py-1 text-sm">
-      <span class="text-ink-muted">{{ language || "Text" }}</span>
+  <div class="overflow-hidden rounded-lg bg-code-surface text-code-ink">
+    <div class="flex items-center justify-between border-b border-code-line px-3 py-1 text-sm">
+      <span class="text-code-comment">{{ language || "Text" }}</span>
       <button
         type="button"
         aria-label="Copy code"
-        class="rounded-lg px-2 py-1 text-ink focus-visible:outline-2 focus-visible:outline-focus"
+        class="rounded-lg px-2 py-1 text-code-ink focus-visible:outline-2 focus-visible:outline-focus"
         @click="copy(code)"
       >
         <span aria-live="polite">{{ label }}</span>

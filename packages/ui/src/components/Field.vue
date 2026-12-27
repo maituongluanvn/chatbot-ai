@@ -4,7 +4,7 @@ defineProps<{ label: string; hint?: string }>();
 
 <template>
   <label class="block">
-    <span class="mb-1 block text-sm font-semibold text-ink">{{ label }}</span>
+    <span class="mb-1 block text-sm font-medium text-ink">{{ label }}</span>
     <slot />
     <span v-if="hint" class="mt-1 block text-sm text-ink-muted">{{ hint }}</span>
   </label>

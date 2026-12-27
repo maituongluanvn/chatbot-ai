@@ -23,7 +23,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M4 Chat experience | done | #20 (merged) |
 | M5 Files | in progress | #21 (merged, deployed) |
 | M6 Limits and operations | in progress | #22 |
-| M7 Public launch | in progress | see the M7 pull request |
+| M7 Public launch | in progress | #23, and #24 to master |
 
 ## Open tasks
 
@@ -57,6 +57,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-28: The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
 - 2026-12-27: Only the five Better Auth routes that the app uses are open (`AUTH_ROUTES`). A new feature must add its own.
 - 2026-12-27: A deleted account's usage moves to the user "deleted", so the site's daily cost limit still counts it.
 - 2026-12-27: Sign-ups are off until an admin opens them, and a deployed site also needs Turnstile keys for that.

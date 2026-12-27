@@ -9,7 +9,7 @@ const props = defineProps<CardProps>();
 <template>
   <div
     :class="[
-      'rounded-card border bg-surface border-hairline',
+      'rounded-card border bg-raised border-hairline',
       props.class,
     ]"
   >

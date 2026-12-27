@@ -30,7 +30,7 @@ const table = ({ align, children: [head, ...rows] }: Table) => {
           scope: tag === "th" ? "col" : undefined,
           class: [
             "border-b border-hairline px-3 py-2",
-            tag === "th" && "font-semibold",
+            tag === "th" && "font-medium",
             align?.[index] === "right"
               ? "text-right"
               : align?.[index] === "center"
@@ -66,11 +66,11 @@ function render(node: Nodes): VNodeChild {
       // The page has the h1. Levels 1 and 2 of an answer look the same.
       return h(
         `h${Math.min(node.depth + 1, 6)}`,
-        { class: node.depth < 3 ? "text-xl font-semibold" : "font-semibold" },
+        { class: node.depth < 3 ? "text-xl font-medium" : "font-medium" },
         all(node.children),
       );
     case "strong":
-      return h("strong", { class: "font-semibold" }, all(node.children));
+      return h("strong", { class: "font-medium" }, all(node.children));
     case "emphasis":
       return h("em", all(node.children));
     case "delete":

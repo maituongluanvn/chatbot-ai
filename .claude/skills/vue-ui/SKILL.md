@@ -5,12 +5,11 @@ description: How to build and check screens in this project with Vue, Tailwind a
 
 # Vue UI work
 
-1. Read `DESIGN.md`. For the look of a component it does not cover, see
-   `docs/design/apple-reference.md`. `DESIGN.md` wins when they differ.
+1. Read `DESIGN.md`.
 2. Look in `packages/ui` first. Extend a shared component instead of copying it. Put a
    component there once both apps need it.
 3. Use the token names in `packages/ui/src/styles.css`: `bg-canvas` for the page,
-   `bg-surface` for raised areas, then `text-ink`, `border-hairline` and so on. No hex
+   `bg-surface` for glass areas, `bg-raised` for cards and fields, then `text-ink`, `border-hairline` and so on. No hex
    values, no Tailwind palette colors such as `bg-blue-50`, and no `dark:` classes.
 4. Build every state: empty, loading, error, disabled, long text and no connection.
 5. Keep server calls in composables or an API module, not in components. Validate
@@ -29,7 +28,7 @@ looks right.
 - axe reports no findings (`tests/e2e/experience.spec.ts`; add new screens to it)
 - `scripts/update-screenshots.sh` passes. After a wanted change, add `--update-snapshots=all` and look at the pictures.
   It needs the default ports: on others the origin check refuses the WebSocket
-- One blue pill per view, no shadows, no gradients
+- One dark pill per view, cobalt only on send, no shadows, no gradient but `sky`
 
 ## Lessons
 

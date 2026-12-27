@@ -55,7 +55,7 @@ const remove = () =>
     <p v-if="failure && !isAsking" role="alert" class="text-danger">{{ failure }}</p>
 
     <section>
-      <h2 class="mb-1 font-semibold">Download your data</h2>
+      <h2 class="mb-1 font-medium">Download your data</h2>
       <p class="mb-3 text-ink-muted">
         One JSON file with your profile, chats and usage. It lists your files; open the chats to
         download them.
@@ -66,7 +66,7 @@ const remove = () =>
     </section>
 
     <section>
-      <h2 class="mb-1 font-semibold">Delete your account</h2>
+      <h2 class="mb-1 font-medium">Delete your account</h2>
       <p class="mb-3 text-ink-muted">
         This deletes your account with all chats and files. You cannot undo it.
       </p>

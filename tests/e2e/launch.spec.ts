@@ -164,4 +164,5 @@ test("the built app works under its Content-Security-Policy", async ({ page, bas
   });
   await expect.poll(() => problems.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => "injected" in window)).toBe(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

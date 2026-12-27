@@ -510,6 +510,15 @@ importers:
 
   packages/ui:
     dependencies:
+      '@fontsource-variable/dm-sans':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/montserrat':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/be-vietnam-pro':
+        specifier: ^6.0.0
+        version: 6.0.0
       tailwindcss:
         specifier: 'catalog:'
         version: 4.3.5
@@ -1401,6 +1410,15 @@ packages:
     engines: {node: '>=18'}
     cpu: [x64]
     os: [win32]
+
+  '@fontsource-variable/dm-sans@6.0.0':
+    resolution: {integrity: sha512-4sap7Cq1XKLu7z6Gf2C8+S6uuaUt8m9OJ2uC64agNtA6TVzDkqziPjj2I4A703RBj2Rj/7H7n45ToDKcV5EbFA==}
+
+  '@fontsource-variable/montserrat@6.0.0':
+    resolution: {integrity: sha512-7vhFDzT3bpJRaAhGkoM7PiQrWnvxmv0O0phCUL08QZFc7/mi9RASQTEraGcOD74SpDU6POL3tEQqX+GJhRchvQ==}
+
+  '@fontsource/be-vietnam-pro@6.0.0':
+    resolution: {integrity: sha512-xPZyp1JShiYr+xbwc+L4aE0zr9k4WHPClP9FEknza/0vXQeziR0+Wi3COlNDKV8hqfHjMGFhGqUYvVhlDD7rjA==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -4051,6 +4069,12 @@ snapshots:
 
   '@esbuild/win32-x64@0.28.2':
     optional: true
+
+  '@fontsource-variable/dm-sans@6.0.0': {}
+
+  '@fontsource-variable/montserrat@6.0.0': {}
+
+  '@fontsource/be-vietnam-pro@6.0.0': {}
 
   '@img/colour@1.1.0': {}
 

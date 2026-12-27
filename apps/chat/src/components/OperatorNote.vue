@@ -4,7 +4,7 @@ import { OPERATOR } from "../lib/operator";
 
 <template>
   <section>
-    <h2 class="mb-2 font-semibold">Contact</h2>
+    <h2 class="mb-2 font-medium">Contact</h2>
     <p v-if="OPERATOR.name && OPERATOR.contact">
       {{ OPERATOR.name }} runs this site. Contact: {{ OPERATOR.contact }}
     </p>

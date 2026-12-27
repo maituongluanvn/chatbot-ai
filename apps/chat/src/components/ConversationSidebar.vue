@@ -136,7 +136,7 @@ const confirmDelete = async () => {
       <p v-else-if="isEmpty" class="px-2 py-3 text-ink-muted">Your chats will appear here.</p>
 
       <section v-for="group in sections" :key="group.label" class="mb-3" :aria-label="group.label">
-        <h2 class="px-2 py-1 font-semibold text-ink-muted">{{ group.label }}</h2>
+        <h2 class="px-2 py-1 font-medium text-ink-muted">{{ group.label }}</h2>
         <ul>
           <li
             v-for="conversation in group.conversations"
@@ -149,7 +149,7 @@ const confirmDelete = async () => {
             <RouterLink
               :to="`/c/${conversation.id}`"
               :title="titleOf(conversation)"
-              class="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-ink aria-[current=page]:font-semibold focus-visible:outline-2 focus-visible:outline-focus"
+              class="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-ink aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
             >
               {{ titleOf(conversation) }}
             </RouterLink>

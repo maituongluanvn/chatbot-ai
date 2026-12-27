@@ -28,8 +28,8 @@ const submit = async () => {
 </script>
 
 <template>
-  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 bg-canvas p-6">
-    <h1 class="text-[28px] font-semibold text-ink md:text-[40px]">Sign in to admin</h1>
+  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 sky p-6">
+    <h1 class="headline">Sign in to admin</h1>
     <form class="w-full max-w-xs space-y-4" @submit.prevent="submit">
       <Field label="Username">
         <Input v-model="username" name="username" autocomplete="username" autocapitalize="none" />

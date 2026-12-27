@@ -23,8 +23,8 @@ const startChat = async () => {
 </script>
 
 <template>
-  <main class="flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
-    <h2 class="text-[28px] font-semibold text-ink md:text-[40px]">What can I help with?</h2>
+  <main class="sky flex flex-1 flex-col items-center justify-center gap-6 p-6 text-center">
+    <h2 class="headline">What can I help with?</h2>
     <Button :disabled="isStarting" @click="startChat">Start New Chat</Button>
     <p v-if="failure" role="alert" class="text-danger">{{ failure }}</p>
   </main>

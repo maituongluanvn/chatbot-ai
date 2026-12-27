@@ -119,7 +119,7 @@ async function save(change: UpdateSettings) {
 </script>
 
 <template>
-  <h2 class="mb-4 text-lg font-semibold text-ink">Settings</h2>
+  <h2 class="mb-4 text-lg font-medium text-ink">Settings</h2>
 
   <div v-if="error" role="alert" class="mb-4 rounded-card border border-danger p-4">
     <p class="text-danger">{{ error }}</p>
@@ -195,7 +195,7 @@ async function save(change: UpdateSettings) {
     </form>
 
     <section aria-labelledby="sign-ups">
-      <h3 id="sign-ups" class="text-sm font-semibold text-ink">
+      <h3 id="sign-ups" class="text-sm font-medium text-ink">
         New accounts: {{ settings.allowsSignUps ? "open" : "closed" }}
       </h3>
       <p class="mt-1 text-sm text-ink-muted">
@@ -217,7 +217,7 @@ async function save(change: UpdateSettings) {
     </section>
 
     <section aria-labelledby="alerts">
-      <h3 id="alerts" class="text-sm font-semibold text-ink">Alerts</h3>
+      <h3 id="alerts" class="text-sm font-medium text-ink">Alerts</h3>
       <p class="mt-1 text-sm text-ink-muted">
         {{
           settings.hasAlertWebhook
