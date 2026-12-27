@@ -25,7 +25,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M6 Limits and operations | in progress | #22 (merged) |
 | M7 Public launch | in progress | #23, #24 (merged) |
 | M8 Admin upgrade | in progress | #29, #30 (merged) |
-| M9 Admin roles | in review | #PR |
+| M9 Admin roles | in review | #36 |
 
 ## Open tasks
 
