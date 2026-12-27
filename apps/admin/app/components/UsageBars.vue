@@ -13,7 +13,7 @@ const max = computed(() => Math.max(...props.groups.map(sizeOf), 0));
 
 <template>
   <section>
-    <h3 class="text-sm font-medium text-ink">{{ title }}</h3>
+    <h2 class="text-sm font-medium text-ink">{{ title }}</h2>
     <ul class="mt-3 space-y-3">
       <li v-for="group in groups" :key="group.id" class="text-sm">
         <div class="flex justify-between gap-4">

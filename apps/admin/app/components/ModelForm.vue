@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import {
   type AdminModel,
+  type CatalogModel,
   type CreateModel,
   CreateModelSchema,
   REASONING_EFFORTS,
 } from "@chatbot-ai/shared/admin";
 import { Button, Field, Input, Select } from "@chatbot-ai/ui/components";
-import { computed, reactive, ref } from "vue";
-import { messageOf } from "../lib/api";
+import { computed, onMounted, reactive, ref } from "vue";
+import { fetchCatalog, messageOf } from "../lib/api";
 
 const props = defineProps<{
   /** Missing for a new model. */
@@ -31,6 +32,45 @@ const form = reactive({
   supportsImages: model?.supportsImages ?? false,
   fallbackModelId: model?.fallbackModelId ?? "",
 });
+
+/** Cloudflare's own list. Without it, the form still works by hand. */
+const catalog = ref<CatalogModel[]>([]);
+const catalogHint = ref("Loading the list...");
+const chosen = ref("");
+const choices = computed(() => [
+  { value: "", label: "Fill in by hand" },
+  ...catalog.value.map(({ providerModelId }) => ({
+    value: providerModelId,
+    label: providerModelId.replace("@cf/", ""),
+  })),
+]);
+onMounted(async () => {
+  if (model) return;
+  try {
+    catalog.value = await fetchCatalog();
+    catalogHint.value = "Fills in what Cloudflare says. Check the values before you save.";
+  } catch (cause) {
+    catalogHint.value = messageOf(cause);
+  }
+});
+const choose = (id: string) => {
+  chosen.value = id;
+  const found = catalog.value.find(({ providerModelId }) => providerModelId === id);
+  if (!found) return;
+  const context = found.contextTokens;
+  Object.assign(form, {
+    providerModelId: id,
+    label: found.label,
+    description: found.description,
+    contextTokens: String(context ?? ""),
+    // Cloudflare's list has no output limit.
+    maxOutputTokens: String(context ? Math.min(8192, Math.floor(context / 2)) : 8192),
+    inputPrice: String(found.inputPrice ?? ""),
+    outputPrice: String(found.outputPrice ?? ""),
+    supportsTools: found.supportsTools,
+    supportsImages: found.supportsImages,
+  });
+};
 
 const error = ref<string | null>(null);
 const isSaving = ref(false);
@@ -92,6 +132,14 @@ const submit = async () => {
 
 <template>
   <form class="space-y-4" novalidate @submit.prevent="submit">
+    <Field v-if="!model" label="Model from Cloudflare" :hint="catalogHint">
+      <Select
+        :model-value="chosen"
+        :options="choices"
+        :disabled="catalog.length === 0"
+        @update:model-value="choose"
+      />
+    </Field>
     <Field v-if="!model" label="Model ID" hint="From the model's page in the Cloudflare docs">
       <Input v-model="form.providerModelId" placeholder="@cf/author/name" />
     </Field>

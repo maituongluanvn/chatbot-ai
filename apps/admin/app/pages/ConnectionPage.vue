@@ -1,0 +1,331 @@
+<script setup lang="ts">
+import {
+  type AdminConnection,
+  MOCK_ACCOUNT_ID,
+  SaveConnectionSchema,
+  type SavedConnection,
+} from "@chatbot-ai/shared/admin";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  ErrorNotice,
+  Field,
+  Input,
+  LoadState,
+  PageHeader,
+} from "@chatbot-ai/ui/components";
+import { computed, onMounted, reactive, ref } from "vue";
+import { fetchConnection, messageOf, removeConnection, saveConnection } from "../lib/api";
+import { say } from "../lib/toast";
+
+const connection = ref<AdminConnection | null>(null);
+const status = ref<"loading" | "ready" | "error">("loading");
+const loadError = ref<string | null>(null);
+const form = reactive({
+  mode: "token" as "binding" | "token",
+  accountId: "",
+  gatewayId: "",
+  token: "",
+  password: "",
+});
+
+function show(next: AdminConnection) {
+  connection.value = next;
+  const saved = next.source === "saved" ? next : null;
+  Object.assign(form, {
+    mode: saved?.mode ?? (next.hasBinding ? "binding" : "token"),
+    accountId: saved?.accountId ?? "",
+    gatewayId: next.gatewayId ?? "",
+    token: "",
+    password: "",
+  });
+}
+
+async function load() {
+  status.value = "loading";
+  try {
+    show(await fetchConnection());
+    status.value = "ready";
+  } catch (cause) {
+    loadError.value = messageOf(cause);
+    status.value = "error";
+  }
+}
+onMounted(load);
+
+const SOURCES = {
+  saved: "Saved on this site",
+  environment: "From the values of the deployment",
+  mock: "Not connected. A mock model answers on this computer.",
+};
+const keepsToken = computed(
+  () =>
+    connection.value?.tokenLast4 != null &&
+    !connection.value.problem &&
+    connection.value.accountId === form.accountId.trim(),
+);
+const tokenHint = computed(() =>
+  keepsToken.value
+    ? `Leave it empty to keep the saved token, which ends in ${connection.value?.tokenLast4}.`
+    : "It is stored encrypted and never shown again.",
+);
+// Built out of the deployed app, which would ask Cloudflare for this account.
+const localHint = import.meta.env.DEV
+  ? `On this computer, the account ID ${MOCK_ACCOUNT_ID} with any token reaches the mock model.`
+  : "";
+
+const FIELD_NAMES: Record<string, string> = {
+  accountId: "Account ID (32 characters, 0 to 9 and a to f)",
+  gatewayId: "Gateway ID (letters, digits, - and _, 64 at most)",
+  token: "API token",
+  password: "Admin password",
+};
+
+const error = ref<string | null>(null);
+const isSaving = ref(false);
+const tests = ref<SavedConnection["tests"]>([]);
+
+async function submit() {
+  error.value = null;
+  tests.value = [];
+  const common = { gatewayId: form.gatewayId.trim(), password: form.password };
+  const token = form.token.trim();
+  if (form.mode === "token" && !token && !keepsToken.value) {
+    error.value = `Check this field: ${FIELD_NAMES.token}.`;
+    return;
+  }
+  const parsed = SaveConnectionSchema.safeParse(
+    form.mode === "binding"
+      ? { mode: "binding", ...common }
+      : {
+          mode: "token",
+          accountId: form.accountId.trim().toLowerCase(),
+          ...(token && { token }),
+          ...common,
+        },
+  );
+  if (!parsed.success) {
+    const field = String(parsed.error.issues[0]?.path[0]);
+    error.value = `Check this field: ${FIELD_NAMES[field] ?? field}.`;
+    return;
+  }
+  isSaving.value = true;
+  try {
+    const saved = await saveConnection(parsed.data);
+    show(saved.connection);
+    tests.value = saved.tests;
+    say("Saved. The next message uses this connection.");
+  } catch (cause) {
+    error.value = messageOf(cause);
+    form.password = "";
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+const isRemoving = ref(false);
+const removePassword = ref("");
+const removeError = ref<string | null>(null);
+const askRemove = () => {
+  isRemoving.value = true;
+  removePassword.value = "";
+  removeError.value = null;
+};
+async function remove() {
+  isSaving.value = true;
+  removeError.value = null;
+  try {
+    show(await removeConnection(removePassword.value));
+    tests.value = [];
+    isRemoving.value = false;
+    say("Removed.");
+  } catch (cause) {
+    removeError.value = messageOf(cause);
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-focus";
+</script>
+
+<template>
+  <PageHeader
+    title="Connection"
+    description="The Cloudflare AI Gateway that every model call goes through."
+  />
+  <LoadState :status="status" :error="loadError" @retry="load">
+    <div v-if="connection" class="max-w-2xl space-y-6">
+      <Card class="p-5">
+        <h2 class="font-medium text-ink">In use now</h2>
+        <p class="mt-1 text-sm text-ink">{{ SOURCES[connection.source] }}</p>
+        <ErrorNotice v-if="connection.problem" :message="connection.problem" class="mt-3" />
+        <dl v-if="connection.gatewayId" class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="text-ink-muted">Gateway</dt>
+            <dd class="text-ink wrap-anywhere">{{ connection.gatewayId }}</dd>
+          </div>
+          <div>
+            <dt class="text-ink-muted">Account</dt>
+            <dd class="text-ink wrap-anywhere">
+              {{ connection.accountId ?? "The account of this server" }}
+            </dd>
+          </div>
+          <div v-if="connection.tokenLast4">
+            <dt class="text-ink-muted">Token</dt>
+            <dd class="text-ink">Ends in {{ connection.tokenLast4 }}</dd>
+          </div>
+          <div v-if="connection.updatedAt">
+            <dt class="text-ink-muted">Changed</dt>
+            <dd class="text-ink">{{ new Date(connection.updatedAt).toLocaleString() }}</dd>
+          </div>
+        </dl>
+        <Button
+          v-if="connection.source === 'saved'"
+          variant="secondary"
+          size="sm"
+          class="mt-4"
+          :disabled="isSaving"
+          @click="askRemove"
+        >
+          Remove
+        </Button>
+      </Card>
+
+      <form class="space-y-4" novalidate @submit.prevent="submit">
+        <fieldset class="space-y-2" :disabled="isSaving">
+          <legend class="mb-2 font-medium text-ink">Change the connection</legend>
+          <label class="flex items-start gap-3 text-ink">
+            <input
+              v-model="form.mode"
+              type="radio"
+              value="binding"
+              class="mt-1 size-4"
+              :disabled="!connection.hasBinding"
+            />
+            <span>
+              This Cloudflare account
+              <span class="block text-sm text-ink-muted">
+                {{
+                  connection.hasBinding
+                    ? "Only a gateway ID. No token is needed."
+                    : "Not available: a server on your computer has no account of its own."
+                }}
+              </span>
+            </span>
+          </label>
+          <label class="flex items-start gap-3 text-ink">
+            <input v-model="form.mode" type="radio" value="token" class="mt-1 size-4" />
+            <span>
+              API token
+              <span class="block text-sm text-ink-muted">For a gateway in another account.</span>
+            </span>
+          </label>
+        </fieldset>
+
+        <details class="text-sm text-ink">
+          <summary
+            class="w-fit cursor-pointer text-link focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            How to get these values
+          </summary>
+          <ol class="mt-2 list-decimal space-y-1 pl-5">
+            <li>
+              Open
+              <a
+                href="https://dash.cloudflare.com/?to=/:account/ai/ai-gateway"
+                target="_blank"
+                rel="noreferrer"
+                :class="LINK"
+                >AI Gateway in Cloudflare</a
+              >
+              and create a gateway. Its ID is the gateway ID.
+            </li>
+            <template v-if="form.mode === 'token'">
+              <li>The account ID is in the address of that page, after dash.cloudflare.com/.</li>
+              <li>
+                Create a token on
+                <a
+                  href="https://dash.cloudflare.com/profile/api-tokens"
+                  target="_blank"
+                  rel="noreferrer"
+                  :class="LINK"
+                  >the page for API tokens</a
+                >
+                with one permission, Workers AI Read, for this account only.
+              </li>
+            </template>
+            <li>In the settings of the gateway, turn off logs. They would hold every prompt.</li>
+          </ol>
+        </details>
+
+        <template v-if="form.mode === 'token'">
+          <p v-if="!connection.canSaveToken" class="text-sm text-danger">
+            The server cannot keep a token yet. Run this first:
+            <code>pnpm --filter api run set-connection-key</code>
+          </p>
+          <Field label="Account ID" :hint="localHint || undefined">
+            <Input
+              v-model="form.accountId"
+              autocomplete="off"
+              spellcheck="false"
+              :disabled="isSaving"
+            />
+          </Field>
+        </template>
+        <Field label="Gateway ID">
+          <Input
+            v-model="form.gatewayId"
+            autocomplete="off"
+            spellcheck="false"
+            :disabled="isSaving"
+          />
+        </Field>
+        <Field v-if="form.mode === 'token'" label="API token" :hint="tokenHint">
+          <Input v-model="form.token" type="password" autocomplete="off" :disabled="isSaving" />
+        </Field>
+        <Field
+          label="Admin password"
+          hint="Asked again, because the gateway receives every message of every user."
+        >
+          <Input
+            v-model="form.password"
+            type="password"
+            autocomplete="current-password"
+            :disabled="isSaving"
+          />
+        </Field>
+        <ErrorNotice v-if="error" :message="error" />
+        <div v-if="tests.length > 0" class="space-y-1 text-sm">
+          <p
+            v-for="{ label, failure } in tests"
+            :key="label"
+            class="wrap-anywhere"
+            :class="failure ? 'text-danger' : 'text-ink'"
+          >
+            {{ label }}: {{ failure ?? "answered" }}
+          </p>
+        </div>
+        <Button type="submit" :disabled="isSaving">
+          {{ isSaving ? "Testing..." : "Test and save" }}
+        </Button>
+      </form>
+    </div>
+  </LoadState>
+
+  <ConfirmDialog
+    title="Remove the connection?"
+    :open="isRemoving"
+    confirm-label="Remove"
+    :busy="isSaving || !removePassword"
+    @close="isRemoving = false"
+    @confirm="remove"
+  >
+    <p>The saved token is deleted. Chats go back to the values of the deployment.</p>
+    <Field label="Admin password">
+      <Input v-model="removePassword" type="password" autocomplete="current-password" />
+    </Field>
+    <ErrorNotice v-if="removeError" :message="removeError" />
+  </ConfirmDialog>
+</template>

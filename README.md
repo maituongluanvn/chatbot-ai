@@ -39,14 +39,16 @@ Copy `.env.example` to `.env` to configure:
 cp .env.example .env
 ```
 
-Leave blank for local development with mock model, or set all three for AI Gateway:
+Leave blank for local development with the mock model. To use a real one, either connect it on the admin site
+(see "Connecting an AI Gateway") or set all three:
 - `AI_ACCOUNT_ID` - Cloudflare AI Gateway account ID
 - `AI_API_TOKEN` - Cloudflare AI Gateway token
 - `AI_GATEWAY_ID` - Cloudflare AI Gateway ID
 
 Restart the dev servers after you change these (`docker compose restart dev` with Docker). Chats
 then use a real model and are billed to that account. Clear them and restart before
-`pnpm run e2e`, which must run on the mock.
+`pnpm run e2e`, which must run on the mock. For the same reason, remove a connection that you saved on the
+local admin site.
 
 ### Signing in locally
 
@@ -75,6 +77,23 @@ signs everyone out.
 ```bash
 pnpm --filter api run set-admin-password
 ```
+
+### Connecting an AI Gateway
+
+On the admin site, open Connection. "This Cloudflare account" needs only a gateway ID and works on the deployed site.
+"API token" works everywhere, with an account ID, a gateway ID and a token that has one permission, Workers AI Read.
+The page tests the values with the default model and saves them only when it answers. A saved connection wins over the
+`AI_*` values of the deployment, from the next message on.
+
+The token is stored encrypted. A deployed site needs a key for that, once. This command makes a random one and does not
+show it:
+
+```bash
+pnpm --filter api run set-connection-key
+```
+
+To try the page without an account, use the account ID `00000000000000000000000000000000` with any token of 20
+characters or more on a local site. It reaches the mock model.
 
 ### Alerts and limits
 

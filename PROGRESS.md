@@ -5,9 +5,9 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M8 Admin upgrade, not started. The code of M7 is done; its open boxes are in `docs/launch.md`.
-- **Next step:** Build M8 Part 1. Deploy M6 and M7 when the owner agrees. `IS_PUBLIC` stays "false", behind Access.
-- **Blocked by:** nothing for M8. The live checks of M2 to M7 wait for the owner, see "Waiting for the owner".
+- **Milestone:** M8 Admin upgrade, code done. What is open in M2 to M8 are live checks, below and in `docs/launch.md`.
+- **Next step:** Deploy M6, M7, the new look and M8 when the owner agrees. `IS_PUBLIC` stays "false", behind Access.
+- **Blocked by:** the owner's answer about the deploy, and a real gateway and token for the M8 "Done when" check.
 
 ## Milestones
 
@@ -24,7 +24,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M5 Files | in progress | #21 (merged, deployed) |
 | M6 Limits and operations | in progress | #22 (merged) |
 | M7 Public launch | in progress | #23, #24 (merged) |
-| M8 Admin upgrade | not started | |
+| M8 Admin upgrade | in progress | #29 |
 
 ## Open tasks
 
@@ -39,6 +39,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - M5 "Done when": not checked on the deployed site. On 2026-12-27 it had no file at all, in D1 or R2.
 - M6 "Done when": no alert has reached a real webhook. Real 410 and 429 answers of a model were only imitated.
 - M7 "Done when": closing sign-ups was seen in Docker only. No restore drill was done, because there is no staging.
+- M8 "Done when": seen with the mock only. With a real token, confirm that "Workers AI Read" is enough, that the model
+  list loads, and that `explainProbe` in `connection.ts` names the right value (codes 2001 and 7003 are not in a doc).
 - PDF text comes from `toMarkdown`, which has no local simulation. Only a mock ran, so check a real PDF when deployed.
 - Only an image model can answer a chat with an image, and in production none is enabled yet (Gemma and Qwen can).
 - On a Mac, `wrangler dev` in Docker can restart in bursts, and tests then fail at random. With the source in a Docker
@@ -46,7 +48,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Waiting for the owner
 
-- `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
+- For M8: a real gateway and token on the Connection page. In production first set the key, once:
+  `pnpm --filter api run set-connection-key`. It is needed only for a token, not for "This Cloudflare account".
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
 - Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.
@@ -58,7 +61,10 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
-- 2026-12-27: The admin site will take the AI Gateway token (issue #26). D1 holds it encrypted, with the key in a secret.
+- 2026-12-28: `ai_connection` always has one row and its version only grows. Do not delete the row: a test counts only for
+  the version it ran with. A token that cannot be read stops chats; it never falls back to the environment.
+- 2026-12-28: Account ID 32 zeros reaches the mock on a local Worker only, so browser tests can connect without a model.
+- 2026-12-27: The admin site takes the AI Gateway token (issue #26). D1 holds it encrypted, with the key in a secret.
 - 2026-12-28: The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
 - 2026-12-27: Only the five Better Auth routes that the app uses are open (`AUTH_ROUTES`). A new feature must add its own.
 - 2026-12-27: A deleted account's usage moves to the user "deleted", so the site's daily cost limit still counts it.
@@ -69,8 +75,6 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-27: A message holds a `data-file` part with the file's ID, and the server fills in the rest from D1. The
   content is added only when the model is called.
 - 2026-12-27: A row in `files` exists before its objects in R2, and goes after them, so no object is ever untracked.
-- 2026-12-27: TXT, MD and CSV are read as they are. `toMarkdown` is only for PDFs, with its image step off, because that
-  step calls a billed model for each picture.
 - 2026-12-27: The owner put off the live checks of M2, M3 and M5. Do the M2 check before anyone else uses the site.
 - 2026-12-27: To edit or regenerate, the browser names a saved message and the server cuts the transcript. The browser
   never sends the history, and a refused request removes nothing.
@@ -89,11 +93,7 @@ Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 - 2026-12-27: Untitled chats show "New chat". Do not use the first message as the title: rule 1 keeps its text out of D1.
 - 2026-12-26: Reload, reconnect and other tabs all use one path: ask the server for the running answer and replay it
   from its first chunk. Do not append other tabs' live chunks directly; that is how text gets lost or repeated.
-- 2026-12-26: `Chat` from @ai-sdk/vue is used as CLAUDE.md says, although 4.0.210 marks it deprecated for `useChat`.
-- 2026-12-26: pnpm everywhere, including Docker. The version comes only from packageManager in package.json.
 - 2026-12-26: The admin site is a separate app on its own hostname, so its API needs no public address.
-- 2026-12-26: Claude reviews pull requests in claude-code-review.yml with the job's GITHUB_TOKEN, so it can comment but
-  never push. Mentioning `@claude` in a pull request (claude.yml) has the same limits.
 - 2026-12-26: Sign-in uses Google and GitHub, with no passwords.
 - 2026-12-26: Project memory stays in plain files in this repository, with a session-start check, not in
   a memory server such as ai-memory. One person uses one agent here, so a server adds upkeep and no gain.

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { AuditPage } from "@chatbot-ai/shared/admin";
-import { Button } from "@chatbot-ai/ui/components";
+import { Button, ErrorNotice, PageHeader } from "@chatbot-ai/ui/components";
 import { onMounted, ref } from "vue";
 import { fetchAudit, messageOf } from "../lib/api";
 
@@ -29,6 +29,9 @@ const ACTIONS: Record<string, string> = {
   "model.enable": "Enabled model",
   "model.disable": "Disabled model",
   "model.test": "Tested model",
+  "model.delete": "Deleted model",
+  "connection.save": "Saved connection",
+  "connection.remove": "Removed connection",
   "setting.edit": "Changed setting",
   "user.ban": "Banned user",
   "user.unban": "Unbanned user",
@@ -42,7 +45,7 @@ const show = (value: unknown) =>
 </script>
 
 <template>
-  <h2 class="mb-4 text-lg font-medium text-ink">Audit</h2>
+  <PageHeader title="Audit" description="Every change on this site, newest first." />
   <p v-if="status === 'ready' && entries.length === 0" class="text-ink-muted">No changes yet</p>
 
   <ul class="divide-y divide-hairline">
@@ -67,14 +70,20 @@ const show = (value: unknown) =>
   </ul>
 
   <p v-if="status === 'loading'" role="status" class="mt-4 text-ink-muted">Loading...</p>
-  <p v-if="status === 'error'" role="alert" class="mt-4 text-danger">{{ error }}</p>
+  <ErrorNotice
+    v-if="status === 'error'"
+    :message="error"
+    can-retry
+    class="mt-4"
+    @retry="loadMore"
+  />
   <Button
-    v-if="status === 'error' || (status === 'ready' && nextBefore !== null)"
+    v-if="status === 'ready' && nextBefore !== null"
     variant="secondary"
     size="sm"
     class="mt-4"
     @click="loadMore"
   >
-    {{ status === "error" ? "Try again" : "Show more" }}
+    Show more
   </Button>
 </template>

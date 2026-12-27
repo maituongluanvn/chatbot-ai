@@ -3,7 +3,7 @@ import { CloudflareAIError } from "agents/models/ai-sdk";
 import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { getModel } from "./models";
+import { environmentConnection, getModel } from "./models";
 import { createConversation, env, openTab, savedMessages, textOf, withAgent } from "./test-chat";
 
 const LONG_TEXT = Array.from({ length: 30 }, (_, index) => `word${index}`).join(" ");
@@ -200,7 +200,10 @@ describe("ChatAgent", () => {
   it("logs which setting is missing when the model cannot be created", async () => {
     await withAgent(id, (agent) => {
       agent.createModel = (_env, model) =>
-        getModel({ ENVIRONMENT: "local", AI_ACCOUNT_ID: "my-account" }, model);
+        getModel(
+          environmentConnection({ ENVIRONMENT: "local", AI_ACCOUNT_ID: "my-account" }),
+          model,
+        );
     });
     const tab = await openTab(id);
     tab.send("r1", "my secret");

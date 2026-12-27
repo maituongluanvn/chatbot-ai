@@ -7,49 +7,144 @@ import {
   type UpdateSettings,
 } from "@chatbot-ai/shared/admin";
 import { MAX_FILES } from "@chatbot-ai/shared/schemas";
-import { Button, Field, Input, Select, Textarea } from "@chatbot-ai/ui/components";
-import { computed, onMounted, ref } from "vue";
+import {
+  Button,
+  Card,
+  ConfirmDialog,
+  Field,
+  Input,
+  LoadState,
+  PageHeader,
+  Select,
+  Textarea,
+} from "@chatbot-ai/ui/components";
+import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
+import { onBeforeRouteLeave } from "vue-router";
+import SettingsGroup from "../components/SettingsGroup.vue";
 import { fetchModels, fetchSettings, messageOf, patchSettings, sendTestAlert } from "../lib/api";
+import { say } from "../lib/toast";
+
+const GROUPS = {
+  chat: ["titleModelId", "systemPrompt"],
+  files: ["maxFileMb", "maxFilesPerMessage"],
+  limits: ["userDailyMessages", "userDailyTokens", "siteDailyCostUsd"],
+  accounts: ["allowsSignUps"],
+} as const;
+type Group = keyof typeof GROUPS;
+type Key = (typeof GROUPS)[Group][number];
 
 const settings = ref<AdminSettings | null>(null);
 const models = ref<AdminModel[]>([]);
-const systemPrompt = ref("");
-const error = ref<string | null>(null);
-const notice = ref("");
-const isSaving = ref(false);
+const status = ref<"loading" | "ready" | "error">("loading");
+const loadError = ref<string | null>(null);
+const saving = ref<Group | "alerts" | null>(null);
+const errors = reactive<Partial<Record<Group | "alerts", string>>>({});
+
+/** What the fields hold. Every value is text, except for the switch. */
+const form = reactive<Record<Exclude<Key, "allowsSignUps">, string> & { allowsSignUps: boolean }>({
+  titleModelId: "",
+  systemPrompt: "",
+  maxFileMb: "",
+  maxFilesPerMessage: "",
+  userDailyMessages: "",
+  userDailyTokens: "",
+  siteDailyCostUsd: "",
+  allowsSignUps: false,
+});
+
+const fill = (key: Key) => {
+  if (!settings.value) return;
+  if (key === "allowsSignUps") form.allowsSignUps = settings.value.allowsSignUps;
+  else form[key] = String(settings.value[key] ?? "");
+};
+
+/** The value of a field as the server expects it. */
+const valueOfField = (key: Key): string | number | boolean | null => {
+  if (key === "allowsSignUps") return form.allowsSignUps;
+  if (key === "titleModelId") return form.titleModelId || null;
+  if (key === "systemPrompt") return form.systemPrompt.trim();
+  return form[key] === "" ? null : Number(form[key]);
+};
+const isChanged = (key: Key) =>
+  settings.value !== null && valueOfField(key) !== settings.value[key];
+const hasChanges = (group: Group) => GROUPS[group].some(isChanged);
+const isDirty = computed(() => (Object.keys(GROUPS) as Group[]).some(hasChanges));
 
 async function load() {
-  error.value = null;
+  status.value = "loading";
   try {
     [settings.value, models.value] = await Promise.all([fetchSettings(), fetchModels()]);
-    systemPrompt.value = settings.value.systemPrompt;
-    readLimits();
+    for (const key of Object.values(GROUPS).flat()) fill(key);
+    status.value = "ready";
   } catch (cause) {
-    error.value = messageOf(cause);
+    loadError.value = messageOf(cause);
+    status.value = "error";
   }
 }
 onMounted(load);
 
-const titleModels = computed(() => {
-  const chosen = settings.value?.titleModelId;
-  return [
-    { value: "", label: "Same as the default model" },
-    ...models.value
-      .filter(({ id, enabled }) => enabled || id === chosen)
-      .map(({ id, label, enabled }) => ({
-        value: id,
-        label: enabled ? label : `${label} (disabled)`,
-      })),
-  ];
-});
+/** One setting after the other. After a failure, the rest stays in the fields. */
+async function save(group: Group) {
+  saving.value = group;
+  delete errors[group];
+  try {
+    for (const key of GROUPS[group].filter(isChanged)) {
+      settings.value = await patchSettings({ [key]: valueOfField(key) } as UpdateSettings);
+      fill(key);
+    }
+    say("Saved.");
+  } catch (cause) {
+    errors[group] = messageOf(cause);
+  } finally {
+    saving.value = null;
+  }
+}
 
+async function testAlert() {
+  saving.value = "alerts";
+  delete errors.alerts;
+  try {
+    await sendTestAlert();
+    say("Sent. Check that it arrived.");
+  } catch (cause) {
+    errors.alerts = messageOf(cause);
+  } finally {
+    saving.value = null;
+  }
+}
+
+// Asks before unsaved changes are lost: within the site, and when the tab closes.
+const answer = ref<((leaves: boolean) => void) | null>(null);
+const reply = (leaves: boolean) => {
+  answer.value?.(leaves);
+  answer.value = null;
+};
+onBeforeRouteLeave(() => {
+  if (!isDirty.value) return true;
+  return new Promise<boolean>((resolve) => {
+    answer.value = resolve;
+  });
+});
+const warn = (event: BeforeUnloadEvent) => {
+  if (isDirty.value) event.preventDefault();
+};
+window.addEventListener("beforeunload", warn);
+onBeforeUnmount(() => window.removeEventListener("beforeunload", warn));
+
+const titleModels = computed(() => [
+  { value: "", label: "Same as the default model" },
+  ...models.value
+    .filter(({ id, enabled }) => enabled || id === settings.value?.titleModelId)
+    .map(({ id, label, enabled }) => ({
+      value: id,
+      label: enabled ? label : `${label} (disabled)`,
+    })),
+]);
 const sizes = [1, 2, 5, 10, 15, 20].map((mb) => ({ value: String(mb), label: `${mb} MB` }));
 const counts = Array.from({ length: MAX_FILES }, (_, index) => ({
   value: String(index + 1),
   label: String(index + 1),
 }));
-
-const isPromptChanged = computed(() => systemPrompt.value.trim() !== settings.value?.systemPrompt);
 
 const LIMITS = [
   {
@@ -74,168 +169,110 @@ const LIMITS = [
     step: 0.01,
   },
 ] as const;
-const limits = ref<Record<string, string>>({});
-
-const readLimits = () => {
-  for (const { key } of LIMITS) limits.value[key] = String(settings.value?.[key] ?? "");
-};
-
-const isLimitChanged = (key: (typeof LIMITS)[number]["key"]) =>
-  limits.value[key] !== "" && Number(limits.value[key]) !== settings.value?.[key];
-
-async function saveLimit(key: (typeof LIMITS)[number]["key"]) {
-  await save({ [key]: Number(limits.value[key]) } as UpdateSettings);
-  if (!error.value) limits.value[key] = String(settings.value?.[key] ?? "");
-}
-
-async function testAlert() {
-  isSaving.value = true;
-  error.value = null;
-  notice.value = "";
-  try {
-    await sendTestAlert();
-    notice.value = "Sent. Check that it arrived.";
-  } catch (cause) {
-    error.value = messageOf(cause);
-  } finally {
-    isSaving.value = false;
-  }
-}
-
-async function save(change: UpdateSettings) {
-  isSaving.value = true;
-  error.value = null;
-  notice.value = "";
-  try {
-    settings.value = await patchSettings(change);
-    if ("systemPrompt" in change) systemPrompt.value = settings.value.systemPrompt;
-    notice.value = "allowsSignUps" in change ? "Saved." : "Saved. It applies to the next message.";
-  } catch (cause) {
-    error.value = messageOf(cause);
-  } finally {
-    isSaving.value = false;
-  }
-}
 </script>
 
 <template>
-  <h2 class="mb-4 text-lg font-medium text-ink">Settings</h2>
-
-  <div v-if="error" role="alert" class="mb-4 rounded-card border border-danger p-4">
-    <p class="text-danger">{{ error }}</p>
-    <Button v-if="!settings" variant="secondary" size="sm" class="mt-3" @click="load">
-      Try again
-    </Button>
-  </div>
-  <p v-if="!settings && !error" role="status" class="text-ink-muted">Loading...</p>
-
-  <div v-if="settings" class="max-w-2xl space-y-6">
-    <Field label="Title model" hint="Names new chats after the first answer.">
-      <Select
-        :key="String(settings.titleModelId)"
-        :model-value="settings.titleModelId ?? ''"
-        :options="titleModels"
-        :disabled="isSaving"
-        @update:model-value="save({ titleModelId: $event || null })"
-      />
-    </Field>
-    <Field label="Largest file" hint="For each file that a user attaches.">
-      <Select
-        :model-value="String(settings.maxFileMb)"
-        :options="sizes"
-        :disabled="isSaving"
-        @update:model-value="save({ maxFileMb: Number($event) })"
-      />
-    </Field>
-    <Field label="Files in a message">
-      <Select
-        :model-value="String(settings.maxFilesPerMessage)"
-        :options="counts"
-        :disabled="isSaving"
-        @update:model-value="save({ maxFilesPerMessage: Number($event) })"
-      />
-    </Field>
-    <form class="space-y-3" @submit.prevent="save({ systemPrompt })">
-      <Field label="System prompt" hint="Sent to the model before every conversation.">
-        <Textarea
-          v-model="systemPrompt"
-          rows="10"
-          :maxlength="MAX_SYSTEM_PROMPT_LENGTH"
-          :disabled="isSaving"
-        />
-      </Field>
-      <Button type="submit" :disabled="isSaving || !isPromptChanged">Save prompt</Button>
-    </form>
-    <form
-      v-for="{ key, label, hint, min, step } in LIMITS"
-      :key="key"
-      class="flex items-start gap-3"
-      @submit.prevent="saveLimit(key)"
-    >
-      <Field :label="label" :hint="hint" class="flex-1">
-        <Input
-          v-model="limits[key]"
-          type="number"
-          inputmode="decimal"
-          required
-          :min="min"
-          :step="step"
-          :disabled="isSaving"
-        />
-      </Field>
-      <Button
-        type="submit"
-        variant="secondary"
-        class="mt-6"
-        :aria-label="`Save: ${label}`"
-        :disabled="isSaving || !isLimitChanged(key)"
+  <PageHeader title="Settings" description="Changes apply to the next message." />
+  <LoadState :status="status" :error="loadError" @retry="load">
+    <div v-if="settings" class="max-w-2xl space-y-4">
+      <SettingsGroup
+        title="Chat"
+        :changed="hasChanges('chat')"
+        :saving="saving !== null"
+        :error="errors.chat"
+        @save="save('chat')"
       >
-        Save
-      </Button>
-    </form>
+        <Field label="Title model" hint="Names new chats after the first answer.">
+          <Select v-model="form.titleModelId" :options="titleModels" />
+        </Field>
+        <Field label="System prompt" hint="Sent to the model before every conversation.">
+          <Textarea v-model="form.systemPrompt" rows="8" :maxlength="MAX_SYSTEM_PROMPT_LENGTH" />
+        </Field>
+      </SettingsGroup>
 
-    <section aria-labelledby="sign-ups">
-      <h3 id="sign-ups" class="text-sm font-medium text-ink">
-        New accounts: {{ settings.allowsSignUps ? "open" : "closed" }}
-      </h3>
-      <p class="mt-1 text-sm text-ink-muted">
-        {{
-          settings.allowsSignUps
-            ? "Anyone with a Google or GitHub account can join."
-            : "Only people who already have an account can sign in."
-        }}
-      </p>
-      <Button
-        variant="secondary"
-        size="sm"
-        class="mt-3"
-        :disabled="isSaving"
-        @click="save({ allowsSignUps: !settings.allowsSignUps })"
+      <SettingsGroup
+        title="Files"
+        :changed="hasChanges('files')"
+        :saving="saving !== null"
+        :error="errors.files"
+        @save="save('files')"
       >
-        {{ settings.allowsSignUps ? "Close sign-ups" : "Open sign-ups" }}
-      </Button>
-    </section>
+        <Field label="Largest file" hint="For each file that a user attaches.">
+          <Select v-model="form.maxFileMb" :options="sizes" />
+        </Field>
+        <Field label="Files in a message">
+          <Select v-model="form.maxFilesPerMessage" :options="counts" />
+        </Field>
+      </SettingsGroup>
 
-    <section aria-labelledby="alerts">
-      <h3 id="alerts" class="text-sm font-medium text-ink">Alerts</h3>
-      <p class="mt-1 text-sm text-ink-muted">
-        {{
-          settings.hasAlertWebhook
-            ? "Sent to your webhook when a model fails or the site reaches its cost limit."
-            : "Only in the logs. Set ALERT_WEBHOOK_URL on the server to receive them."
-        }}
-      </p>
-      <Button
-        v-if="settings.hasAlertWebhook"
-        variant="secondary"
-        size="sm"
-        class="mt-3"
-        :disabled="isSaving"
-        @click="testAlert"
+      <SettingsGroup
+        title="Limits"
+        :changed="hasChanges('limits')"
+        :saving="saving !== null"
+        :error="errors.limits"
+        @save="save('limits')"
       >
-        Send a test alert
-      </Button>
-    </section>
-    <p role="status" class="text-sm text-ink-muted">{{ notice }}</p>
-  </div>
+        <Field v-for="{ key, label, hint, min, step } in LIMITS" :key="key" :label="label" :hint="hint">
+          <Input
+            v-model="form[key]"
+            type="number"
+            inputmode="decimal"
+            required
+            :min="min"
+            :step="step"
+          />
+        </Field>
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Accounts"
+        :changed="hasChanges('accounts')"
+        :saving="saving !== null"
+        :error="errors.accounts"
+        @save="save('accounts')"
+      >
+        <label class="flex items-start gap-3 text-ink">
+          <input v-model="form.allowsSignUps" type="checkbox" class="mt-1 size-4" />
+          <span>
+            New people can join
+            <span class="block text-sm text-ink-muted">
+              With a Google or GitHub account. People who already have an account can always sign in.
+            </span>
+          </span>
+        </label>
+      </SettingsGroup>
+
+      <Card class="p-5">
+        <h2 class="font-medium text-ink">Alerts</h2>
+        <p class="mt-1 text-sm text-ink-muted">
+          {{
+            settings.hasAlertWebhook
+              ? "Sent to your webhook when a model fails, the connection changes or the site reaches its cost limit."
+              : "Only in the logs. Set ALERT_WEBHOOK_URL on the server to receive them."
+          }}
+        </p>
+        <p v-if="errors.alerts" role="alert" class="mt-3 text-sm text-danger">{{ errors.alerts }}</p>
+        <Button
+          v-if="settings.hasAlertWebhook"
+          variant="secondary"
+          size="sm"
+          class="mt-3"
+          :disabled="saving !== null"
+          @click="testAlert"
+        >
+          Send a test alert
+        </Button>
+      </Card>
+    </div>
+  </LoadState>
+
+  <ConfirmDialog
+    title="Leave without saving?"
+    :open="answer !== null"
+    confirm-label="Leave"
+    @close="reply(false)"
+    @confirm="reply(true)"
+  >
+    <p>Your changes to the settings are lost.</p>
+  </ConfirmDialog>
 </template>

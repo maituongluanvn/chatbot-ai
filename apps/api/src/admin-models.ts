@@ -9,6 +9,7 @@ import type {
 } from "@chatbot-ai/shared/admin";
 import { desc, eq, lt } from "drizzle-orm";
 import { signUpProblem } from "./auth";
+import { loadConnection } from "./connection";
 import type { getModel } from "./models";
 import { probeModel } from "./probe-model";
 import {
@@ -35,7 +36,7 @@ export class AdminRuleError extends Error {
 }
 
 const notFound = () => new AdminRuleError("This model does not exist.", 404);
-const changedMeanwhile = () =>
+export const changedMeanwhile = () =>
   new AdminRuleError("Someone else changed this at the same time. Reload and try again.");
 
 const toAdminModel = (row: ModelRow, defaultModelId?: string): AdminModel => ({
@@ -44,13 +45,30 @@ const toAdminModel = (row: ModelRow, defaultModelId?: string): AdminModel => ({
   lastTestedAt: row.lastTestedAt?.getTime() ?? null,
 });
 
-interface Change {
+export interface Change {
   actor: string;
   action: string;
   target: string;
   before?: unknown;
   after?: unknown;
 }
+
+/** The audit row of the statement before it in a batch. Not written when that matched nothing. */
+export const auditLastWrite = (
+  DB: D1Database,
+  { actor, action, target, before, after }: Change,
+): D1PreparedStatement =>
+  DB.prepare(
+    `INSERT INTO admin_audit (actor, action, target, before, after, at)
+     SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
+  ).bind(
+    actor,
+    action,
+    target,
+    JSON.stringify(before ?? null),
+    JSON.stringify(after ?? null),
+    Date.now(),
+  );
 
 /**
  * Runs one write and its audit row in one batch. The write's own WHERE clause holds the
@@ -60,25 +78,11 @@ interface Change {
 export async function writeWithAudit(
   { DB }: Pick<Env, "DB">,
   write: D1PreparedStatement,
-  { actor, action, target, before, after }: Change,
+  change: Change,
   /** Run after it in the same batch, also when the write matched nothing. */
   more: D1PreparedStatement[] = [],
 ): Promise<boolean> {
-  const [result] = await DB.batch([
-    write,
-    DB.prepare(
-      `INSERT INTO admin_audit (actor, action, target, before, after, at)
-       SELECT ?, ?, ?, ?, ?, ? WHERE changes() > 0`,
-    ).bind(
-      actor,
-      action,
-      target,
-      JSON.stringify(before ?? null),
-      JSON.stringify(after ?? null),
-      Date.now(),
-    ),
-    ...more,
-  ]);
+  const [result] = await DB.batch([write, auditLastWrite(DB, change), ...more]);
   return result.meta.changes > 0;
 }
 
@@ -224,15 +228,16 @@ export async function testModel(
   const model = await findModel(db, id);
   if (!model) throw notFound();
 
-  const { startedAt, latencyMs, failure } = await probeModel(env, model, createModel);
+  const { connection, version } = await loadConnection(env);
+  const { startedAt, latencyMs, failure } = await probeModel(connection, model, createModel);
   const health = failure === null ? "ok" : "failed";
 
-  // "IS" also matches null. The result counts only for the effort that was tested.
+  // "IS" also matches null. The result counts only for the effort and connection it ran with.
   const write = env.DB.prepare(
     `UPDATE models SET health = ?, last_tested_at = ?, last_latency_ms = ?, last_error = ?,
        failures = 0
-     WHERE id = ? AND reasoning_effort IS ?`,
-  ).bind(health, startedAt, latencyMs, failure, id, model.reasoningEffort);
+     WHERE id = ? AND reasoning_effort IS ? AND (SELECT version FROM ai_connection) = ?`,
+  ).bind(health, startedAt, latencyMs, failure, id, model.reasoningEffort, version);
   const change = {
     actor,
     action: "model.test",
@@ -242,6 +247,41 @@ export async function testModel(
   };
   if (!(await writeWithAudit(env, write, change))) throw changedMeanwhile();
   return getAdminModel(db, id);
+}
+
+/** One step for the admin. A model that does not pass changes no default and stays disabled. */
+export async function testAndSetDefault(
+  db: Db,
+  env: Env,
+  actor: string,
+  id: string,
+  createModel?: typeof getModel,
+): Promise<AdminModel> {
+  const { label, health, lastError } = await testModel(db, env, actor, id, createModel);
+  if (health !== "ok") {
+    throw new AdminRuleError(`${label} did not pass (${lastError}). The default stays the same.`);
+  }
+  await updateModel(db, env, actor, id, { enabled: true });
+  await updateSettings(db, env, actor, { defaultModelId: id });
+  return getAdminModel(db, id);
+}
+
+export async function deleteModel(db: Db, env: Env, actor: string, id: string): Promise<void> {
+  const model = await findModel(db, id);
+  if (!model) throw notFound();
+  const write = env.DB.prepare(
+    `DELETE FROM models WHERE id = ?1
+       AND NOT EXISTS (SELECT 1 FROM settings
+         WHERE key IN ('default_model_id', 'title_model_id') AND value = ?1)
+       AND NOT EXISTS (SELECT 1 FROM models AS other WHERE other.fallback_model_id = ?1)
+       AND NOT EXISTS (SELECT 1 FROM conversations WHERE model_id = ?1)`,
+  ).bind(id);
+  const change = { actor, action: "model.delete", target: id, before: model };
+  if (!(await writeWithAudit(env, write, change))) {
+    throw new AdminRuleError(
+      `${model.label} is still used by a chat, a fallback or a setting. Disable it instead.`,
+    );
+  }
 }
 
 export async function getSettings(

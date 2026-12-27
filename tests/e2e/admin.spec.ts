@@ -25,6 +25,11 @@ const signInAsAdmin = async (page: Page, password = "adminadmin") => {
   await page.getByRole("button", { name: "Sign in" }).click();
 };
 
+const openPage = async (page: Page, name: string) => {
+  await page.getByRole("link", { name, exact: true }).click();
+  await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
+};
+
 const answeredBy = async (page: Page) => {
   const id = new URL(page.url()).pathname.split("/").at(-1);
   const response = await page.request.get(`/agents/chat-agent/${id}/get-messages`);
@@ -47,7 +52,7 @@ test("the admin site needs a login, and signing out ends it", async ({ page }) =
   await expect(page.getByRole("alert")).toHaveText("Wrong username or password.");
 
   await signInAsAdmin(page);
-  await expect(page.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   await page.getByRole("button", { name: "Sign out" }).click();
   await expect(page).toHaveURL(`${adminUrl}/login`);
   await page.goto(`${adminUrl}/models`);
@@ -57,7 +62,7 @@ test("the admin site needs a login, and signing out ends it", async ({ page }) =
 test("a new default model answers the next message of an open chat", async ({ page, context }) => {
   const admin = await context.newPage();
   await signInAsAdmin(admin);
-  await expect(admin.getByRole("heading", { name: "Models", exact: true })).toBeVisible();
+  await openPage(admin, "Models");
   await setDefault(admin, "gpt-oss-120b");
 
   await page.goto("/");
@@ -65,11 +70,8 @@ test("a new default model answers the next message of an open chat", async ({ pa
   await ask(page, "first");
 
   const gemma = admin.getByRole("listitem", { name: "Gemma 4 26B" });
-  await gemma.getByRole("button", { name: "Test" }).click();
-  await expect(gemma.getByText(/^Passed in/)).toBeVisible();
-  const enable = gemma.getByRole("button", { name: "Enable" });
-  if (await enable.isVisible()) await enable.click();
-  await gemma.getByRole("button", { name: "Set as default" }).click();
+  // Says "Test and set as default" while the model is off or has not passed.
+  await gemma.getByRole("button", { name: /set as default/i }).click();
   await expect(gemma.getByText("Default", { exact: true })).toBeVisible();
 
   await ask(page, "second");
@@ -77,7 +79,7 @@ test("a new default model answers the next message of an open chat", async ({ pa
     .poll(() => answeredBy(page))
     .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
 
-  await admin.getByRole("link", { name: "Audit" }).click();
+  await openPage(admin, "Audit");
   await expect(admin.getByText("default_model_id").first()).toBeVisible();
   await setDefault(admin, "gpt-oss-120b");
 });
@@ -97,11 +99,11 @@ test("a user picks a model for one chat, and it stays after a reload", async ({ 
 
 test("the settings page saves the system prompt", async ({ page }) => {
   await signInAsAdmin(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openPage(page, "Settings");
   const prompt = page.getByRole("textbox", { name: "System prompt" });
   const text = `Be brief. ${Date.now()}`;
   await prompt.fill(text);
-  await page.getByRole("button", { name: "Save prompt" }).click();
+  await page.getByRole("form", { name: "Chat" }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.reload();
   await expect(prompt).toHaveValue(text);
@@ -159,7 +161,7 @@ test("a user at their limit keeps their message, and can send after the limit is
 
   const admin = await context.newPage();
   await signInAsAdmin(admin);
-  await admin.getByRole("link", { name: "Users" }).click();
+  await openPage(admin, "Users");
   await admin.getByRole("searchbox", { name: "Search users" }).fill(email);
   await admin.getByRole("button", { name: "Search", exact: true }).click();
   const row = admin.getByRole("main").getByRole("listitem");
@@ -183,7 +185,7 @@ test("a user at their limit keeps their message, and can send after the limit is
 
 test("the usage page shows the messages of today by day, model and user", async ({ page }) => {
   await signInAsAdmin(page);
-  await page.getByRole("link", { name: "Usage" }).click();
+  await openPage(page, "Usage");
   await expect(page.getByRole("heading", { name: "By model" })).toBeVisible();
   await expect(page.getByRole("listitem").filter({ hasText: "GPT-OSS 120B" })).toBeVisible();
 
@@ -198,11 +200,11 @@ test("the usage page shows the messages of today by day, model and user", async 
 
 test("the settings page saves a limit", async ({ page }) => {
   await signInAsAdmin(page);
-  await page.getByRole("link", { name: "Settings" }).click();
+  await openPage(page, "Settings");
   const limit = page.getByRole("spinbutton", { name: "Messages for each user a day" });
   const next = (await limit.inputValue()) === "101" ? "100" : "101";
   await limit.fill(next);
-  await page.getByRole("button", { name: "Save: Messages for each user a day" }).click();
+  await page.getByRole("form", { name: "Limits" }).getByRole("button", { name: "Save" }).click();
   await expect(page.getByText("Saved.")).toBeVisible();
   await page.reload();
   await expect(limit).toHaveValue(next);
@@ -210,13 +212,120 @@ test("the settings page saves a limit", async ({ page }) => {
 
 test("sign-ups open and close from the settings page", async ({ page }) => {
   await signInAsAdmin(page);
-  await page.getByRole("link", { name: "Settings" }).click();
-  const options = async () => (await page.request.get("/api/sign-in-options")).json();
-  await expect(page.getByRole("heading", { name: "New accounts: closed" })).toBeVisible();
-  await page.getByRole("button", { name: "Open sign-ups" }).click();
-  await expect(page.getByRole("heading", { name: "New accounts: open" })).toBeVisible();
-  expect((await options()).allowsSignUps).toBe(true);
-  await page.getByRole("button", { name: "Close sign-ups" }).click();
-  await expect(page.getByRole("heading", { name: "New accounts: closed" })).toBeVisible();
-  expect((await options()).allowsSignUps).toBe(false);
+  await openPage(page, "Settings");
+  const allowsSignUps = async () =>
+    (await (await page.request.get("/api/sign-in-options")).json()).allowsSignUps;
+  const group = page.getByRole("form", { name: "Accounts" });
+  const box = group.getByRole("checkbox", { name: "New people can join" });
+  for (const isOpen of [true, false]) {
+    await box.setChecked(isOpen);
+    expect(await allowsSignUps()).toBe(!isOpen);
+    await group.getByRole("button", { name: "Save" }).click();
+    await expect(group.getByText("Not saved yet")).toBeHidden();
+    expect(await allowsSignUps()).toBe(isOpen);
+  }
+});
+
+test("leaving the settings with unsaved changes asks first", async ({ page }) => {
+  await signInAsAdmin(page);
+  await openPage(page, "Settings");
+  await page.getByRole("textbox", { name: "System prompt" }).fill("Not saved");
+  await page.getByRole("link", { name: "Audit", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(page.getByRole("textbox", { name: "System prompt" })).toHaveValue("Not saved");
+  await page.getByRole("link", { name: "Audit", exact: true }).click();
+  await dialog.getByRole("button", { name: "Leave" }).click();
+  await expect(page.getByRole("heading", { name: "Audit", level: 1 })).toBeVisible();
+});
+
+test("a new connection and default answer the next message of an open chat", async ({
+  page,
+  context,
+}) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await ask(page, "before");
+
+  const admin = await context.newPage();
+  await signInAsAdmin(admin);
+  await expect(admin.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await setDefault(admin, "gpt-oss-120b");
+  await openPage(admin, "Connection");
+  const save = admin.getByRole("button", { name: "Test and save" });
+  await admin.getByLabel("Account ID").fill("0".repeat(32)); // The mock, on a local Worker only.
+  await admin.getByLabel("Gateway ID").fill("e2e");
+  await admin.getByLabel("API token", { exact: false }).last().fill("token-of-the-browser-test");
+  await admin.getByLabel("Admin password").fill("wrong");
+  await save.click();
+  await expect(admin.getByRole("alert")).toHaveText("The admin password is wrong.");
+  await admin.getByLabel("Admin password").fill("adminadmin");
+  await save.click();
+  await expect(admin.getByText("GPT-OSS 120B: answered")).toBeVisible();
+  await expect(admin.getByText("Ends in test", { exact: true })).toBeVisible();
+
+  await openPage(admin, "Overview");
+  await admin.getByRole("combobox", { name: "Model" }).selectOption("gemma-4-26b-a4b-it");
+  await admin.getByRole("button", { name: "Set as default" }).click();
+  await expect(admin.getByText(/^Gemma 4 26B is the default now/)).toBeVisible();
+  await ask(page, "after");
+  await expect
+    .poll(() => answeredBy(page))
+    .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
+
+  await setDefault(admin, "gpt-oss-120b");
+  await openPage(admin, "Connection");
+  await admin.getByRole("button", { name: "Remove" }).click();
+  const dialog = admin.getByRole("dialog", { name: "Remove the connection?" });
+  await dialog.getByLabel("Admin password").fill("adminadmin");
+  await dialog.getByRole("button", { name: "Remove" }).click();
+  await expect(admin.getByText("Not connected.")).toBeVisible();
+});
+
+test("a model from Cloudflare's list is added, tested with all others, and deleted", async ({
+  page,
+}) => {
+  await signInAsAdmin(page);
+  await openPage(page, "Models");
+  const added = page.getByRole("listitem", { name: "gpt-oss-20b" });
+  await page.getByRole("button", { name: "Add model" }).click();
+  const list = page.getByRole("combobox", { name: "Model from Cloudflare" });
+  await expect(list).toBeEnabled();
+  await list.selectOption("@cf/openai/gpt-oss-20b");
+  await page.getByRole("button", { name: "Save" }).click();
+  await expect(added.getByText("Not tested")).toBeVisible();
+
+  await page.getByRole("button", { name: "Test all" }).click();
+  await expect(page.getByText("Every model was tested.")).toBeVisible({ timeout: 20_000 });
+  await expect(added.getByText(/^Passed in/)).toBeVisible();
+
+  await page.getByRole("searchbox", { name: "Search models" }).fill("oss-20b");
+  await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
+  await added.getByRole("button", { name: "Delete" }).click();
+  const dialog = page.getByRole("dialog", { name: "Delete gpt-oss-20b?" });
+  await dialog.getByRole("button", { name: "Delete" }).click();
+  await expect(page.getByText("No model matches")).toBeVisible();
+});
+
+test("the admin site works on a small phone, with the keyboard", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  const menu = page.getByRole("button", { name: "Menu" });
+  for (const name of ["Models", "Connection", "Usage", "Users", "Settings", "Audit", "Overview"]) {
+    await menu.focus();
+    await page.keyboard.press("Enter");
+    await page.getByRole("link", { name, exact: true }).focus();
+    await page.keyboard.press("Enter");
+    await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
+    await expect(page.getByRole("dialog")).toBeHidden();
+    await expect(page.getByText("Loading...")).toHaveCount(0);
+    const extra = await page.evaluate(
+      () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
+    );
+    expect(extra, name).toBe(0);
+  }
+  await menu.click();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeFocused();
 });

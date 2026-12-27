@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { generateText } from "ai";
-import { getModel, statusOf } from "../src/models.ts";
+import { environmentConnection, getModel, statusOf } from "../src/models.ts";
 
 const MAX_REQUESTS = 25;
 const MAX_COST_USD = 0.05;
@@ -31,7 +31,10 @@ if (config.includes(`"AI_GATEWAY_ID": "${AI_GATEWAY_ID}"`)) {
 }
 
 const env = { ENVIRONMENT: "local", AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } as const;
-const model = getModel(env, { providerModelId: modelId, reasoningEffort: "low" });
+const model = getModel(environmentConnection(env), {
+  providerModelId: modelId,
+  reasoningEffort: "low",
+});
 const costOfOne = (TOKENS_PER_REQUEST * USD_PER_MILLION_TOKENS) / 1_000_000;
 
 const started = performance.now();

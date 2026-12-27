@@ -3,8 +3,10 @@ import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import AdminLayout from "./components/AdminLayout.vue";
 import AuditPage from "./pages/AuditPage.vue";
+import ConnectionPage from "./pages/ConnectionPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
 import ModelsPage from "./pages/ModelsPage.vue";
+import OverviewPage from "./pages/OverviewPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
 import UsagePage from "./pages/UsagePage.vue";
 import UsersPage from "./pages/UsersPage.vue";
@@ -17,9 +19,11 @@ const router = createRouter({
     {
       path: "/",
       component: AdminLayout,
-      redirect: "/models",
+      redirect: "/overview",
       // The server checks the session. A page without one is sent to /login by lib/api.ts.
       children: [
+        { path: "overview", component: OverviewPage },
+        { path: "connection", component: ConnectionPage },
         { path: "models", component: ModelsPage },
         { path: "usage", component: UsagePage },
         { path: "users", component: UsersPage },
@@ -27,7 +31,7 @@ const router = createRouter({
         { path: "audit", component: AuditPage },
       ],
     },
-    { path: "/:path(.*)*", redirect: "/models" },
+    { path: "/:path(.*)*", redirect: "/overview" },
   ],
 });
 

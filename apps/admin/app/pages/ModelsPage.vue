@@ -1,24 +1,51 @@
 <script setup lang="ts">
 import type { AdminModel, CreateModel } from "@chatbot-ai/shared/admin";
-import { Button, Dialog } from "@chatbot-ai/ui/components";
-import { computed, onMounted, ref } from "vue";
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  ErrorNotice,
+  Input,
+  LoadState,
+  PageHeader,
+  Select,
+} from "@chatbot-ai/ui/components";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
+import ModelCard from "../components/ModelCard.vue";
 import ModelForm from "../components/ModelForm.vue";
+import { messageOf } from "../lib/api";
 import { useModels } from "../lib/use-models";
 
-const { models, status, error, busy, load, test, setEnabled, setDefault, add, edit } = useModels();
-onMounted(load);
+const list = useModels();
+const { models, status, error, busy, progress } = list;
+onMounted(list.load);
+onBeforeUnmount(list.stopTests);
 
-const isAdding = ref(false);
-const editingId = ref<string | null>(null);
-const editing = computed(() => models.value.find(({ id }) => id === editingId.value));
-
-const saveEdit = async (values: CreateModel, fallbackModelId: string | null) => {
-  if (!editing.value) return;
-  const { providerModelId: _, ...change } = values;
-  await edit(editing.value.id, { ...change, fallbackModelId });
+const search = ref("");
+const state = ref("all");
+const STATES: Record<string, { label: string; matches: (model: AdminModel) => boolean }> = {
+  all: { label: "All states", matches: () => true },
+  enabled: { label: "Enabled", matches: ({ enabled }) => enabled },
+  disabled: { label: "Disabled", matches: ({ enabled }) => !enabled },
+  failed: { label: "Failed", matches: ({ health }) => health === "failed" },
+  untested: { label: "Not tested", matches: ({ health }) => health === "untested" },
 };
+const states = Object.entries(STATES).map(([value, { label }]) => ({ value, label }));
 
-const labelOf = (id: string) => models.value.find((model) => model.id === id)?.label ?? id;
+const shown = computed(() => {
+  const text = search.value.trim().toLowerCase();
+  return models.value
+    .filter(
+      (model) =>
+        STATES[state.value]?.matches(model) &&
+        `${model.label} ${model.providerModelId}`.toLowerCase().includes(text),
+    )
+    .toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault));
+});
+const empty = computed(() => {
+  if (models.value.length === 0) return "No models yet";
+  return shown.value.length === 0 ? "No model matches" : undefined;
+});
 
 const fallbackOf = ({ fallbackModelId }: AdminModel) => {
   const fallback = models.value.find(({ id }) => id === fallbackModelId);
@@ -26,130 +53,124 @@ const fallbackOf = ({ fallbackModelId }: AdminModel) => {
   return fallback.enabled ? fallback.label : `${fallback.label} (disabled, not used)`;
 };
 
-const testResult = ({ health, lastLatencyMs, lastError, lastTestedAt }: AdminModel) => {
-  if (health === "untested") return "Not tested";
-  const at = lastTestedAt ? `, ${new Date(lastTestedAt).toLocaleString()}` : "";
-  if (health === "failed") return `Failed: ${lastError ?? "unknown error"}${at}`;
-  return lastLatencyMs === null
-    ? "Passed"
-    : `Passed in ${(lastLatencyMs / 1000).toFixed(1)} s${at}`;
+const isAdding = ref(false);
+const editing = ref<AdminModel | null>(null);
+const saveEdit = async (values: CreateModel, fallbackModelId: string | null) => {
+  if (!editing.value) return;
+  const { providerModelId: _, ...change } = values;
+  await list.edit(editing.value.id, { ...change, fallbackModelId });
 };
 
-const usd = (price: number) =>
-  price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
-
-const stateOf = ({ isDefault, enabled }: AdminModel) =>
-  isDefault ? "Default" : enabled ? "Enabled" : "Disabled";
-
-const isTesting = (id: string) => busy.value?.id === id && busy.value.action === "test";
+const deleting = ref<AdminModel | null>(null);
+const deleteError = ref<string | null>(null);
+const isDeleting = ref(false);
+const askDelete = (model: AdminModel) => {
+  deleting.value = model;
+  deleteError.value = null;
+};
+async function confirmDelete() {
+  if (!deleting.value) return;
+  isDeleting.value = true;
+  try {
+    await list.remove(deleting.value.id);
+    deleting.value = null;
+  } catch (cause) {
+    deleteError.value = messageOf(cause);
+  } finally {
+    isDeleting.value = false;
+  }
+}
+async function disableInstead() {
+  const model = deleting.value;
+  deleting.value = null;
+  if (model) await list.setEnabled(model.id, false);
+}
 </script>
 
 <template>
-  <div class="mb-4 flex items-center justify-between gap-4">
-    <h2 class="text-lg font-medium text-ink">Models</h2>
-    <Button size="sm" :disabled="status !== 'ready'" @click="isAdding = true">Add model</Button>
-  </div>
-
-  <div v-if="error" role="alert" class="mb-4 rounded-card border border-danger p-4">
-    <p class="text-danger">{{ error }}</p>
-    <Button v-if="status === 'error'" variant="secondary" size="sm" class="mt-3" @click="load">
-      Try again
-    </Button>
-  </div>
-  <p v-if="status === 'loading'" role="status" class="text-ink-muted">Loading...</p>
-  <p v-else-if="status === 'ready' && models.length === 0" class="text-ink-muted">No models yet</p>
-
-  <ul class="space-y-4">
-    <li
-      v-for="model in models"
-      :key="model.id"
-      :aria-label="model.label"
-      class="rounded-card border border-hairline bg-raised p-4"
+  <PageHeader title="Models" description="A model must pass a test before chats can use it.">
+    <Button
+      v-if="progress"
+      variant="secondary"
+      size="sm"
+      @click="list.stopTests"
     >
-      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 class="font-medium text-ink wrap-anywhere">{{ model.label }}</h3>
-        <span class="text-sm text-ink" :class="model.enabled && 'font-medium'">
-          {{ stateOf(model) }}
-        </span>
-      </div>
-      <p class="text-sm text-ink-muted wrap-anywhere">{{ model.providerModelId }}</p>
+      Stop after this test
+    </Button>
+    <Button
+      v-else
+      variant="secondary"
+      size="sm"
+      :disabled="busy !== null || models.length === 0"
+      @click="list.testAll"
+    >
+      Test all
+    </Button>
+    <Button size="sm" :disabled="status !== 'ready'" @click="isAdding = true">Add model</Button>
+  </PageHeader>
 
-      <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt class="text-ink-muted">Latest test</dt>
-          <dd
-            class="wrap-anywhere"
-            :class="model.health === 'failed' && !isTesting(model.id) ? 'text-danger' : 'text-ink'"
-          >
-            <span role="status">{{ isTesting(model.id) ? "Testing..." : testResult(model) }}</span>
-          </dd>
-        </div>
-        <div>
-          <dt class="text-ink-muted">Fallback</dt>
-          <dd class="text-ink">{{ fallbackOf(model) }}</dd>
-        </div>
-        <div>
-          <dt class="text-ink-muted">Price per 1M tokens</dt>
-          <dd class="text-ink">{{ usd(model.inputPrice) }} in, {{ usd(model.outputPrice) }} out</dd>
-        </div>
-        <div>
-          <dt class="text-ink-muted">Limits</dt>
-          <dd class="text-ink">
-            {{ model.contextTokens.toLocaleString() }} context,
-            {{ model.maxOutputTokens.toLocaleString() }} output
-          </dd>
-        </div>
-      </dl>
+  <div class="mb-4 flex flex-wrap gap-3">
+    <div class="min-w-48 flex-1">
+      <Input v-model="search" type="search" placeholder="Name or ID" aria-label="Search models" />
+    </div>
+    <div class="w-40"><Select v-model="state" :options="states" aria-label="State" /></div>
+  </div>
 
-      <div class="-ml-3 mt-3 flex flex-wrap gap-1">
-        <Button variant="ghost" size="sm" :disabled="busy !== null" @click="test(model.id)">
-          Test
-        </Button>
-        <Button
-          v-if="!model.isDefault"
-          variant="ghost"
-          size="sm"
-          :disabled="busy !== null || (!model.enabled && model.health !== 'ok')"
-          :title="!model.enabled && model.health !== 'ok' ? 'It must pass a test first' : undefined"
-          @click="setEnabled(model.id, !model.enabled)"
-        >
-          {{ model.enabled ? "Disable" : "Enable" }}
-        </Button>
-        <Button
-          v-if="model.enabled && !model.isDefault"
-          variant="ghost"
-          size="sm"
-          :disabled="busy !== null"
-          @click="setDefault(model.id)"
-        >
-          Set as default
-        </Button>
-        <Button
-          variant="ghost"
-          size="sm"
-          :disabled="busy !== null"
-          @click="editingId = model.id"
-        >
-          Edit
-        </Button>
-      </div>
-    </li>
-  </ul>
+  <ErrorNotice v-if="status === 'ready' && error" :message="error" class="mb-4" />
+  <p v-if="progress" role="status" class="mb-4 text-sm text-ink-muted">
+    Tested {{ progress.done }} of {{ progress.total }}
+  </p>
+
+  <LoadState :status="status" :error="error" :empty="empty" @retry="list.load">
+    <ul class="space-y-4">
+      <ModelCard
+        v-for="model in shown"
+        :key="model.id"
+        :model="model"
+        :fallback="fallbackOf(model)"
+        :testing="busy?.id === model.id && busy.action === 'test'"
+        :busy="busy !== null || progress !== null"
+        @test="list.test(model.id)"
+        @enable="list.setEnabled(model.id, $event)"
+        @default="list.setDefault(model)"
+        @edit="editing = model"
+        @delete="askDelete(model)"
+      />
+    </ul>
+  </LoadState>
 
   <Dialog title="Add model" :open="isAdding" @close="isAdding = false">
-    <ModelForm :models="models" :save="add" @close="isAdding = false" />
+    <ModelForm :models="models" :save="list.add" @close="isAdding = false" />
   </Dialog>
-  <Dialog
-    :title="editingId ? `Edit ${labelOf(editingId)}` : 'Edit'"
-    :open="editing !== undefined"
-    @close="editingId = null"
-  >
+  <Dialog :title="`Edit ${editing?.label}`" :open="editing !== null" @close="editing = null">
     <ModelForm
       v-if="editing"
       :model="editing"
       :models="models"
       :save="saveEdit"
-      @close="editingId = null"
+      @close="editing = null"
     />
   </Dialog>
+  <ConfirmDialog
+    :title="`Delete ${deleting?.label}?`"
+    :open="deleting !== null"
+    confirm-label="Delete"
+    :busy="isDeleting || deleteError !== null"
+    @close="deleting = null"
+    @confirm="confirmDelete"
+  >
+    <p>Its settings and prices are gone for good. Its past usage stays in the reports.</p>
+    <template v-if="deleteError">
+      <ErrorNotice :message="deleteError" />
+      <Button
+        v-if="deleting?.enabled"
+        type="button"
+        variant="secondary"
+        size="sm"
+        @click="disableInstead"
+      >
+        Disable it
+      </Button>
+    </template>
+  </ConfirmDialog>
 </template>

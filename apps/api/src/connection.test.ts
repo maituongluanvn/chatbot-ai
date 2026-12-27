@@ -1,0 +1,511 @@
+import { schema } from "@chatbot-ai/db/schema";
+import {
+  type AdminConnection,
+  type AuditPage,
+  MOCK_ACCOUNT_ID,
+  type SaveConnection,
+} from "@chatbot-ai/shared/admin";
+import { APICallError } from "ai";
+import { MockLanguageModelV4 } from "ai/test";
+import { drizzle } from "drizzle-orm/d1";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { adminApp } from "./admin-api";
+import { testModel } from "./admin-models";
+import { ADMIN_USERNAME, createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
+import { listCatalog } from "./catalog";
+import {
+  explainProbe,
+  getConnection,
+  loadConnection,
+  removeConnection,
+  saveConnection,
+} from "./connection";
+import { checkModels } from "./health";
+import { log } from "./log";
+import { getMockModel, type getModel, type ModelConnection } from "./models";
+import { loadModels } from "./resolve-model";
+import { callAdmin, resetModels } from "./test-admin";
+import { createConversation, env, openTab, withAgent } from "./test-chat";
+import type { Env } from "./types";
+
+const db = drizzle(env.DB, { schema });
+const ACCOUNT = "a".repeat(32);
+const TOKEN = "secret-token-of-the-owner-1234";
+const password = LOCAL_ADMIN_PASSWORD;
+const input = { mode: "token", accountId: ACCOUNT, gatewayId: "chat", token: TOKEN, password };
+const tokenInput = input as SaveConnection & { mode: "token" };
+
+const alert = vi.fn(async (_env: unknown, _text: string) => true);
+const answers = vi.fn((_connection: ModelConnection, model: { providerModelId: string }) =>
+  getMockModel(model.providerModelId),
+);
+const refuses = () =>
+  new MockLanguageModelV4({
+    doStream: async () => {
+      throw new APICallError({
+        message: `Bad token ${TOKEN}`,
+        url: "https://api.cloudflare.com",
+        requestBodyValues: {},
+        statusCode: 401,
+      });
+    },
+  });
+
+const save = (
+  change: Partial<SaveConnection> = {},
+  createModel: typeof getModel = answers,
+  workerEnv: Env = env,
+) =>
+  saveConnection(
+    db,
+    workerEnv,
+    ADMIN_USERNAME,
+    { ...tokenInput, ...change } as SaveConnection,
+    createModel,
+    alert,
+  );
+
+const row = () =>
+  env.DB.prepare("SELECT * FROM ai_connection").first<Record<string, string | number | null>>();
+const healthOf = async (id: string) =>
+  (await loadModels(db)).rows.find((model) => model.id === id)?.health;
+
+/** Deployed: its own account through the binding, and a real key for tokens. */
+const deployed: Env = {
+  ...env,
+  ENVIRONMENT: "production",
+  AI: {} as Ai,
+  AI_GATEWAY_ID: "of-the-deployment",
+  AI_ACCOUNT_ID: undefined,
+  AI_API_TOKEN: undefined,
+  CONNECTION_KEY: "k".repeat(32),
+};
+
+beforeEach(async () => {
+  vi.clearAllMocks();
+  await resetModels();
+});
+
+describe("the saved connection", () => {
+  it("is used by the next call, with the token as it was entered", async () => {
+    expect((await loadConnection(env)).connection).toEqual({ kind: "mock" });
+    const { connection } = await save();
+    expect(connection).toMatchObject({ source: "saved", tokenLast4: "1234", problem: null });
+    expect((await loadConnection(env)).connection).toEqual({
+      kind: "token",
+      accountId: ACCOUNT,
+      gatewayId: "chat",
+      apiToken: TOKEN,
+    });
+    expect(alert).toHaveBeenCalledOnce();
+  });
+
+  it("holds an encrypted token, with a new random part for each save", async () => {
+    await save();
+    const first = await row();
+    await save();
+    const second = await row();
+    for (const saved of [first, second]) {
+      expect(JSON.stringify(saved)).not.toContain(TOKEN);
+      expect(atob(String(saved?.token_encrypted))).not.toContain(TOKEN);
+    }
+    expect(second?.token_encrypted).not.toBe(first?.token_encrypted);
+  });
+
+  it("shows the token in no response, log, alert or audit row, also after a failure", async () => {
+    const logged = [vi.spyOn(log, "info"), vi.spyOn(log, "warn"), vi.spyOn(log, "error")];
+    const failure = await save({}, refuses).catch((error: Error) => error.message);
+    const saved = await save();
+    const seen = [
+      failure,
+      saved,
+      await getConnection(env),
+      await (await callAdmin("/connection")).text(),
+      await (await callAdmin("/audit")).text(),
+      await (await callAdmin("/models")).text(),
+      alert.mock.calls.map(([, text]) => text),
+      logged.map((spy) => spy.mock.calls),
+    ];
+    expect(JSON.stringify(seen)).not.toContain(TOKEN);
+    expect(JSON.stringify(seen)).not.toContain(TOKEN.slice(0, 12));
+  });
+
+  it("changes nothing when the default model does not answer, and says what to check", async () => {
+    await save();
+    const before = await row();
+    await expect(save({ gatewayId: "other" }, refuses)).rejects.toThrow(/Check the token/);
+    expect(await row()).toEqual(before);
+    const { entries } = await (await callAdmin("/audit")).json<AuditPage>();
+    expect(entries).toHaveLength(1);
+  });
+
+  it("is saved when only the fallback fails, and says so", async () => {
+    await env.DB.prepare(
+      "UPDATE models SET fallback_model_id = 'qwen3.8-27b' WHERE id = 'gpt-oss-120b'",
+    ).run();
+    const { tests } = await save({}, (_connection, model) =>
+      model.providerModelId.includes("qwen") ? refuses() : getMockModel("x"),
+    );
+    expect(tests).toEqual([
+      { label: "GPT-OSS 120B", failure: null },
+      { label: "Qwen 3.8 27B", failure: expect.stringContaining("Check the token") },
+    ]);
+    expect(await healthOf("qwen3.8-27b")).toBe("failed");
+  });
+
+  it("keeps the token when the field is empty, but only for the same account", async () => {
+    await expect(save({ token: undefined })).rejects.toThrow("Enter the token");
+    await save();
+    await expect(save({ token: undefined, accountId: "b".repeat(32) })).rejects.toThrow(
+      "Enter the token",
+    );
+    expect((await row())?.account_id).toBe(ACCOUNT);
+
+    await save({ token: undefined, gatewayId: "second" });
+    expect((await loadConnection(env)).connection).toMatchObject({
+      gatewayId: "second",
+      apiToken: TOKEN,
+    });
+  });
+
+  it("makes every model untested but disables none", async () => {
+    await env.DB.prepare(
+      "UPDATE models SET health = 'failed', failures = 2 WHERE id = 'glm-5.3'",
+    ).run();
+    await save();
+    const { rows } = await loadModels(db);
+    const enabled = rows.filter((model) => model.enabled).map(({ id }) => id);
+    expect(enabled.sort()).toEqual(["gpt-oss-120b", "qwen3.8-27b"]);
+    // The default was tested with the new values.
+    expect(await healthOf("gpt-oss-120b")).toBe("ok");
+    expect(await healthOf("qwen3.8-27b")).toBe("untested");
+    expect(await healthOf("glm-5.3")).toBe("untested");
+  });
+
+  it("loses to a change that was saved while it was being tested", async () => {
+    let isFirst = true;
+    const slow: typeof getModel = (connection, model) => {
+      if (!isFirst) return answers(connection, model);
+      isFirst = false;
+      return new MockLanguageModelV4({
+        doStream: async (options) => {
+          await save({ gatewayId: "winner" });
+          return getMockModel("x").doStream(options);
+        },
+      });
+    };
+    await expect(save({ gatewayId: "loser" }, slow)).rejects.toThrow("Someone else changed this");
+    expect((await row())?.gateway_id).toBe("winner");
+    expect(await healthOf("gpt-oss-120b")).toBe("ok");
+  });
+
+  it("goes back to the deployment when it is removed, and leaves no token behind", async () => {
+    await save();
+    const version = Number((await row())?.version);
+    expect(await removeConnection(env, ADMIN_USERNAME, alert)).toMatchObject({ source: "mock" });
+    expect(await row()).toMatchObject({
+      mode: "environment",
+      token_encrypted: null,
+      token_last4: null,
+      version: version + 1,
+    });
+    expect(alert).toHaveBeenCalledTimes(2);
+    await expect(removeConnection(env, ADMIN_USERNAME, alert)).rejects.toThrow("no saved");
+  });
+});
+
+describe("a token that cannot be read", () => {
+  const withValues: Env = {
+    ...env,
+    AI_ACCOUNT_ID: "b".repeat(32),
+    AI_API_TOKEN: "of-the-environment",
+    AI_GATEWAY_ID: "of-the-environment",
+  };
+
+  it("gives an error and one alert, and never uses the environment's values", async () => {
+    await save();
+    const others: Env[] = [
+      { ...withValues, CONNECTION_KEY: "another-key" },
+      { ...deployed, CONNECTION_KEY: undefined },
+      { ...deployed, CONNECTION_KEY: "z".repeat(32) },
+    ];
+    for (const other of others) {
+      await expect(loadConnection(other, alert)).rejects.toThrow("cannot be read");
+      expect(await getConnection(other)).toMatchObject({
+        source: "saved",
+        problem: expect.stringContaining("cannot be read"),
+      });
+    }
+    // One for the save, and one for all three failures.
+    expect(alert).toHaveBeenCalledTimes(2);
+  });
+
+  it("includes one whose row was changed to another account", async () => {
+    await save();
+    await env.DB.prepare("UPDATE ai_connection SET account_id = ?").bind("c".repeat(32)).run();
+    await expect(loadConnection(withValues, alert)).rejects.toThrow("cannot be read");
+  });
+
+  it("stops a chat before any model is created", async () => {
+    await save();
+    await env.DB.prepare("UPDATE ai_connection SET token_encrypted = 'broken'").run();
+    const id = await createConversation();
+    const createModel = vi.fn(() => getMockModel("x"));
+    await withAgent(id, (agent) => {
+      agent.createModel = createModel;
+    });
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    expect(await tab.waitForEnd("r1")).toMatchObject({ error: true });
+    expect(createModel).not.toHaveBeenCalled();
+    tab.close();
+  });
+});
+
+describe("a deployed Worker", () => {
+  it("refuses to save a token without a key of 32 characters, and names the command", async () => {
+    for (const CONNECTION_KEY of [undefined, "", "k".repeat(31), "local-connection-key"]) {
+      const without = { ...deployed, CONNECTION_KEY };
+      await expect(save({}, answers, without)).rejects.toThrow("set-connection-key");
+      expect((await loadConnection(without)).connection).toEqual({
+        kind: "binding",
+        binding: deployed.AI,
+        gatewayId: "of-the-deployment",
+      });
+    }
+    expect(answers).not.toHaveBeenCalled();
+  });
+
+  it("can use another gateway of its own account, without a key", async () => {
+    const without = { ...deployed, CONNECTION_KEY: undefined };
+    const binding = { mode: "binding", gatewayId: "second", password } as const;
+    await saveConnection(db, without, ADMIN_USERNAME, binding, answers, alert);
+    expect((await loadConnection(without)).connection).toMatchObject({
+      kind: "binding",
+      gatewayId: "second",
+    });
+    // A local Worker has no binding.
+    await expect(
+      saveConnection(db, { ...env, AI: undefined }, ADMIN_USERNAME, binding, answers, alert),
+    ).rejects.toThrow("Use an API token");
+  });
+
+  it("does not take the account of the mock for one", async () => {
+    await save({ accountId: MOCK_ACCOUNT_ID }, answers, deployed);
+    expect((await loadConnection(deployed)).connection).toMatchObject({ kind: "token" });
+    expect(answers.mock.calls[0]?.[0]).toMatchObject({ kind: "token" });
+  });
+});
+
+describe("a test that started before the connection changed", () => {
+  const changeDuring: typeof getModel = () =>
+    new MockLanguageModelV4({
+      doStream: async (options) => {
+        await save();
+        return getMockModel("x").doStream(options);
+      },
+    });
+
+  it("does not mark a model as passed", async () => {
+    await expect(testModel(db, env, ADMIN_USERNAME, "glm-5.3", changeDuring)).rejects.toThrow(
+      "Someone else changed this",
+    );
+    expect(await healthOf("glm-5.3")).toBe("untested");
+  });
+
+  it("does not count in the daily check either", async () => {
+    await env.DB.prepare("UPDATE models SET enabled = 0 WHERE id = 'qwen3.8-27b'").run();
+    const failing: typeof getModel = () =>
+      new MockLanguageModelV4({
+        doStream: async () => {
+          await save();
+          throw new Error("old connection");
+        },
+      });
+    await checkModels(db, env, failing, alert);
+    const { rows } = await loadModels(db);
+    expect(rows.find(({ id }) => id === "gpt-oss-120b")).toMatchObject({
+      health: "ok",
+      failures: 0,
+    });
+  });
+});
+
+it("applies to the next message of an open chat, while a running answer keeps the old one", async () => {
+  const id = await createConversation();
+  const used: ModelConnection[] = [];
+  let finish = () => {};
+  const gate = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  await withAgent(id, (agent) => {
+    agent.createModel = (connection, model) => {
+      used.push(connection);
+      if (used.length > 1) return getMockModel(model.providerModelId);
+      return new MockLanguageModelV4({
+        doStream: async (options) => {
+          await gate;
+          return getMockModel("x").doStream(options);
+        },
+      });
+    };
+  });
+  const tab = await openTab(id);
+  tab.send("r1", "one");
+  await vi.waitFor(() => expect(used).toHaveLength(1));
+  await save();
+  finish();
+  await tab.waitForEnd("r1");
+  expect(tab.answer("r1")).toBe("Mock response to: one");
+  expect(used[0]).toEqual({ kind: "mock" });
+
+  // The title of the first answer, and then the second answer.
+  await vi.waitFor(() => expect(used).toHaveLength(2));
+  tab.send("r2", "two");
+  await tab.waitForEnd("r2");
+  for (const connection of used.slice(1)) expect(connection).toMatchObject({ apiToken: TOKEN });
+  expect(used.length).toBeGreaterThanOrEqual(3);
+  tab.close();
+});
+
+describe("the connection routes", () => {
+  const ORIGIN = "http://localhost:5174";
+  const call = async (method: string, body: unknown, ip = "192.0.2.7") =>
+    adminApp.request(
+      `${ORIGIN}/api/admin/connection`,
+      {
+        method,
+        headers: {
+          Origin: ORIGIN,
+          "CF-Connecting-IP": ip,
+          Cookie: `admin_session=${await createAdminSession(env, password)}`,
+        },
+        body: JSON.stringify(body),
+      },
+      env,
+    );
+  const mock = { ...input, accountId: MOCK_ACCOUNT_ID };
+
+  it("need the admin password again, and stop guessing", async () => {
+    expect((await call("PUT", mock)).status).toBe(200);
+    const before = await row();
+    const { password: _, ...withoutPassword } = mock;
+    expect((await call("PUT", withoutPassword)).status).toBe(400);
+    expect((await call("DELETE", {})).status).toBe(400);
+
+    for (let count = 0; count < 5; count += 1) {
+      const [method, body] = count % 2 ? ["PUT", mock] : ["DELETE", {}];
+      const response = await call(method as string, { ...(body as object), password: "guess" });
+      expect(response.status).toBe(403);
+    }
+    expect((await call("PUT", mock)).status).toBe(429);
+    expect((await call("DELETE", { password })).status).toBe(429);
+    expect(await row()).toEqual(before);
+
+    expect((await call("DELETE", { password }, "192.0.2.8")).status).toBe(200);
+    expect(await row()).toMatchObject({ mode: "environment" });
+  });
+
+  it("accept only the exact formats, and no address", async () => {
+    for (const change of [
+      { accountId: "A".repeat(32) },
+      { accountId: `${ACCOUNT}/../x` },
+      { gatewayId: "a/b" },
+      { gatewayId: "" },
+      { gatewayId: "x".repeat(65) },
+      { token: "short" },
+      { token: `${TOKEN}\n` },
+      { url: "https://example.com" },
+      { mode: "environment" },
+    ]) {
+      expect((await call("PUT", { ...mock, ...change })).status, JSON.stringify(change)).toBe(400);
+    }
+    expect(await row()).toMatchObject({ mode: "environment" });
+  });
+
+  it("show where the values come from", async () => {
+    const response = await callAdmin("/connection");
+    expect(await response.json<AdminConnection>()).toMatchObject({
+      source: "mock",
+      hasBinding: false,
+      canSaveToken: true,
+    });
+  });
+});
+
+it("names the value to check for each kind of failure", () => {
+  const explain = (status?: number, code?: number) =>
+    explainProbe({ startedAt: 0, latencyMs: 0, failure: "x", status, code });
+  expect(explain(401, 10000)).toContain("Check the token");
+  expect(explain(400, 2001)).toContain("Check the gateway ID");
+  expect(explain(404, 7003)).toContain("Check the account ID");
+  expect(explain(403, 5035)).toContain("Check the model");
+  expect(explain(429)).toContain("Try again later");
+  expect(explain()).toContain("Check the gateway ID");
+});
+
+describe("Cloudflare's list of models", () => {
+  const item = (name: string, properties: Record<string, unknown> = {}) => ({
+    name,
+    description: "About it",
+    properties: Object.entries(properties).map(([property_id, value]) => ({ property_id, value })),
+  });
+
+  it("gives what Cloudflare says, without the models that are known or retired", async () => {
+    await save();
+    const fetcher = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      Response.json({
+        result: [
+          item("@cf/example/new", {
+            context_window: "64000",
+            vision: "true",
+            price: [
+              { unit: "per M input tokens", price: 0.1, currency: "USD" },
+              { unit: "per M output tokens", price: 0.4, currency: "USD" },
+            ],
+          }),
+          item("@cf/example/bare"),
+          item("@cf/openai/gpt-oss-120b"),
+          item("@cf/example/old", { planned_deprecation_date: "2020-01-01" }),
+          item("@hf/other/one"),
+          { strange: true },
+        ],
+      }),
+    );
+    expect(await listCatalog(db, env, fetcher as unknown as typeof fetch)).toEqual([
+      {
+        providerModelId: "@cf/example/bare",
+        label: "bare",
+        description: "About it",
+        contextTokens: null,
+        inputPrice: null,
+        outputPrice: null,
+        supportsTools: false,
+        supportsImages: false,
+      },
+      {
+        providerModelId: "@cf/example/new",
+        label: "new",
+        description: "About it",
+        contextTokens: 64000,
+        inputPrice: 0.1,
+        outputPrice: 0.4,
+        supportsTools: false,
+        supportsImages: true,
+      },
+    ]);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toMatch(
+      new RegExp(`^https://api.cloudflare.com/client/v4/accounts/${ACCOUNT}/`),
+    );
+    expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("asks for the form by hand when Cloudflare does not answer", async () => {
+    await save();
+    const refused = async () => new Response(TOKEN, { status: 403 });
+    await expect(listCatalog(db, env, refused as unknown as typeof fetch)).rejects.toThrow(
+      "Fill in the form by hand",
+    );
+  });
+});

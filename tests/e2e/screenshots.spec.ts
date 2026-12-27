@@ -37,6 +37,76 @@ const saved = [
   },
 ];
 
+const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
+
+const model = (id: string, label: string, values: object = {}) => ({
+  id,
+  providerModelId: `@cf/example/${id}`,
+  label,
+  description: "",
+  supportsTools: true,
+  supportsImages: false,
+  contextTokens: 128000,
+  maxOutputTokens: 8192,
+  reasoningEffort: null,
+  inputPrice: 0.35,
+  outputPrice: 0.75,
+  enabled: true,
+  isDefault: false,
+  fallbackModelId: null,
+  health: "ok",
+  failures: 0,
+  lastTestedAt: null,
+  lastLatencyMs: 1200,
+  lastError: null,
+  ...values,
+});
+const sums = { messages: 42, failures: 1, tokens: 90_000, costUsd: 0.31 };
+/** Fixed answers of AdminApi, so that the pictures do not change with the data. */
+const ADMIN_DATA: Record<string, object> = {
+  models: {
+    models: [
+      model("big", "Big model", { isDefault: true, fallbackModelId: "small" }),
+      model("small", "Small model"),
+      model("old", "Old model", {
+        enabled: false,
+        health: "failed",
+        lastError: "CloudflareAIError 403 code 5035",
+      }),
+    ],
+  },
+  connection: {
+    source: "saved",
+    mode: "token",
+    accountId: "0123456789abcdef0123456789abcdef",
+    gatewayId: "chatbot-ai",
+    tokenLast4: "x4Yz",
+    updatedAt: null,
+    problem: null,
+    hasBinding: true,
+    canSaveToken: true,
+  },
+  usage: {
+    days: [{ day: "2026-12-28", ...sums }],
+    models: [],
+    users: [],
+    otherUsers: { count: 0, messages: 0, failures: 0, tokens: 0, costUsd: 0 },
+    today: { costUsd: 0.31, reservedUsd: 0, limitUsd: 5 },
+  },
+  settings: {
+    defaultModelId: "big",
+    titleModelId: null,
+    systemPrompt: "Be brief.",
+    maxFileMb: 10,
+    maxFilesPerMessage: 5,
+    userDailyMessages: 100,
+    userDailyTokens: 500_000,
+    siteDailyCostUsd: 5,
+    hasAlertWebhook: false,
+    allowsSignUps: false,
+  },
+};
+
 const sizes = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
 for (const colorScheme of ["light", "dark"] as const) {
   for (const [size, viewport] of Object.entries(sizes)) {
@@ -75,6 +145,28 @@ for (const colorScheme of ["light", "dark"] as const) {
         const button = page.getByRole("button", { name: "Continue with Google" });
         await expect(button).toHaveCSS("opacity", "1");
         await shoot(page, "sign-in");
+      });
+
+      test("admin screens", async ({ page }) => {
+        test.setTimeout(60_000);
+        await page.route("**/api/admin/*", (route) => {
+          const name = new URL(route.request().url()).pathname.split("/").at(-1) as string;
+          return route.fulfill({ json: ADMIN_DATA[name] });
+        });
+        for (const [path, ready] of [
+          ["overview", "Models that failed"],
+          ["models", "Old model"],
+          ["connection", "Change the connection"],
+          ["settings", "Largest file"],
+        ]) {
+          await page.goto(`${adminUrl}/${path}`);
+          await expect(page.getByText(ready, { exact: true })).toBeVisible({ timeout: 15_000 });
+          await shoot(page, `admin-${path}`);
+        }
+        if (size === "phone") {
+          await page.getByRole("button", { name: "Menu" }).click();
+          await shoot(page, "admin-menu");
+        }
       });
     });
   }

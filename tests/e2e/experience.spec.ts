@@ -216,18 +216,22 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByLabel("Username").fill("admin");
       await page.getByLabel("Password").fill("adminadmin");
       await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByRole("heading", { name: "Default model" })).toBeVisible();
+      await scan(page);
+      await page.getByRole("link", { name: "Models", exact: true }).click();
       await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible();
       await scan(page);
       await page.getByRole("button", { name: "Edit" }).first().click();
       await scan(page);
       await page.keyboard.press("Escape");
       for (const [link, ready] of [
+        ["Connection", "Test and save"],
         ["Usage", "Show every day as a table"],
-        ["Users", "The admin role does not open this site."],
+        ["Users", "The admin role does not open this site"],
         ["Settings", "System prompt"],
         ["Audit", "Audit"],
       ]) {
-        await page.getByRole("link", { name: link }).click();
+        await page.getByRole("link", { name: link, exact: true }).click();
         await expect(page.getByText(ready).last()).toBeVisible();
         await scan(page);
       }

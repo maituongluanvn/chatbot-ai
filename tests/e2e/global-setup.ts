@@ -12,7 +12,16 @@ export default function globalSetup() {
   while (cookies.length < USER_COUNT) {
     const output = execFileSync(
       "docker",
-      ["compose", "exec", "-T", "dev", "node", "apps/api/scripts/seed-sessions.ts", `${BATCH}`],
+      [
+        "compose",
+        "exec",
+        "-T",
+        "dev",
+        "node",
+        "apps/api/scripts/seed-sessions.ts",
+        `${BATCH}`,
+        "--mock-only",
+      ],
       { encoding: "utf8" },
     );
     cookies.push(...JSON.parse(output));
