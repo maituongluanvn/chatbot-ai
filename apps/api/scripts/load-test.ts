@@ -5,6 +5,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { createDevSession } from "../src/dev-session.ts";
 import { runSql } from "./d1.ts";
+import { requireMockModel } from "./mock-only.ts";
 
 const BASE = "http://localhost:8787";
 const [chats, messages] = [process.argv[2] ?? 50, process.argv[3] ?? 5].map(Number);
@@ -19,6 +20,7 @@ if (existsSync(envFile)) process.loadEnvFile(envFile);
 if (process.env.AI_ACCOUNT_ID || process.env.AI_API_TOKEN || process.env.AI_GATEWAY_ID) {
   throw new Error("Clear the AI_* values in .env first. With them, every message costs money.");
 }
+requireMockModel();
 const health = (await (await fetch(`${BASE}/api/health`)).json()) as { environment?: string };
 if (health.environment !== "local") throw new Error("This is not the local stack");
 

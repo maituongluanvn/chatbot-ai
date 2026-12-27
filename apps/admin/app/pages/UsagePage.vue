@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { USAGE_RANGES, type UsageGroup, type UsageReport } from "@chatbot-ai/shared/admin";
-import { Button, Select } from "@chatbot-ai/ui/components";
+import { ErrorNotice, PageHeader, Select } from "@chatbot-ai/ui/components";
 import { computed, ref, watch } from "vue";
 import DayChart from "../components/DayChart.vue";
 import UsageBars from "../components/UsageBars.vue";
@@ -49,18 +49,14 @@ const isEmpty = computed(
 </script>
 
 <template>
-  <div class="mb-4 flex flex-wrap items-center justify-between gap-4">
-    <h2 class="text-lg font-medium text-ink">Usage</h2>
+  <PageHeader title="Usage" description="Costs are estimates from the prices of the models.">
     <label class="w-44">
       <span class="sr-only">Time range</span>
       <Select v-model="range" :options="ranges" />
     </label>
-  </div>
+  </PageHeader>
 
-  <div v-if="error" role="alert" class="mb-4 rounded-card border border-danger p-4">
-    <p class="text-danger">{{ error }}</p>
-    <Button variant="secondary" size="sm" class="mt-3" @click="load">Try again</Button>
-  </div>
+  <ErrorNotice v-if="error" :message="error" can-retry class="mb-4" @retry="load" />
   <p v-if="isLoading && !report" role="status" class="text-ink-muted">Loading...</p>
 
   <div v-if="report" class="space-y-8" :aria-busy="isLoading">
@@ -88,7 +84,7 @@ const isEmpty = computed(
 
     <p v-if="isEmpty" class="text-ink-muted">No messages in this time</p>
     <template v-else>
-      <div class="grid gap-8 md:grid-cols-2">
+      <div class="grid gap-8 *:min-w-0 md:grid-cols-2">
         <DayChart title="Cost" :days="seriesOf('costUsd')" :format="usd" />
         <DayChart
           title="Messages"

@@ -1,9 +1,18 @@
 <script setup lang="ts">
 import { type AdminUser, MIN_DAILY_TOKENS, type UpdateUser } from "@chatbot-ai/shared/admin";
-import { Button, Dialog, Field, Input } from "@chatbot-ai/ui/components";
+import {
+  Button,
+  ConfirmDialog,
+  Dialog,
+  ErrorNotice,
+  Field,
+  Input,
+  PageHeader,
+} from "@chatbot-ai/ui/components";
 import { onMounted, ref } from "vue";
 import { fetchUsers, messageOf, patchUser, signOutUser } from "../lib/api";
 import { number, plural } from "../lib/format";
+import { say } from "../lib/toast";
 
 const users = ref<AdminUser[]>([]);
 const nextAfter = ref<string | null>(null);
@@ -38,6 +47,7 @@ async function run(id: string, change: () => Promise<AdminUser>): Promise<boolea
   try {
     const saved = await change();
     users.value = users.value.map((user) => (user.id === id ? saved : user));
+    say("Saved.");
     return true;
   } catch (cause) {
     error.value = messageOf(cause);
@@ -53,6 +63,13 @@ async function ban() {
   const user = banning.value;
   banning.value = null;
   if (user) await update(user.id, { isBanned: true });
+}
+
+const signingOut = ref<AdminUser | null>(null);
+async function signOutEverywhere() {
+  const user = signingOut.value;
+  signingOut.value = null;
+  if (user) await run(user.id, () => signOutUser(user.id));
 }
 
 const limiting = ref<AdminUser | null>(null);
@@ -81,18 +98,22 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
 </script>
 
 <template>
-  <h2 class="mb-4 text-lg font-medium text-ink">Users</h2>
+  <PageHeader
+    title="Users"
+    description="The admin role does not open this site, which has its own username and password."
+  />
   <form role="search" class="mb-4 flex gap-3" @submit.prevent="load()">
     <Input v-model="search" type="search" placeholder="Name or email" aria-label="Search users" />
     <Button type="submit" variant="secondary">Search</Button>
   </form>
 
-  <div v-if="error" role="alert" class="mb-4 rounded-card border border-danger p-4">
-    <p class="text-danger">{{ error }}</p>
-    <Button v-if="status === 'error'" variant="secondary" size="sm" class="mt-3" @click="load()">
-      Try again
-    </Button>
-  </div>
+  <ErrorNotice
+    v-if="error"
+    :message="error"
+    :can-retry="status === 'error'"
+    class="mb-4"
+    @retry="load()"
+  />
   <p v-if="status === 'ready' && users.length === 0" class="text-ink-muted">No users found</p>
 
   <ul class="space-y-4">
@@ -103,7 +124,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
       class="rounded-card border border-hairline bg-raised p-4"
     >
       <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h3 class="font-medium text-ink wrap-anywhere">{{ user.name }}</h3>
+        <h2 class="font-medium text-ink wrap-anywhere">{{ user.name }}</h2>
         <span class="text-sm" :class="user.isBanned ? 'text-danger' : 'text-ink'">
           {{ user.isBanned ? "Banned" : user.role === "admin" ? "Admin" : "User" }}
         </span>
@@ -130,7 +151,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
           variant="ghost"
           size="sm"
           :disabled="busyId !== null || user.sessions === 0"
-          @click="run(user.id, () => signOutUser(user.id))"
+          @click="signingOut = user"
         >
           Sign out everywhere
         </Button>
@@ -164,17 +185,25 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
   >
     Show more
   </Button>
-  <p class="mt-6 text-sm text-ink-muted">
-    The admin role does not open this site. This site has its own username and password.
-  </p>
 
-  <Dialog :title="`Ban ${banning?.name}?`" :open="banning !== null" @close="banning = null">
-    <p class="text-ink-muted">They are signed out at once and cannot sign in or send messages.</p>
-    <div class="mt-6 flex justify-end gap-2">
-      <Button variant="ghost" @click="banning = null">Cancel</Button>
-      <Button @click="ban">Ban</Button>
-    </div>
-  </Dialog>
+  <ConfirmDialog
+    :title="`Ban ${banning?.name}?`"
+    :open="banning !== null"
+    confirm-label="Ban"
+    @close="banning = null"
+    @confirm="ban"
+  >
+    <p>They are signed out at once and cannot sign in or send messages.</p>
+  </ConfirmDialog>
+  <ConfirmDialog
+    :title="`Sign out ${signingOut?.name} everywhere?`"
+    :open="signingOut !== null"
+    confirm-label="Sign out"
+    @close="signingOut = null"
+    @confirm="signOutEverywhere"
+  >
+    <p>All their sessions end now. They can sign in again.</p>
+  </ConfirmDialog>
 
   <Dialog :title="`Limits of ${limiting?.name}`" :open="limiting !== null" @close="limiting = null">
     <form class="space-y-4" @submit.prevent="saveLimits">

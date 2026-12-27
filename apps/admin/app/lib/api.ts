@@ -1,4 +1,6 @@
 import {
+  type AdminConnection,
+  AdminConnectionSchema,
   AdminErrorSchema,
   type AdminLogin,
   type AdminModel,
@@ -12,7 +14,12 @@ import {
   AdminUserSchema,
   type AuditPage,
   AuditPageSchema,
+  type CatalogModel,
+  CatalogSchema,
   type CreateModel,
+  type SaveConnection,
+  type SavedConnection,
+  SavedConnectionSchema,
   type UpdateModel,
   type UpdateSettings,
   type UpdateUser,
@@ -58,6 +65,26 @@ export const patchModel = async (id: string, change: UpdateModel): Promise<Admin
 
 export const testModel = async (id: string): Promise<AdminModel> =>
   AdminModelSchema.parse(await call(`/models/${encodeURIComponent(id)}/test`, "POST"));
+
+/** Changes nothing when the model does not pass its test. */
+export const testAndSetDefault = async (id: string): Promise<AdminModel> =>
+  AdminModelSchema.parse(await call(`/models/${encodeURIComponent(id)}/default`, "POST"));
+
+export const deleteModel = async (id: string): Promise<void> => {
+  await call(`/models/${encodeURIComponent(id)}`, "DELETE");
+};
+
+export const fetchCatalog = async (): Promise<CatalogModel[]> =>
+  CatalogSchema.parse(await call("/catalog")).models;
+
+export const fetchConnection = async (): Promise<AdminConnection> =>
+  AdminConnectionSchema.parse(await call("/connection"));
+
+export const saveConnection = async (values: SaveConnection): Promise<SavedConnection> =>
+  SavedConnectionSchema.parse(await call("/connection", "PUT", values));
+
+export const removeConnection = async (password: string): Promise<AdminConnection> =>
+  AdminConnectionSchema.parse(await call("/connection", "DELETE", { password }));
 
 export const fetchSettings = async (): Promise<AdminSettings> =>
   AdminSettingsSchema.parse(await call("/settings"));

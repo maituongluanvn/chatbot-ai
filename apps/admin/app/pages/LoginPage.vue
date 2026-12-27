@@ -17,7 +17,7 @@ const submit = async () => {
   error.value = "";
   try {
     await signIn({ username: username.value.trim(), password: password.value });
-    await router.replace("/models");
+    await router.replace("/overview");
   } catch (cause) {
     error.value = messageOf(cause);
     password.value = "";

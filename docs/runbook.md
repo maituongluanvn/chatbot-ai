@@ -31,6 +31,31 @@ pnpm exec wrangler d1 execute DB --remote --env production --command \
      AND EXISTS (SELECT 1 FROM models WHERE id = 'NEW_ID' AND enabled = 1)"
 ```
 
+## The AI Gateway connection
+
+The admin site saves it in the table `ai_connection`, which always has one row. While `mode` is `environment`, the site
+uses `AI_GATEWAY_ID` from `wrangler.jsonc` through its own binding.
+
+- **Change the token:** create the new one in Cloudflare, enter it on the Connection page, press "Test and save", then
+  delete the old one in Cloudflare.
+- **Change `CONNECTION_KEY`:** `pnpm --filter api run set-connection-key`. The saved token cannot be read from that moment
+  and chats fail, because the site never uses another account in its place. Enter the token again at once, or first
+  switch to "This Cloudflare account".
+- **Someone else changed it:** you received an alert that you did not expect. Remove the connection, change
+  `ADMIN_PASSWORD`, and delete the token in Cloudflare. The audit page shows which account received the messages.
+- **After a database restore:** the connection of that time is back, maybe with a token that no longer exists. Open the
+  Connection page and save the right one again. Then test the models, because their results are old too.
+- **After a rollback to a version before M8:** that code does not know the table and uses `AI_GATEWAY_ID` with the
+  binding. The saved connection is used again as soon as the newer version is back.
+
+To remove it when the admin site does not work:
+
+```bash
+pnpm exec wrangler d1 execute DB --remote --env production --command \
+  "UPDATE ai_connection SET mode = 'environment', account_id = NULL, gateway_id = NULL,
+     token_encrypted = NULL, token_last4 = NULL, version = version + 1"
+```
+
 ## Stop all model costs
 
 Admin site, Settings, set "Cost of the whole site a day" to 0. Every new message is then refused with a clear text,
@@ -38,7 +63,7 @@ and old chats can still be read.
 
 ## Close sign-ups
 
-Admin site, Settings, "Close sign-ups". It applies to the next sign-in, also one that is already at Google or GitHub.
+Admin site, Settings, Accounts: clear "New people can join" and save. It applies to the next sign-in, also one that is already at Google or GitHub.
 People who have an account can still sign in. If the admin site does not work:
 
 ```bash
@@ -98,6 +123,7 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 | `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET` | Create the new one at the provider, set it here, test a sign-in, then delete the old one. |
 | `ADMIN_PASSWORD` | At least 16 characters. Signs the admin out everywhere. |
 | `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Change both together. With a wrong pair nobody can sign in; people already signed in stay. |
+| `CONNECTION_KEY` | At least 32 characters. The saved AI Gateway token must be entered again. See "The AI Gateway connection". |
 | `ALERT_WEBHOOK_URL` | Then use "Send a test alert" in Settings. |
 
 ## Alerts
@@ -108,6 +134,8 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 | ... and has no enabled fallback | Chats fail now. Test and enable another model, and set it as the default. |
 | A model failed 3 daily checks | Press Test on the admin site. If it fails again, disable the model. |
 | The site reached its daily cost limit | Look at Usage for one user with most of the cost. Ban them, lower their limit, or raise the site's. |
+| Chats fail. The saved token cannot be read | `CONNECTION_KEY` changed or is missing. Enter the token again on the Connection page. |
+| The connection was changed or removed | Nothing, if it was you. If not, see "The AI Gateway connection". |
 | A daily job failed | Search the logs for `event = job.failed`. The job runs again the next day. |
 
 ## Privacy at the AI Gateway
