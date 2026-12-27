@@ -27,7 +27,7 @@
         }
       ],
       "vars": {
-        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
+        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
         "ADMIN_POLICY_AUD": "your-admin-aud"
       }
     },

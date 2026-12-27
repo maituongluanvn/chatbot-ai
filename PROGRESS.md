@@ -48,7 +48,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
 - In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
-- Staging: the Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
+- Staging: the Access audience for `wrangler.jsonc`, and an AI Gateway named
   `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
 - Staging sign-in: a Google and a GitHub OAuth app, and the secrets listed under "Staging" in README.md.
