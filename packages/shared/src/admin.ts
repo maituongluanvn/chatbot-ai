@@ -95,6 +95,26 @@ export const SaveConnectionSchema = z.discriminatedUnion("mode", [
 
 export type SaveConnection = z.infer<typeof SaveConnectionSchema>;
 
+const GATEWAY_URL_START = "https://gateway.ai.cloudflare.com/v1/";
+
+export const gatewayUrl = (accountId: string, gatewayId: string) =>
+  `${GATEWAY_URL_START}${accountId}/${gatewayId}`;
+
+/**
+ * The two IDs in the address of a Cloudflare AI Gateway, with or without the provider path after
+ * them. Null for any other address. Only the IDs are kept: the server never calls a given address.
+ */
+export function parseGatewayUrl(text: string) {
+  const address = text.trim();
+  if (!address.startsWith(GATEWAY_URL_START)) return null;
+  const [account = "", gatewayId = ""] = address.slice(GATEWAY_URL_START.length).split(/[/?#]/);
+  const parsed = ConnectionFieldsSchema.pick({ accountId: true, gatewayId: true }).safeParse({
+    accountId: account.toLowerCase(),
+    gatewayId,
+  });
+  return parsed.success ? parsed.data : null;
+}
+
 export const RemoveConnectionSchema = z.object({ password: confirmation }).strict();
 
 export const AdminConnectionSchema = z.object({

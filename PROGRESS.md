@@ -6,7 +6,7 @@ instead of adding to it. Git history holds the details.
 ## Now
 
 - **Milestone:** M8 Admin upgrade, code done. What is open in M2 to M8 are live checks, below and in `docs/launch.md`.
-- **Next step:** Deploy M6, M7, the new look and M8 when the owner agrees. `IS_PUBLIC` stays "false", behind Access.
+- **Next step:** Deploy the gateway URL change when the owner agrees. M8 itself is deployed. `IS_PUBLIC` stays "false".
 - **Blocked by:** the owner's answer about the deploy, and a real gateway and token for the M8 "Done when" check.
 
 ## Milestones
@@ -48,8 +48,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Waiting for the owner
 
-- For M8: a real gateway and token on the Connection page. In production first set the key, once:
-  `pnpm --filter api run set-connection-key`. It is needed only for a token, not for "This Cloudflare account".
+- For M8: a real gateway URL and token on the Connection page, after the deploy of the URL field.
 - `ALERT_WEBHOOK_URL` for production, for the M6 "Done when" check: `pnpm --filter api run set-alert-webhook`.
 - A second account on the deployed chat site, for the M2 check. Since M7, joining needs open sign-ups and Turnstile keys.
 - Turnstile keys, the contact in `apps/chat/src/lib/operator.ts`, and a decision about the restore drill.
@@ -61,6 +60,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-28: The owner wants no extra setup, so the key of the saved token is made from `BETTER_AUTH_SECRET`, not from
+  `CONNECTION_KEY` as `docs/milestones/M8.md` says. The Connection page takes a gateway URL instead of two IDs.
 - 2026-12-28: `ai_connection` always has one row and its version only grows. Do not delete the row: a test counts only for
   the version it ran with. A token that cannot be read stops chats; it never falls back to the environment.
 - 2026-12-28: Account ID 32 zeros reaches the mock on a local Worker only, so browser tests can connect without a model.
