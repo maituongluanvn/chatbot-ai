@@ -20,7 +20,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | in progress | #6, #7, #9, #12 (merged) |
-| M2 Accounts and chat list | in review | PR_LINK |
+| M2 Accounts and chat list | in review | #14 |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
 | M5 Files | not started | |
