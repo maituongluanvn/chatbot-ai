@@ -26,7 +26,7 @@ const router = createRouter({
 
 // Only decides which page to show. The server checks the session on every request.
 router.beforeEach(async (to) => {
-  // Offline or a server error: show the page, which reports its own errors.
+  // Offline or a server error: App.vue says so instead of showing the page.
   const user = await getUser().catch(() => undefined);
   if (to.path === "/sign-in") return user ? "/" : true;
   if (user === null) return { path: "/sign-in", query: to.path === "/" ? {} : { next: to.path } };

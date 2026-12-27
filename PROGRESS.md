@@ -34,7 +34,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 - No real model has answered yet: every check used the mock. If one fails, `chat.turn.failed` in the dev log gives
   the missing setting or the HTTP status.
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
-  `BETTER_AUTH_SECRET` is not set yet, so signing in cannot work. The GitHub deploy workflow has not been tried.
+  `BETTER_AUTH_SECRET` is set; the OAuth secrets are not. The GitHub deploy workflow has not been tried.
 - The deploy leaves out the admin app on purpose, until its Worker verifies Access.
 - axe is not installed, so no accessibility scan was run on the M2 screens (M4 adds it).
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
