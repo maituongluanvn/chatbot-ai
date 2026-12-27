@@ -208,6 +208,12 @@ for (const colorScheme of ["light", "dark"] as const) {
       await scan(page);
       await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
       await scan(page);
+      // A click inside stays open, and one on the background closes it.
+      const shortcuts = page.getByRole("dialog", { name: "Keyboard shortcuts" });
+      await shortcuts.getByText("New line").click();
+      await expect(shortcuts).toBeVisible();
+      await page.mouse.click(5, 5);
+      await expect(shortcuts).toBeHidden();
     });
 
     test("admin pages", async ({ page }) => {

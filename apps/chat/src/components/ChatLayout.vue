@@ -5,6 +5,7 @@ import { useRoute } from "vue-router";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import ConversationSidebar from "./ConversationSidebar.vue";
 import ModelPicker from "./ModelPicker.vue";
+import TopicIcon from "./TopicIcon.vue";
 
 const route = useRoute();
 const { find, open } = useConversations();
@@ -77,6 +78,7 @@ const title = computed(() => (id.value ? titleOf(conversation.value) : "Chat"));
         >
           {{ isMenuOpen ? "Close" : "Chats" }}
         </Button>
+        <TopicIcon v-if="conversation" :topic="conversation.icon" />
         <h1 class="min-w-0 truncate text-lg font-medium text-ink">{{ title }}</h1>
         <ModelPicker
           v-if="conversation"

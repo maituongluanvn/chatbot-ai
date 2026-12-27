@@ -4,6 +4,7 @@ import { groupByDate } from "./group-by-date";
 const at = (id: string, ...date: [number, number, number, number, number]) => ({
   id,
   title: null,
+  icon: null,
   modelId: null,
   createdAt: 0,
   updatedAt: new Date(...date).getTime(),

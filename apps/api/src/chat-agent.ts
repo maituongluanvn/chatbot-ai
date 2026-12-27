@@ -574,7 +574,7 @@ export class ChatAgent extends AIChatAgent<Env> {
 
       const model = await resolveTitleModel(this.db);
       const { connection } = await loadConnection(this.env);
-      const { title, tokens } = await writeTitle(
+      const { title, icon, tokens } = await writeTitle(
         this.createModel(connection, model),
         this.messages as ChatMessage[],
       );
@@ -592,11 +592,11 @@ export class ChatAgent extends AIChatAgent<Env> {
       if (!title) throw new Error("Empty title");
       // The user may have named it in the meantime.
       const saved = await this.env.DB.prepare(
-        "UPDATE conversations SET title = ? WHERE id = ? AND title IS NULL RETURNING id",
+        "UPDATE conversations SET title = ?, icon = ? WHERE id = ? AND title IS NULL RETURNING id",
       )
-        .bind(title, this.name)
+        .bind(title, icon, this.name)
         .first();
-      if (saved) this.broadcast(JSON.stringify({ type: TITLE_FRAME, title }));
+      if (saved) this.broadcast(JSON.stringify({ type: TITLE_FRAME, title, icon }));
       this.logger.info("chat.title.ended", {
         ...fields,
         modelId: model.providerModelId,

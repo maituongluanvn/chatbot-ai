@@ -6,6 +6,7 @@ import { useRoute, useRouter } from "vue-router";
 import { getUser, signOut } from "../lib/auth";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import ShortcutsDialog from "./ShortcutsDialog.vue";
+import TopicIcon from "./TopicIcon.vue";
 
 const route = useRoute();
 const router = useRouter();
@@ -149,9 +150,10 @@ const confirmDelete = async () => {
             <RouterLink
               :to="`/c/${conversation.id}`"
               :title="titleOf(conversation)"
-              class="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-ink aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
+              class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-ink aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
             >
-              {{ titleOf(conversation) }}
+              <TopicIcon :topic="conversation.icon" />
+              <span class="truncate">{{ titleOf(conversation) }}</span>
             </RouterLink>
             <button
               v-for="action in (['rename', 'delete'] as const)"
