@@ -43,6 +43,19 @@ async function setModel(id: string, modelId: string | null) {
   byId.value.set(id, await patchConversation(id, { modelId }));
 }
 
+/** The server names a chat after its first answer. */
+function applyTitle(id: string, title: string) {
+  const conversation = byId.value.get(id);
+  if (conversation) byId.value.set(id, { ...conversation, title });
+}
+
+/** The newest chats with this text in their title. */
+async function search(text: string): Promise<string[]> {
+  const { conversations } = await fetchConversations(null, text);
+  for (const conversation of conversations) byId.value.set(conversation.id, conversation);
+  return conversations.map(({ id }) => id);
+}
+
 /** For a conversation opened by its address, which may be on a later page of the list. */
 async function open(id: string) {
   if (byId.value.has(id)) return;
@@ -72,6 +85,8 @@ export const useConversations = () => ({
   loadMore,
   create,
   open,
+  search,
+  applyTitle,
   rename,
   setModel,
   remove,

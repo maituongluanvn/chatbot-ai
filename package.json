@@ -18,6 +18,7 @@
     "deploy:production": "turbo run deploy:production"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
     "@biomejs/biome": "catalog:",
     "@playwright/test": "catalog:",
     "turbo": "^2.11.17"

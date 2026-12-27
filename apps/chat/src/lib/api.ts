@@ -23,8 +23,9 @@ async function read(response: Response): Promise<unknown> {
   return response.json();
 }
 
-export async function fetchConversations(cursor: string | null): Promise<ConversationPage> {
-  const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
+export async function fetchConversations(cursor: string | null, q = ""): Promise<ConversationPage> {
+  const params = new URLSearchParams({ ...(cursor && { cursor }), ...(q && { q }) });
+  const query = params.size > 0 ? `?${params}` : "";
   return ConversationPageSchema.parse(await read(await call(`/conversations${query}`)));
 }
 

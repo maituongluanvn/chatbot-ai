@@ -5,10 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M3 Admin and model switching. The code is done; its "Done when" check needs the deployed site.
-- **Branch:** none open once the admin login change is merged.
-- **Next step:** Deploy, then on the admin site test a second model, enable it and make it the default with a chat open.
-- **Blocked by:** the owner setting the admin password (`pnpm --filter api run set-admin-password`).
+- **Milestone:** M4 Chat experience. The code is done and its checks passed locally.
+- **Branch:** none open once the M4 pull request is merged.
+- **Next step:** Deploy M4 when the owner agrees, then M5 Files (needs R2 turned on, see below).
+- **Blocked by:** nothing.
 
 ## Milestones
 
@@ -20,8 +20,8 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | done | #6, #7, #9, #12 (merged) |
 | M2 Accounts and chat list | in progress | #14 (merged) |
-| M3 Admin and model switching | in progress | #17, #18 (merged) |
-| M4 Chat experience | not started | |
+| M3 Admin and model switching | in progress | #17, #18, #19 (merged) |
+| M4 Chat experience | in review | see the M4 pull request |
 | M5 Files | not started | |
 | M6 Limits and operations | not started | |
 | M7 Public launch | not started | |
@@ -37,7 +37,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
   need the Workers Paid plan or AI Gateway credits, says their docs page; the owner will upgrade later.
 - Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
   All five sign-in secrets are set. The GitHub deploy workflow has not been tried.
-- axe is not installed, so no accessibility scan was run on the M2 and M3 screens (M4 adds it).
+- The mock model wrote every title, edit and reasoning section so far. Check them with a real model on the deployed site.
 - M5 must decide what happens when a chat with an image uses a model that cannot read images. `resolveModel()` checks this
   only for fallbacks, which is safe while messages are text only.
 - Production has no R2 bucket yet. Before M5, turn on R2 in the account, create a bucket and add the binding.
@@ -53,6 +53,11 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
+- 2026-12-27: The owner put off two live checks to start M4: two accounts (M2) and a model switch (M3). A one-time
+  exception. Do the M2 check before anyone else uses the site.
+- 2026-12-27: To edit or regenerate, the browser names a saved message and the server cuts the transcript. The browser
+  never sends the history, and a refused request removes nothing.
+- 2026-12-27: Markdown becomes Vue elements from a parsed tree, with no HTML string and no sanitizer to keep up to date.
 - 2026-12-27: The owner wants a login page on the admin site: `admin` / `adminadmin` locally, and only a strong password when
   deployed. It replaces Access there. The chat site keeps Access. "No passwords" below is about the chat app.
 - 2026-12-27: M3 seeds gpt-oss-120b as the default with Gemma as its fallback, the reverse of the milestone file, because

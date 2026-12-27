@@ -1,0 +1,282 @@
+import AxeBuilder from "@axe-core/playwright";
+import { expect, type Page, test } from "./signed-in";
+
+const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
+
+const box = (page: Page) => page.getByRole("textbox", { name: "Message", exact: true });
+const texts = (page: Page) => page.locator("[data-role] [data-text]");
+const startChat = async (page: Page) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await expect(page.getByText("Type a message below to start.")).toBeVisible();
+};
+const ask = async (page: Page, text: string) => {
+  const count = await texts(page).count();
+  await box(page).fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(texts(page)).toHaveCount(count + 2);
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+};
+
+const sizes = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
+for (const [name, viewport] of Object.entries(sizes)) {
+  test.describe(`on a ${name}`, () => {
+    test.use({ viewport });
+
+    test("sends with Enter, and Shift Enter makes a new line", async ({ page }) => {
+      await startChat(page);
+      await box(page).click();
+      await page.keyboard.type("one");
+      await page.keyboard.press("Shift+Enter");
+      await page.keyboard.type("two");
+      await page.keyboard.press("Enter");
+      await expect(texts(page).first()).toHaveText("one\ntwo", { useInnerText: true });
+      await expect(texts(page).last()).toHaveText(/Mock response to: one\s+two/);
+      await expect(box(page)).toHaveValue("");
+    });
+
+    test("edits a message, and asks before it removes more than one exchange", async ({ page }) => {
+      await startChat(page);
+      await ask(page, "first");
+      await ask(page, "second");
+
+      const edit = async (index: number, text: string) => {
+        await page.getByRole("button", { name: "Edit", exact: true }).nth(index).click();
+        await page.getByRole("textbox", { name: "Edit message" }).fill(text);
+        await page.getByRole("button", { name: "Save and send" }).click();
+      };
+      await edit(1, "changed");
+      await expect(texts(page)).toHaveText([
+        "first",
+        "Mock response to: first",
+        "changed",
+        "Mock response to: changed",
+      ]);
+
+      await edit(0, "new start");
+      await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+      await expect(texts(page)).toHaveCount(3);
+      await page.getByRole("button", { name: "Save and send" }).click();
+      await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
+      const result = ["new start", "Mock response to: new start"];
+      await expect(texts(page)).toHaveText(result);
+      await page.reload();
+      await expect(texts(page)).toHaveText(result);
+    });
+
+    test("regenerates an answer", async ({ page }) => {
+      await startChat(page);
+      await ask(page, "first");
+      await ask(page, "second");
+      const regenerate = page.getByRole("button", { name: "Regenerate" });
+      await regenerate.last().click();
+      await expect(page.getByRole("button", { name: "Stop" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+      await expect(texts(page)).toHaveCount(4);
+
+      await regenerate.first().click();
+      await page.getByRole("dialog").getByRole("button", { name: "Continue" }).click();
+      await expect(texts(page)).toHaveText(["first", "Mock response to: first"]);
+    });
+  });
+}
+
+test("renders hostile Markdown as text, and requests nothing from it", async ({ page }) => {
+  const requests: string[] = [];
+  page.on("request", (request) => requests.push(request.url()));
+  page.on("dialog", () => expect("a dialog opened").toBe(""));
+  await startChat(page);
+  await ask(
+    page,
+    [
+      "x",
+      "",
+      "<script>alert(1)</script>",
+      "",
+      "<img src=https://evil.example/1.png onerror=alert(1)>",
+      "",
+      "![a](https://evil.example/2.png)",
+      "",
+      "[bad](javascript:alert(1)) [good](https://example.com/)",
+      "",
+      "```js",
+      "const a = 1;",
+      "```",
+    ].join("\n"),
+  );
+  const answer = texts(page).last();
+  await expect(answer.locator("script, img")).toHaveCount(0);
+  await expect(answer.getByRole("link")).toHaveText([
+    // The raw tag is text, and a web address in text becomes a visible link.
+    "https://evil.example/1.png",
+    "Image: a",
+    "good",
+  ]);
+  await expect(answer.locator(".hljs-keyword")).toHaveText("const");
+  expect(requests.filter((url) => url.includes("evil.example"))).toEqual([]);
+});
+
+test("hides reasoning until it is opened", async ({ page }) => {
+  await startChat(page);
+  await ask(page, "think about it");
+  const reasoning = page.getByText("Mock reasoning");
+  await expect(reasoning).toBeHidden();
+  await page.getByText("Reasoning", { exact: true }).click();
+  await expect(reasoning).toBeVisible();
+});
+
+test("names a chat after the first answer, and finds it by title", async ({ page }) => {
+  await startChat(page);
+  await ask(page, "hello");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mock title");
+
+  await page.keyboard.press("ControlOrMeta+Shift+O");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("New chat");
+  await page.keyboard.press("ControlOrMeta+K");
+  const search = page.getByRole("searchbox", { name: "Search chats" });
+  await expect(search).toBeFocused();
+  await page.keyboard.type("mock");
+  const links = page.getByRole("navigation", { name: "Chats" }).getByRole("link");
+  await expect(links).toHaveText(["Mock title"]);
+  await search.fill("nothing like it");
+  await expect(page.getByText("No chat has this in its title.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(links).toHaveCount(2);
+  await page.keyboard.press("Shift+Escape");
+  await expect(box(page)).toBeFocused();
+});
+
+test("says so when the browser is offline", async ({ page, context }) => {
+  await startChat(page);
+  await context.setOffline(true);
+  await expect(page.getByText("You are offline.")).toBeVisible();
+  await context.setOffline(false);
+  await expect(page.getByText("You are offline.")).toBeHidden();
+});
+
+test("keeps the place of a user who scrolled up during an answer", async ({ page }) => {
+  await startChat(page);
+  await box(page).fill(Array.from({ length: 150 }, (_, i) => `line ${i}`).join("\n\n"));
+  await page.keyboard.press("Enter");
+  const main = page.getByRole("main");
+  await expect(texts(page).last()).toContainText("line 20");
+  await main.hover();
+  await page.mouse.wheel(0, -900);
+  await expect(page.getByRole("button", { name: "Go to latest" })).toBeVisible();
+  await page.waitForTimeout(200);
+  const top = await main.evaluate((element) => element.scrollTop);
+  await expect(texts(page).last()).toContainText("line 80", { timeout: 10_000 });
+  expect(Math.abs((await main.evaluate((element) => element.scrollTop)) - top)).toBeLessThan(5);
+
+  await page.getByRole("button", { name: "Go to latest" }).click();
+  await expect
+    .poll(() => main.evaluate((el) => el.scrollHeight - el.scrollTop - el.clientHeight))
+    .toBeLessThan(10);
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test.describe(`accessibility in ${colorScheme}`, () => {
+    test.use({ colorScheme });
+    const scan = async (page: Page) => {
+      // A button that is still fading in has a lower contrast for a moment.
+      await page.evaluate(() =>
+        Promise.all(document.getAnimations().map(({ finished }) => finished.catch(() => null))),
+      );
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(
+        violations.map(
+          ({ id, nodes }) =>
+            `${id}: ${nodes.map(({ html, failureSummary }) => `${html} ${failureSummary}`).join(" | ")}`,
+        ),
+      ).toEqual([]);
+    };
+
+    test("chat and sidebar", async ({ page }) => {
+      await page.goto("/");
+      await expect(page.getByText("Your chats will appear here.")).toBeVisible();
+      await scan(page);
+      await startChat(page);
+      await scan(page);
+      await ask(
+        page,
+        "think\n\n# Title\n\n| a |\n| - |\n| 1 |\n\n```js\nconst a = 'x'; // y 1\n```\n\n[l](https://example.com) `c`",
+      );
+      await expect(page.locator(".hljs-keyword")).toBeVisible();
+      await expect(page.getByRole("heading", { level: 1 })).toHaveText("Mock title");
+      await scan(page);
+      await page.getByRole("button", { name: "Edit", exact: true }).click();
+      await scan(page);
+      await page.getByRole("button", { name: "Keyboard shortcuts" }).click();
+      await scan(page);
+    });
+
+    test("admin pages", async ({ page }) => {
+      await page.goto(`${adminUrl}/login`);
+      await scan(page);
+      await page.getByLabel("Username").fill("admin");
+      await page.getByLabel("Password").fill("adminadmin");
+      await page.getByRole("button", { name: "Sign in" }).click();
+      await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible();
+      await scan(page);
+      await page.getByRole("button", { name: "Edit" }).first().click();
+      await scan(page);
+      await page.keyboard.press("Escape");
+      for (const [link, ready] of [
+        ["Settings", "System prompt"],
+        ["Audit", "Audit"],
+      ]) {
+        await page.getByRole("link", { name: link }).click();
+        await expect(page.getByText(ready).last()).toBeVisible();
+        await scan(page);
+      }
+    });
+  });
+}
+
+test("a chat with 200 messages scrolls and types smoothly", async ({ page }) => {
+  const answer =
+    "## Part\n\nSome **bold** text with `code` and a [link](https://example.com).\n\n- one\n- two\n\n| a | b |\n| - | - |\n| 1 | 2 |\n\n```js\nconst value = compute(1, 2);\n```\n\nA closing paragraph that is a little longer than the others are.";
+  const messages = Array.from({ length: 200 }, (_, index) => ({
+    id: `m${index}`,
+    role: index % 2 ? "assistant" : "user",
+    parts: [{ type: "text", text: index % 2 ? answer : `Question ${index}` }],
+  }));
+  await page.route("**/get-messages", (route) => route.fulfill({ json: messages }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await expect(page.locator("[data-role]")).toHaveCount(200);
+  await expect(page.locator("[data-role]").last()).toBeInViewport();
+  await page.waitForTimeout(1000);
+
+  const longestTask = await page.evaluateHandle(() => {
+    const seen = { longest: 0 };
+    new PerformanceObserver((list) => {
+      for (const { duration } of list.getEntries()) seen.longest = Math.max(seen.longest, duration);
+    }).observe({ type: "longtask" });
+    return seen;
+  });
+  const frames = await page.getByRole("main").evaluate(async (element) => {
+    const gaps: number[] = [];
+    let last = await new Promise<number>(requestAnimationFrame);
+    for (let count = 0; count < 90; count += 1) {
+      element.scrollTop -= 250;
+      const now = await new Promise<number>(requestAnimationFrame);
+      gaps.push(now - last);
+      last = now;
+    }
+    return gaps.sort((a, b) => a - b);
+  });
+  await box(page).click();
+  await page.keyboard.type("typing in a long chat should feel the same as in a new one");
+
+  const longest = await longestTask.evaluate((seen) => seen.longest);
+  const p90 = frames[Math.floor(frames.length * 0.9)];
+  test.info().annotations.push({
+    type: "performance",
+    description: `p90 frame ${p90.toFixed(1)} ms, longest task ${longest} ms`,
+  });
+  console.log(`200 messages: p90 frame ${p90.toFixed(1)} ms, longest task ${longest} ms`);
+  // Below what a person notices, with room for a slow CI machine.
+  expect(p90).toBeLessThan(50);
+  expect(longest).toBeLessThan(200);
+});

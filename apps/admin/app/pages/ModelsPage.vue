@@ -78,11 +78,10 @@ const isTesting = (id: string) => busy.value?.id === id && busy.value.action ===
         <div>
           <dt class="text-ink-muted">Latest test</dt>
           <dd
-            role="status"
             class="wrap-anywhere"
             :class="model.health === 'failed' && !isTesting(model.id) ? 'text-danger' : 'text-ink'"
           >
-            {{ isTesting(model.id) ? "Testing..." : testResult(model) }}
+            <span role="status">{{ isTesting(model.id) ? "Testing..." : testResult(model) }}</span>
           </dd>
         </div>
         <div>

@@ -1,4 +1,8 @@
-import { ChatRequestBodySchema } from "@chatbot-ai/shared/schemas";
+import {
+  type ChatMessage,
+  type ChatRequestBody,
+  ChatRequestBodySchema,
+} from "@chatbot-ai/shared/schemas";
 import { MessageType } from "@cloudflare/ai-chat/types";
 import { z } from "zod";
 
@@ -27,7 +31,8 @@ const ControlFrameSchema = z.discriminatedUnion("type", [
 ]);
 
 export type ClientFrame =
-  | { kind: "accepted"; text: string; request?: { id: string; messageId: string } }
+  | { kind: "accepted"; text: string }
+  | { kind: "request"; id: string; body: ChatRequestBody }
   | { kind: "rejected"; requestId: string }
   | { kind: "ignored" };
 
@@ -41,8 +46,8 @@ function parseJson(text: string): unknown {
 
 /**
  * The agent protocol also lets a client replace the transcript, clear it, set the
- * agent's state and answer tool calls. This app uses none of that, so only sending one
- * message, stopping and resuming get through, rebuilt from their validated fields.
+ * agent's state and answer tool calls. This app uses none of that, so only asking for an
+ * answer, stopping and resuming get through, rebuilt from their validated fields.
  */
 export function readClientFrame(message: unknown): ClientFrame {
   const frame = typeof message === "string" ? parseJson(message) : undefined;
@@ -53,17 +58,21 @@ export function readClientFrame(message: unknown): ClientFrame {
   const request = ChatRequestFrameSchema.safeParse(frame);
   if (!request.success) return { kind: "ignored" };
 
-  const { type, id, init } = request.data;
+  const { id, init } = request.data;
   const body = ChatRequestBodySchema.safeParse(parseJson(init.body));
   if (!body.success) return { kind: "rejected", requestId: id };
 
-  return {
-    kind: "accepted",
-    request: { id, messageId: body.data.messages[0].id },
-    text: JSON.stringify({
-      type,
-      id,
-      init: { method: "POST", body: JSON.stringify(body.data) },
-    }),
-  };
+  return { kind: "request", id, body: body.data };
 }
+
+/** The frame that AIChatAgent expects. A regenerate needs the whole transcript to keep. */
+export const toRequestFrame = (
+  id: string,
+  trigger: ChatRequestBody["trigger"],
+  messages: ChatMessage[],
+): string =>
+  JSON.stringify({
+    type: MessageType.CF_AGENT_USE_CHAT_REQUEST,
+    id,
+    init: { method: "POST", body: JSON.stringify({ trigger, messages }) },
+  });

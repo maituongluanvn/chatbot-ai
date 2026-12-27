@@ -3,7 +3,7 @@ import type { MessageType } from "@cloudflare/ai-chat/types";
 import { WebSocketChatTransport } from "agents/chat/transport";
 import { AgentClient } from "agents/client";
 import { computed, ref } from "vue";
-import type { ChatMessage } from "../schemas";
+import { type ChatMessage, type TITLE_FRAME, TitleFrameSchema } from "../schemas";
 
 export type ChatStatus =
   "connecting" | "ready" | "thinking" | "streaming" | "error" | "not-found" | "signed-out";
@@ -25,7 +25,8 @@ type ServerFrame =
   | { type: `${MessageType.CF_AGENT_CHAT_MESSAGES}`; messages: ChatMessage[] }
   | { type: `${MessageType.CF_AGENT_STREAM_RESUMING}`; id: string }
   | { type: `${MessageType.CF_AGENT_STREAM_RESUME_NONE}`; probeId?: string }
-  | { type: `${MessageType.CF_AGENT_STREAM_PENDING}`; id?: string };
+  | { type: `${MessageType.CF_AGENT_STREAM_PENDING}`; id?: string }
+  | { type: typeof TITLE_FRAME };
 
 /**
  * One open conversation: one AgentClient, one WebSocketChatTransport and one Chat.
@@ -44,17 +45,24 @@ export function createChatSession(id: string, host: string) {
   const refusal = ref<"not-found" | "signed-out" | null>(null);
   const pendingTurnId = ref<string | null>(null);
   const failure = ref<string | null>(null);
+  const isReconnecting = ref(false);
+  const title = ref<string | null>(null);
 
   let hasOpened = false;
   let syncRun = 0;
   let undeliveredId: string | null = null;
+  /** Set while this tab shows a shorter transcript than the server has confirmed. */
+  let hasCut = false;
 
   const client = new AgentClient({ agent: "chat-agent", name: id, host });
   const transport = new WebSocketChatTransport<ChatMessage>({
     agent: client,
     activeRequestIds: ownRequestIds,
     // The server has the history and accepts only the new message.
-    prepareBody: async ({ messages }) => ({ messages: messages.slice(-1) }),
+    prepareBody: async ({ messages, trigger, messageId }) =>
+      trigger === "regenerate-message"
+        ? { messages: undefined, messageId }
+        : { messages: messages.slice(-1) },
     onPendingServerTurnChange: (requestId) => {
       pendingTurnId.value = requestId;
     },
@@ -123,6 +131,7 @@ export function createChatSession(id: string, host: string) {
       showMessages(messages);
       failure.value = null;
       isSynced.value = true;
+      isReconnecting.value = false;
       await resume();
 
       // The answer may have ended after the messages were loaded and before the resume.
@@ -142,10 +151,20 @@ export function createChatSession(id: string, host: string) {
     }
   };
 
+  const restore = async () => {
+    const messages = await loadMessages().catch(() => null);
+    if (messages && !listeners.signal.aborted && !isAnswering()) showMessages(messages);
+  };
+
   const onResponse = (frame: ResponseFrame) => {
     if (undeliveredId && ownRequestIds.has(frame.id)) undeliveredId = null;
 
     if (frame.done || frame.error) {
+      // The server may have refused to cut the transcript, so show what it has.
+      if (hasCut && ownRequestIds.has(frame.id)) {
+        hasCut = false;
+        if (frame.error) void restore();
+      }
       // An answer that failed while this tab was away has no stream here to report it.
       if (frame.error && frame.id === transport.activeServerTurnId && !isAnswering()) {
         failure.value = frame.body || "The answer failed.";
@@ -182,6 +201,11 @@ export function createChatSession(id: string, host: string) {
       case "cf_agent_use_chat_response":
         onResponse(frame);
         break;
+      case "chatbot_title": {
+        const parsed = TitleFrameSchema.safeParse(frame);
+        if (parsed.success) title.value = parsed.data.title;
+        break;
+      }
     }
   };
 
@@ -193,6 +217,7 @@ export function createChatSession(id: string, host: string) {
   const onClose = async () => {
     syncRun += 1;
     isSynced.value = false;
+    isReconnecting.value = hasOpened;
     transport.cancelPendingResume();
     if (hasOpened) return;
 
@@ -206,21 +231,49 @@ export function createChatSession(id: string, host: string) {
   client.addEventListener("open", onOpen, { signal: listeners.signal });
   client.addEventListener("close", onClose, { signal: listeners.signal });
 
+  const canSend = () => status.value === "ready" || status.value === "error";
+
+  const submit = (text: string, body?: { replaces: string }) => {
+    failure.value = null;
+    undeliveredId = crypto.randomUUID();
+    void chat.sendMessage(
+      { id: undeliveredId, role: "user", parts: [{ type: "text", text }] },
+      { body },
+    );
+  };
+
   return {
     messages: computed(() => chat.messages),
     status,
     error,
+    /** The connection was lost, and is being opened again. */
+    isReconnecting,
+    /** The title that the server gave the conversation while it was open here. */
+    title,
 
     /** Returns false, and sends nothing, unless the conversation is ready. */
     send(text: string): boolean {
-      if (!text.trim() || (status.value !== "ready" && status.value !== "error")) return false;
+      if (!text.trim() || !canSend()) return false;
+      submit(text);
+      return true;
+    },
+
+    /** Replaces a user message, and removes every message after it. */
+    edit(messageId: string, text: string): boolean {
+      const index = chat.messages.findIndex(({ id }) => id === messageId);
+      if (index === -1 || !text.trim() || !canSend()) return false;
+      chat.messages = chat.messages.slice(0, index);
+      hasCut = true;
+      submit(text, { replaces: messageId });
+      return true;
+    },
+
+    /** Writes an answer again, or the missing answer to a user message. Removes what follows. */
+    regenerate(messageId: string): boolean {
+      if (!chat.messages.some(({ id }) => id === messageId) || !canSend()) return false;
       failure.value = null;
-      undeliveredId = crypto.randomUUID();
-      void chat.sendMessage({
-        id: undeliveredId,
-        role: "user",
-        parts: [{ type: "text", text }],
-      });
+      hasCut = true;
+      void chat.regenerate({ messageId });
       return true;
     },
 
