@@ -1,36 +1,24 @@
-import type { Context } from "hono";
 import { createLocalJWKSet, type JSONWebKeySet, jwtVerify } from "jose";
 
 interface AccessConfig {
-  teamDomain?: string;
+  teamDomain: string;
   audience: string;
 }
 
-export async function verifyAccessJwt(ctx: Context, config: AccessConfig): Promise<boolean> {
-  const identity = await verifyAccessJwtAndGetIdentity(ctx, config);
-  return identity !== null;
-}
-
-export async function verifyAccessJwtAndGetIdentity(
-  ctx: Context,
-  config: AccessConfig,
-): Promise<string | null> {
-  const token = ctx.req.header("Cf-Access-Jwt-Assertion");
-
-  if (!token || !config.teamDomain || !config.audience) {
-    return null;
-  }
-
+/** The outer gate of a deployed site. Who the user is comes from their session instead. */
+export async function verifyAccessJwt(
+  token: string | undefined,
+  { teamDomain, audience }: AccessConfig,
+): Promise<boolean> {
+  if (!token) return false;
   try {
-    const issuer = `https://${config.teamDomain}`;
+    const issuer = `https://${teamDomain}`;
     const response = await fetch(`${issuer}/cdn-cgi/access/certs`);
     const keys = createLocalJWKSet(await response.json<JSONWebKeySet>());
-
-    const result = await jwtVerify(token, keys, { issuer, audience: config.audience });
-    const subject = result.payload.sub;
-    return typeof subject === "string" && subject.length > 0 ? subject : null;
+    await jwtVerify(token, keys, { issuer, audience });
+    return true;
   } catch (error) {
-    console.error("Access JWT verification failed:", error);
-    return null;
+    console.error("access.denied", { error: error instanceof Error ? error.name : typeof error });
+    return false;
   }
 }

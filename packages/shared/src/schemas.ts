@@ -14,7 +14,40 @@ export const CreateConversationSchema = z.object({}).strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
-export const CreatedConversationSchema = z.object({ id: z.uuid() });
+export const MAX_TITLE_LENGTH = 100;
+
+export const RenameConversationSchema = z
+  .object({ title: z.string().trim().min(1).max(MAX_TITLE_LENGTH) })
+  .strict();
+
+export const ConversationSchema = z.object({
+  id: z.uuid(),
+  title: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+export type Conversation = z.infer<typeof ConversationSchema>;
+
+export const ConversationListQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(100).default(30),
+  /** Opaque to clients: the last row's update time and ID. */
+  cursor: z
+    .string()
+    .regex(/^\d{1,15}_[0-9a-f-]{36}$/)
+    .transform((value) => {
+      const [updatedAt, id] = value.split("_");
+      return { updatedAt: Number(updatedAt), id };
+    })
+    .optional(),
+});
+
+export const ConversationPageSchema = z.object({
+  conversations: z.array(ConversationSchema),
+  nextCursor: z.string().nullable(),
+});
+
+export type ConversationPage = z.infer<typeof ConversationPageSchema>;
 
 export const MAX_MESSAGE_LENGTH = 32_000;
 

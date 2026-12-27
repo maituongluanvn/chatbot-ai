@@ -67,11 +67,17 @@ describe("ChatAgent", () => {
 
   it("keeps message text out of D1", async () => {
     const tab = await openTab(id);
-    tab.send("r1", "Hello");
+    tab.send("r1", "xyzzy");
     await tab.waitForEnd("r1");
 
-    const { results } = await env.DB.prepare("SELECT * FROM messages").all();
-    expect(results).toEqual([]);
+    const tables = await env.DB.prepare(
+      "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE '\\_cf%' ESCAPE '\\'",
+    ).all<{ name: string }>();
+    expect(tables.results.map(({ name }) => name)).toContain("conversations");
+    for (const { name } of tables.results) {
+      const { results } = await env.DB.prepare(`SELECT * FROM "${name}"`).all();
+      expect(JSON.stringify(results)).not.toContain("xyzzy");
+    }
   });
 
   it("Stop aborts the model call and keeps the partial answer", async () => {

@@ -13,6 +13,7 @@
   "dependencies": {
     "@chatbot-ai/shared": "workspace:*",
     "@chatbot-ai/ui": "workspace:*",
+    "better-auth": "catalog:",
     "pinia": "^4.1.1",
     "vue": "catalog:",
     "vue-router": "catalog:"

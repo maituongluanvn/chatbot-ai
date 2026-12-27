@@ -1,29 +1,30 @@
-import { integer, primaryKey, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import { sql } from "drizzle-orm";
+import { index, integer, sqliteTable, text } from "drizzle-orm/sqlite-core";
+import * as authSchema from "./auth-schema";
 
-// Conversations table
-export const conversations = sqliteTable("conversations", {
-  id: text("id").primaryKey(),
-  userId: text("user_id").notNull(),
-  modelId: text("model_id").notNull(),
-  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-});
+export * from "./auth-schema";
 
-// Not used since M1: messages live in each conversation's Durable Object. Kept until no
-// deployed code writes to it, then drop it in a migration.
-export const messages = sqliteTable(
-  "messages",
+/** Metadata only. Message text lives in the conversation's Durable Object. */
+export const conversations = sqliteTable(
+  "conversations",
   {
-    id: text("id").notNull(),
-    conversationId: text("conversation_id").notNull(),
-    role: text("role", { enum: ["user", "assistant"] }).notNull(),
+    id: text("id").primaryKey(),
+    // No foreign key: a cascade would skip clearing the conversation's Durable Object.
+    userId: text("user_id").notNull(),
+    title: text("title"),
+    /** Null follows the default model. Rows from before M2 say "default" instead. */
+    modelId: text("model_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
-    metadata: text("metadata"), // JSON: tokens used, finish reason, etc
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    /** Set while a delete is unfinished. The row goes once the agent's storage is clear. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   },
-  (table) => [primaryKey({ columns: [table.id, table.conversationId] })],
+  (table) => [
+    index("idx_conversations_user_updated").on(table.userId, table.updatedAt),
+    index("idx_conversations_deleted")
+      .on(table.deletedAt)
+      .where(sql`${table.deletedAt} IS NOT NULL`),
+  ],
 );
 
-export const schema = {
-  conversations,
-  messages,
-};
+export const schema = { ...authSchema, conversations };
