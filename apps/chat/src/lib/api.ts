@@ -3,11 +3,14 @@ import {
   type ConversationPage,
   ConversationPageSchema,
   ConversationSchema,
+  type ModelOption,
+  ModelOptionsSchema,
+  type UpdateConversation,
 } from "@chatbot-ai/shared";
 import { goToSignIn } from "./auth";
 
 async function call(path: string, init: RequestInit = {}): Promise<Response> {
-  const response = await fetch(`/api/conversations${path}`, {
+  const response = await fetch(`/api${path}`, {
     ...init,
     headers: init.body ? { "Content-Type": "application/json" } : undefined,
   });
@@ -22,20 +25,33 @@ async function read(response: Response): Promise<unknown> {
 
 export async function fetchConversations(cursor: string | null): Promise<ConversationPage> {
   const query = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
-  return ConversationPageSchema.parse(await read(await call(query)));
+  return ConversationPageSchema.parse(await read(await call(`/conversations${query}`)));
+}
+
+export async function fetchConversation(id: string): Promise<Conversation> {
+  return ConversationSchema.parse(await read(await call(`/conversations/${id}`)));
+}
+
+export async function fetchModels(): Promise<ModelOption[]> {
+  return ModelOptionsSchema.parse(await read(await call("/models"))).models;
 }
 
 export async function postConversation(): Promise<Conversation> {
-  return ConversationSchema.parse(await read(await call("", { method: "POST", body: "{}" })));
+  return ConversationSchema.parse(
+    await read(await call("/conversations", { method: "POST", body: "{}" })),
+  );
 }
 
-export async function patchConversation(id: string, title: string): Promise<Conversation> {
-  const init = { method: "PATCH", body: JSON.stringify({ title }) };
-  return ConversationSchema.parse(await read(await call(`/${id}`, init)));
+export async function patchConversation(
+  id: string,
+  change: UpdateConversation,
+): Promise<Conversation> {
+  const init = { method: "PATCH", body: JSON.stringify(change) };
+  return ConversationSchema.parse(await read(await call(`/conversations/${id}`, init)));
 }
 
 export async function deleteConversation(id: string): Promise<void> {
-  const response = await call(`/${id}`, { method: "DELETE" });
+  const response = await call(`/conversations/${id}`, { method: "DELETE" });
   // Another tab may have deleted it already.
   if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
 }

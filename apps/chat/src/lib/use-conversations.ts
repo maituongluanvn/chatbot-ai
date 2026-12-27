@@ -1,6 +1,12 @@
 import type { Conversation } from "@chatbot-ai/shared";
 import { computed, ref } from "vue";
-import { deleteConversation, fetchConversations, patchConversation, postConversation } from "./api";
+import {
+  deleteConversation,
+  fetchConversation,
+  fetchConversations,
+  patchConversation,
+  postConversation,
+} from "./api";
 import { groupByDate } from "./group-by-date";
 
 // One list for the whole app. Signing out reloads the page, which clears it.
@@ -29,7 +35,20 @@ async function create(): Promise<string> {
 }
 
 async function rename(id: string, title: string) {
-  byId.value.set(id, await patchConversation(id, title));
+  byId.value.set(id, await patchConversation(id, { title }));
+}
+
+/** Null follows the default model. */
+async function setModel(id: string, modelId: string | null) {
+  byId.value.set(id, await patchConversation(id, { modelId }));
+}
+
+/** For a conversation opened by its address, which may be on a later page of the list. */
+async function open(id: string) {
+  if (byId.value.has(id)) return;
+  // ChatPage says so when the conversation does not exist.
+  const conversation = await fetchConversation(id).catch(() => null);
+  if (conversation) byId.value.set(id, conversation);
 }
 
 async function remove(id: string) {
@@ -52,7 +71,9 @@ export const useConversations = () => ({
   find: (id: string) => byId.value.get(id),
   loadMore,
   create,
+  open,
   rename,
+  setModel,
   remove,
   touch,
 });

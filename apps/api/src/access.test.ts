@@ -1,6 +1,6 @@
+import { verifyAccessJwt } from "@chatbot-ai/shared/access";
 import { exportJWK, generateKeyPair, SignJWT } from "jose";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { verifyAccessJwt } from "./access";
 
 const config = { teamDomain: "team.example", audience: "chat" };
 
@@ -30,20 +30,20 @@ describe("verifyAccessJwt", () => {
 
   it("accepts a valid token", async () => {
     await useCerts();
-    expect(await verifyAccessJwt(await token("chat", "1h"), config)).toBe(true);
+    expect(await verifyAccessJwt(await token("chat", "1h"), config)).toMatchObject({ aud: "chat" });
   });
 
   it("refuses a missing, expired, wrong-audience or wrongly signed token", async () => {
     await useCerts();
     const other = await generateKeyPair("RS256");
-    expect(await verifyAccessJwt(undefined, config)).toBe(false);
-    expect(await verifyAccessJwt(await token("chat", "-1h"), config)).toBe(false);
-    expect(await verifyAccessJwt(await token("admin", "1h"), config)).toBe(false);
-    expect(await verifyAccessJwt(await token("chat", "1h", other.privateKey), config)).toBe(false);
+    expect(await verifyAccessJwt(undefined, config)).toBeNull();
+    expect(await verifyAccessJwt(await token("chat", "-1h"), config)).toBeNull();
+    expect(await verifyAccessJwt(await token("admin", "1h"), config)).toBeNull();
+    expect(await verifyAccessJwt(await token("chat", "1h", other.privateKey), config)).toBeNull();
   });
 
   it("stays closed when the keys cannot be loaded", async () => {
     vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("offline")));
-    expect(await verifyAccessJwt(await token("chat", "1h"), config)).toBe(false);
+    expect(await verifyAccessJwt(await token("chat", "1h"), config)).toBeNull();
   });
 });

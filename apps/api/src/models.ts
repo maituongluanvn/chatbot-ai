@@ -4,7 +4,8 @@ import type {
   LanguageModelV4StreamPart,
   LanguageModelV4Usage,
 } from "@ai-sdk/provider";
-import { createAI } from "agents/models/ai-sdk";
+import { CloudflareAIError, createAI } from "agents/models/ai-sdk";
+import { APICallError, RetryError } from "ai";
 import type { Env } from "./types";
 
 type ModelEnv = Pick<
@@ -12,10 +13,15 @@ type ModelEnv = Pick<
   "AI" | "AI_ACCOUNT_ID" | "AI_API_TOKEN" | "AI_GATEWAY_ID" | "ENVIRONMENT"
 >;
 
-/** Stored for a conversation that has no model of its own. */
+/** Stored before M2 for a conversation that has no model of its own. */
 export const DEFAULT_MODEL_ID = "default";
-// Must be a model that the Workers Free plan includes. Others fail with code 5035.
-const DEFAULT_MODEL = "@cf/openai/gpt-oss-120b";
+
+/** The part of a row in the models table that a model call needs. */
+export interface ModelChoice {
+  providerModelId: string;
+  /** Null sends nothing. "none" turns reasoning off. */
+  reasoningEffort: "none" | "low" | "medium" | "high" | null;
+}
 
 const MOCK_WORD_DELAY_MS = 20;
 
@@ -35,10 +41,10 @@ const mockRespond = ({ prompt }: LanguageModelV4CallOptions): string => {
 };
 
 /** Repeats the prompt word by word, so a long prompt gives a long, slow answer. */
-export const getMockModel = (): LanguageModelV4 => ({
+export const getMockModel = (providerModelId: string): LanguageModelV4 => ({
   specificationVersion: "v4",
   provider: "mock",
-  modelId: "mock",
+  modelId: `mock:${providerModelId}`,
   supportedUrls: {},
   async doGenerate(options) {
     return {
@@ -78,15 +84,50 @@ export class ModelSetupError extends Error {
   override name = "ModelSetupError";
 }
 
-export function getModel(env: ModelEnv, modelId: string): LanguageModelV4 {
-  const { AI, AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } = env;
-  const model = (modelId === DEFAULT_MODEL_ID ? DEFAULT_MODEL : modelId) as typeof DEFAULT_MODEL;
+// AI SDK errors carry the full prompt, so keep only the name, the HTTP status and
+// Cloudflare's own error code.
+export const describeError = (error: unknown): string => {
+  if (!(error instanceof Error)) return typeof error;
+  if (error instanceof ModelSetupError) return `${error.name}: ${error.message}`;
+  if (RetryError.isInstance(error) && error.lastError) return describeError(error.lastError);
+  const status = APICallError.isInstance(error) ? error.statusCode : undefined;
+  const data = error instanceof CloudflareAIError ? error.data : undefined;
+  const code = (data as { internalCode?: unknown } | undefined)?.internalCode;
+  return [error.name, status, typeof code === "number" && `code ${code}`].filter(Boolean).join(" ");
+};
 
-  // A deployed Worker uses its binding and never the mock.
+/** The fallbacks are tried in order, only while there is no output yet. */
+export function getModel(
+  env: ModelEnv,
+  model: ModelChoice,
+  fallbacks: ModelChoice[] = [],
+): LanguageModelV4 {
+  const ai = getProvider(env);
+  if (!ai) return getMockModel(model.providerModelId);
+
+  // The IDs come from the models table, so the compiler cannot know them.
+  const create = ({ providerModelId, reasoningEffort }: ModelChoice, legs?: LanguageModelV4[]) =>
+    ai(providerModelId as "@cf/openai/gpt-oss-120b", {
+      ...(reasoningEffort && {
+        reasoningEffort: reasoningEffort === "none" ? null : reasoningEffort,
+      }),
+      ...(legs?.length && { fallback: legs }),
+    });
+  // A model object, unlike an ID, keeps its own reasoning effort as a fallback.
+  return create(
+    model,
+    fallbacks.map((fallback) => create(fallback)),
+  );
+}
+
+/** Null means the mock, which only a local Worker without credentials uses. */
+function getProvider(env: ModelEnv): ReturnType<typeof createAI> | null {
+  const { AI, AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID } = env;
+
   if (env.ENVIRONMENT !== "local") {
     if (!AI) throw new ModelSetupError("The AI binding is missing");
     if (!AI_GATEWAY_ID) throw new ModelSetupError("AI_GATEWAY_ID is missing");
-    return createAI({ binding: AI, id: AI_GATEWAY_ID })(model);
+    return createAI({ binding: AI, id: AI_GATEWAY_ID });
   }
 
   const credentials = { AI_ACCOUNT_ID, AI_API_TOKEN, AI_GATEWAY_ID };
@@ -94,9 +135,9 @@ export function getModel(env: ModelEnv, modelId: string): LanguageModelV4 {
     .filter(([, value]) => !value)
     .map(([name]) => name);
 
-  if (missing.length === 3) return getMockModel();
+  if (missing.length === 3) return null;
   if (!AI_ACCOUNT_ID || !AI_API_TOKEN || !AI_GATEWAY_ID) {
     throw new ModelSetupError(`AI Gateway credentials incomplete. Missing: ${missing.join(", ")}`);
   }
-  return createAI({ accountId: AI_ACCOUNT_ID, apiToken: AI_API_TOKEN, id: AI_GATEWAY_ID })(model);
+  return createAI({ accountId: AI_ACCOUNT_ID, apiToken: AI_API_TOKEN, id: AI_GATEWAY_ID });
 }

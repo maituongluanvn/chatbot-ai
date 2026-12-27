@@ -4,9 +4,10 @@ import { computed, ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import ConversationSidebar from "./ConversationSidebar.vue";
+import ModelPicker from "./ModelPicker.vue";
 
 const route = useRoute();
-const { find } = useConversations();
+const { find, open } = useConversations();
 
 /** Only on narrow screens: the sidebar covers the chat until something is picked. */
 const isMenuOpen = ref(false);
@@ -17,10 +18,11 @@ watch(
   },
 );
 
-const title = computed(() => {
-  const id = route.params.id;
-  return typeof id === "string" ? titleOf(find(id)) : "Chat";
-});
+const id = computed(() => (typeof route.params.id === "string" ? route.params.id : null));
+watch(id, (value) => value && open(value), { immediate: true });
+
+const conversation = computed(() => (id.value ? find(id.value) : undefined));
+const title = computed(() => (id.value ? titleOf(conversation.value) : "Chat"));
 </script>
 
 <template>
@@ -49,6 +51,12 @@ const title = computed(() => {
           {{ isMenuOpen ? "Close" : "Chats" }}
         </Button>
         <h1 class="min-w-0 truncate text-lg font-semibold text-ink">{{ title }}</h1>
+        <ModelPicker
+          v-if="conversation"
+          :key="conversation.id"
+          :conversation="conversation"
+          class="ml-auto"
+        />
       </header>
       <RouterView v-slot="{ Component }">
         <component :is="Component" :key="String(route.params.id)" />

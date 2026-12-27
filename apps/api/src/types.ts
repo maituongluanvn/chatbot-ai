@@ -17,8 +17,11 @@ export interface Env {
   ADMIN_POLICY_AUD?: string;
   /** The chat app's public origin, such as https://chat.example.com. */
   APP_ORIGIN?: string;
-  /** Local only: the port of the Vite dev server. */
+  /** The admin app's public origin. */
+  ADMIN_ORIGIN?: string;
+  /** Local only: the ports of the Vite dev servers. */
   CHAT_PORT?: string;
+  ADMIN_PORT?: string;
   BETTER_AUTH_SECRET?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;

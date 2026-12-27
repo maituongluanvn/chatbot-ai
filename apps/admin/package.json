@@ -8,10 +8,11 @@
     "dev:worker": "wrangler dev --local --env local --port 8788 --inspector-port 9230",
     "typecheck": "vue-tsc",
     "lint": "biome check .",
-    "test": "echo 'No tests yet'",
+    "test": "vitest run",
     "build": "vite build && wrangler deploy --dry-run --env production"
   },
   "dependencies": {
+    "@chatbot-ai/shared": "workspace:*",
     "@chatbot-ai/ui": "workspace:*",
     "hono": "catalog:",
     "vue": "catalog:",
@@ -23,9 +24,11 @@
     "@tailwindcss/vite": "catalog:",
     "@types/node": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
+    "jose": "catalog:",
     "tailwindcss": "catalog:",
     "typescript": "catalog:",
     "vite": "catalog:",
+    "vitest": "^5.1.2",
     "vue-tsc": "catalog:",
     "wrangler": "catalog:"
   }

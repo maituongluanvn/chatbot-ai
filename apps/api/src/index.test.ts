@@ -1,4 +1,5 @@
 import { schema } from "@chatbot-ai/db/schema";
+import { streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
 import { describe, expect, it } from "vitest";
 import { createAuth, getAppOrigin } from "./auth";
@@ -168,34 +169,62 @@ describe("Origin check", () => {
 describe("getModel", () => {
   const credentials = { AI_ACCOUNT_ID: "account", AI_API_TOKEN: "token", AI_GATEWAY_ID: "gateway" };
   const binding = {} as Ai;
+  const glm = { providerModelId: "@cf/zai-org/glm-5.3", reasoningEffort: "low" } as const;
 
   it("uses the mock locally without credentials", () => {
-    expect(getModel({ ENVIRONMENT: "local" }, "default").modelId).toBe("mock");
+    expect(getModel({ ENVIRONMENT: "local" }, glm).modelId).toBe(`mock:${glm.providerModelId}`);
   });
 
   it("uses the AI Gateway REST API locally with all credentials", () => {
-    const model = getModel({ ENVIRONMENT: "local", ...credentials }, "default");
-    expect(model.modelId).toMatch(/^@cf\//);
+    const model = getModel({ ENVIRONMENT: "local", ...credentials }, glm);
+    expect(model.modelId).toBe(glm.providerModelId);
   });
 
   it("names the credentials that are missing", () => {
-    expect(() =>
-      getModel({ ENVIRONMENT: "local", ...credentials, AI_API_TOKEN: "" }, "default"),
-    ).toThrow("Missing: AI_API_TOKEN");
+    expect(() => getModel({ ENVIRONMENT: "local", ...credentials, AI_API_TOKEN: "" }, glm)).toThrow(
+      "Missing: AI_API_TOKEN",
+    );
   });
 
   it("uses the binding when deployed, with the model the server chose", () => {
     const model = getModel(
       { ENVIRONMENT: "production", AI: binding, AI_GATEWAY_ID: "gateway" },
-      "@cf/zai-org/glm-5.3",
+      glm,
     );
     expect(model.modelId).toBe("@cf/zai-org/glm-5.3");
   });
 
   it("never falls back to the mock when deployed", () => {
-    expect(() => getModel({ ENVIRONMENT: "production", AI: binding }, "default")).toThrow(
+    expect(() => getModel({ ENVIRONMENT: "production", AI: binding }, glm)).toThrow(
       "AI_GATEWAY_ID is missing",
     );
-    expect(() => getModel({}, "default")).toThrow("The AI binding is missing");
+    expect(() => getModel({}, glm)).toThrow("The AI binding is missing");
+  });
+
+  it("answers with the fallback, at its own reasoning effort, when the model is refused", async () => {
+    const calls: { model: string; effort: unknown }[] = [];
+    const run = async (model: string, inputs: { reasoning_effort?: unknown }) => {
+      calls.push({ model, effort: inputs.reasoning_effort });
+      if (model === glm.providerModelId) return new Response("{}", { status: 403 });
+      const chunk = {
+        choices: [{ index: 0, delta: { role: "assistant", content: "Hi" }, finish_reason: "stop" }],
+      };
+      return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    };
+    const model = getModel(
+      { ENVIRONMENT: "production", AI: { run } as unknown as Ai, AI_GATEWAY_ID: "gateway" },
+      glm,
+      [{ providerModelId: "@cf/openai/gpt-oss-120b", reasoningEffort: "high" }],
+    );
+    const result = streamText({ model, prompt: "Hello", maxRetries: 0 });
+
+    expect(await result.text).toBe("Hi");
+    expect((await result.providerMetadata)?.cloudflare?.model).toBe("@cf/openai/gpt-oss-120b");
+    expect(calls).toEqual([
+      { model: glm.providerModelId, effort: "low" },
+      { model: "@cf/openai/gpt-oss-120b", effort: "high" },
+    ]);
   });
 });

@@ -1,0 +1,79 @@
+import { expect, type Page, test } from "./signed-in";
+
+const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
+
+// They change the settings of the whole site, so one after the other.
+test.describe.configure({ mode: "serial" });
+
+const setDefault = async (page: Page, defaultModelId: string) => {
+  const response = await page.request.patch(`${adminUrl}/api/admin/settings`, {
+    headers: { Origin: adminUrl },
+    data: { defaultModelId },
+  });
+  expect(response.ok()).toBe(true);
+};
+
+const answeredBy = async (page: Page) => {
+  const id = new URL(page.url()).pathname.split("/").at(-1);
+  const response = await page.request.get(`/agents/chat-agent/${id}/get-messages`);
+  const messages: { role: string; metadata?: { modelId?: string } }[] = await response.json();
+  return messages.filter(({ role }) => role === "assistant").map((m) => m.metadata?.modelId);
+};
+
+const ask = async (page: Page, text: string) => {
+  await page.getByRole("textbox", { name: "Message" }).fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+  await expect(page.getByText(`Mock response to: ${text}`)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+};
+
+test("a new default model answers the next message of an open chat", async ({ page, context }) => {
+  const admin = await context.newPage();
+  await admin.goto(adminUrl);
+  await setDefault(admin, "gpt-oss-120b");
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await ask(page, "first");
+
+  const gemma = admin.getByRole("listitem", { name: "Gemma 4 26B" });
+  await gemma.getByRole("button", { name: "Test" }).click();
+  await expect(gemma.getByText(/^Passed in/)).toBeVisible();
+  const enable = gemma.getByRole("button", { name: "Enable" });
+  if (await enable.isVisible()) await enable.click();
+  await gemma.getByRole("button", { name: "Set as default" }).click();
+  await expect(gemma.getByText("Default", { exact: true })).toBeVisible();
+
+  await ask(page, "second");
+  await expect
+    .poll(() => answeredBy(page))
+    .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
+
+  await admin.getByRole("link", { name: "Audit" }).click();
+  await expect(admin.getByText("default_model_id").first()).toBeVisible();
+  await setDefault(admin, "gpt-oss-120b");
+});
+
+test("a user picks a model for one chat, and it stays after a reload", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  const picker = page.getByRole("combobox", { name: "Model" });
+  await picker.selectOption({ label: "Gemma 4 26B" });
+  await expect(picker).toBeEnabled();
+  await page.reload();
+  await expect(picker).toHaveValue("gemma-4-26b-a4b-it");
+
+  await ask(page, "hello");
+  await expect.poll(() => answeredBy(page)).toEqual(["mock:@cf/google/gemma-4-26b-a4b-it"]);
+});
+
+test("the settings page saves the system prompt", async ({ page }) => {
+  await page.goto(`${adminUrl}/settings`);
+  const prompt = page.getByRole("textbox", { name: "System prompt" });
+  const text = `Be brief. ${Date.now()}`;
+  await prompt.fill(text);
+  await page.getByRole("button", { name: "Save prompt" }).click();
+  await expect(page.getByText("Saved.")).toBeVisible();
+  await page.reload();
+  await expect(prompt).toHaveValue(text);
+});

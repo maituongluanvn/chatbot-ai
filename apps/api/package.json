@@ -4,8 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "pnpm run db:migrate:local && wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8787 --var CHAT_PORT:${CHAT_PORT:-5173} --var APP_ORIGIN:${APP_ORIGIN:-} $([ -f ../../.env ] && echo --env-file ../../.env)",
+    "dev": "pnpm run db:migrate:local && pnpm run db:seed-admin && wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8787 --var CHAT_PORT:${CHAT_PORT:-5173} --var APP_ORIGIN:${APP_ORIGIN:-} --var ADMIN_PORT:${ADMIN_PORT:-5174} --var ADMIN_ORIGIN:${ADMIN_ORIGIN:-} $([ -f ../../.env ] && echo --env-file ../../.env)",
     "db:migrate:local": "wrangler d1 migrations apply DB --local --env local --force",
+    "db:seed-admin": "node scripts/seed-admin.ts",
     "db:seed-sessions": "node scripts/seed-sessions.ts",
     "make-admin": "node scripts/make-admin.ts",
     "auth:generate": "pnpm dlx auth@1.7.32 generate --config src/auth.cli.ts --adapter drizzle --dialect sqlite --output ../../packages/db/src/auth-schema.ts --yes",
@@ -27,7 +28,7 @@
     "better-auth": "catalog:",
     "drizzle-orm": "catalog:",
     "hono": "catalog:",
-    "jose": "^6.3.1",
+    "jose": "catalog:",
     "zod": "catalog:"
   },
   "devDependencies": {

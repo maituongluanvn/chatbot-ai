@@ -64,6 +64,10 @@ const handleSubmit = () => {
             {{ message.role === "user" ? "You" : "Assistant" }}
           </p>
           <p class="text-ink whitespace-pre-wrap wrap-anywhere">{{ textOf(message) }}</p>
+          <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
+            {{ message.metadata.unavailableModel }} is not available now, so the default model
+            answered.
+          </p>
         </div>
 
         <p role="status" class="text-ink-muted text-sm">{{ progress }}</p>
