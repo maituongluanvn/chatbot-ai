@@ -185,7 +185,12 @@ const confirmDelete = async () => {
     </div>
 
     <div class="flex items-center gap-2 border-t border-hairline px-4 py-3">
-      <span class="min-w-0 flex-1 truncate text-ink" :title="userName">{{ userName }}</span>
+      <RouterLink
+        to="/account"
+        class="min-w-0 flex-1 rounded-lg text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <span class="sr-only">Your account: </span><span class="block truncate" :title="userName">{{ userName || "Account" }}</span>
+      </RouterLink>
       <Button
         variant="ghost"
         size="sm"

@@ -38,8 +38,19 @@ and old chats can still be read.
 
 ## Close sign-ups
 
-The chat site is behind Cloudflare Access: in Zero Trust, Access, Applications, edit the policy of the chat site so
-that it allows only known addresses.
+Admin site, Settings, "Close sign-ups". It applies to the next sign-in, also one that is already at Google or GitHub.
+People who have an account can still sign in. If the admin site does not work:
+
+```bash
+pnpm exec wrangler d1 execute DB --remote --env production --command \
+  "DELETE FROM settings WHERE key = 'allows_sign_ups'"
+```
+
+## Close the whole site
+
+In Zero Trust, Access, Applications, add the self-hosted application for the chat hostname again, with a policy for
+known addresses. That is enough to stop everyone else. Then set `IS_PUBLIC` to `"false"` in `apps/api/wrangler.jsonc`,
+set the new audience value as `CHAT_POLICY_AUD`, and deploy. The admin site keeps its own login all the time.
 
 ## Roll back a Worker
 
@@ -71,8 +82,11 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 
 - A chat created after that time is missing from the list. Its messages still exist but nothing points to them.
 - A chat deleted after that time is in the list again, but empty.
+- An account deleted after that time is back, with empty chats. Delete it again, because the user asked for that.
 - Users banned after that time are not banned any more, and settings and limits are the old ones. Check the audit page
   before the restore and repeat those changes.
+
+**Restore drill:** not done yet, so the time it takes is not known. There is no staging database to practise on.
 
 ## Change a secret
 
@@ -83,6 +97,7 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 | `BETTER_AUTH_SECRET` | Signs out every user and the admin. Stored OAuth tokens become unreadable; users sign in again. |
 | `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_SECRET` | Create the new one at the provider, set it here, test a sign-in, then delete the old one. |
 | `ADMIN_PASSWORD` | At least 16 characters. Signs the admin out everywhere. |
+| `TURNSTILE_SITE_KEY`, `TURNSTILE_SECRET_KEY` | Change both together. With a wrong pair nobody can sign in; people already signed in stay. |
 | `ALERT_WEBHOOK_URL` | Then use "Send a test alert" in Settings. |
 
 ## Alerts
@@ -100,3 +115,13 @@ Only D1 goes back. Messages are in Durable Objects and files are in R2, so after
 AI Gateway stores prompts and answers by default. The app sends `collectLog: false` and `skipCache: true` with every
 model call (`PRIVATE_CALL` in `apps/api/src/models.ts`), so it stores neither. To be sure also for other callers, turn
 off Logs in the gateway's settings (AI, AI Gateway, `chatbot-ai`, Settings).
+
+## Load test
+
+It runs only against the local stack, with the mock model: `docker compose exec dev pnpm --filter api run load-test 50 5`
+opens 50 chats at once with 5 messages each, while 20 users keep reading their chat lists. It fails when an answer is
+lost or a message is not saved.
+
+On 2026-12-27, in Docker on a Mac laptop: 250 of 250 answers arrived and were saved, in 16 s. The first word came after
+1.3 s (median) and 1.5 s (p95), and a chat list took 0.3 s and 0.9 s. These numbers compare one version with another.
+They do not say how fast Cloudflare is, and the mock model answers at once.

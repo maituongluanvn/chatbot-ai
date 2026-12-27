@@ -88,6 +88,8 @@ export const AdminSettingsSchema = z.object({
   ...UsageLimitsSchema.shape,
   /** Whether the server has a webhook for alerts. Its address is a secret. */
   hasAlertWebhook: z.boolean(),
+  /** Off until an admin turns it on. Existing users can always sign in. */
+  allowsSignUps: z.boolean(),
   defaultModelId: z.string(),
   /** Null uses the default model. */
   titleModelId: z.string().nullable(),
@@ -108,6 +110,7 @@ export const UpdateSettingsSchema = z.union([
   z.object({ maxFilesPerMessage: z.number().int().min(1).max(MAX_FILES) }).strict(),
   z.object({ userDailyMessages: dailyMessages }).strict(),
   z.object({ userDailyTokens: dailyTokens }).strict(),
+  z.object({ allowsSignUps: z.boolean() }).strict(),
   z.object({ siteDailyCostUsd: z.number().min(0).max(10_000) }).strict(),
 ]);
 

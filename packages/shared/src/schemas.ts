@@ -111,6 +111,18 @@ export const FileInfoSchema = z.object({
 
 export type FileInfo = z.infer<typeof FileInfoSchema>;
 
+/** What the sign-in page needs before anyone is signed in. */
+export const SignInOptionsSchema = z.object({
+  allowsSignUps: z.boolean(),
+  /** Null when Turnstile is not set up, as on a local machine. */
+  turnstileSiteKey: z.string().nullable(),
+});
+
+export type SignInOptions = z.infer<typeof SignInOptionsSchema>;
+
+/** The user types their address, so that nobody deletes an account by accident. */
+export const DeleteAccountSchema = z.object({ email: z.string().max(320) }).strict();
+
 export const UploadQuerySchema = z.object({ name: z.string().trim().min(1) });
 
 const MessageIdSchema = z.string().min(1).max(64);

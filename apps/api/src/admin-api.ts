@@ -37,6 +37,7 @@ import {
 import { getUsageReport } from "./admin-usage";
 import { listUsers, revokeSessions, updateUser } from "./admin-users";
 import { sendAlert } from "./alerts";
+import { addSecurityHeaders } from "./headers";
 import { log } from "./log";
 import type { Db } from "./resolve-model";
 import { type Env, version } from "./types";
@@ -83,6 +84,7 @@ adminApp.use(async (c, next) => {
   c.set("requestId", c.req.header("Cf-Ray") ?? crypto.randomUUID());
   await next();
   c.header("X-Request-Id", c.var.requestId);
+  addSecurityHeaders(c);
 });
 
 adminApp.use(async (c, next) => {

@@ -1,6 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalPassThroughEnv": ["SCREENSHOTS"],
+  "globalPassThroughEnv": ["SCREENSHOTS", "API_PORT"],
   "tasks": {
     "lint": {},
     "//#lint:root": {},
