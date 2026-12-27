@@ -9,7 +9,7 @@
     "typecheck": "vue-tsc",
     "lint": "biome check .",
     "test": "echo 'No tests yet'",
-    "build": "vite build && wrangler deploy --dry-run --env staging"
+    "build": "vite build && wrangler deploy --dry-run --env production"
   },
   "dependencies": {
     "@chatbot-ai/ui": "workspace:*",

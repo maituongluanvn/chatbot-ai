@@ -109,3 +109,14 @@ anonymous("a visitor is sent to sign in, and told when a provider is missing", a
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByRole("alert")).toHaveText("This sign-in option is not set up here.");
 });
+
+anonymous("a failed session check says so, and can be tried again", async ({ page }) => {
+  await page.route("**/api/auth/get-session", (route) => route.fulfill({ status: 500 }));
+  await page.goto("/");
+  await expect(page.getByRole("alert")).toContainText("could not check who is signed in");
+  await expect(page.getByRole("button", { name: "Start New Chat" })).toBeHidden();
+
+  await page.unroute("**/api/auth/get-session");
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page).toHaveURL("/sign-in");
+});

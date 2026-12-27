@@ -34,7 +34,14 @@ const ask = async (id: string, userId = "alice") => {
 };
 
 /** Looks for the question in the agent's own tables, whatever D1 or its memory says. */
-const hasStoredText = (id: string) =>
+const hasStoredText = (id: string): Promise<boolean> =>
+  readStoredText(id).catch((error: Error) => {
+    // A deleted agent stops itself a moment later, which can cut this off. Read its successor.
+    if (error.message !== "destroyed") throw error;
+    return readStoredText(id);
+  });
+
+const readStoredText = (id: string) =>
   runInDurableObject(env.ChatAgent.get(env.ChatAgent.idFromName(id)), (_agent, { storage }) =>
     storage.sql
       .exec<{ name: string }>(

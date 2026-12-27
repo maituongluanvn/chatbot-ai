@@ -5,11 +5,10 @@ instead of adding to it. Git history holds the details.
 
 ## Now
 
-- **Milestone:** M2 Accounts and chat list. The code is done; its "Done when" check needs staging, like M1's.
-- **Branch:** none once the M2 pull request is merged. Start the next work from master.
-- **Next step:** Get a first answer from a real model with AI Gateway credentials in `.env`. Then set up staging
-  and check M1 and M2 there, before M3.
-- **Blocked by:** both steps need values from the owner (see "Waiting for the owner").
+- **Milestone:** M2 Accounts and chat list. The code is done; its "Done when" check needs the deployed site, like M1's.
+- **Branch:** claude/single-production, for the deploy configuration.
+- **Next step:** Set up GitHub and Google sign-in in production, then check M1 and M2 there, before M3.
+- **Blocked by:** the owner's OAuth apps (see "Waiting for the owner").
 
 ## Milestones
 
@@ -20,7 +19,7 @@ request is merged and every "Done when" check in the milestone file was seen to 
 | --- | --- | --- |
 | M0 Foundation | done | #2 |
 | M1 Streaming chat | in progress | #6, #7, #9, #12 (merged) |
-| M2 Accounts and chat list | in review | #14 |
+| M2 Accounts and chat list | in progress | #14 (merged) |
 | M3 Admin and model switching | not started | |
 | M4 Chat experience | not started | |
 | M5 Files | not started | |
@@ -29,36 +28,34 @@ request is merged and every "Done when" check in the milestone file was seen to 
 
 ## Open tasks
 
-- M1 "Done when": reloading during a long answer was seen to pass in Docker (tests/e2e/chat.spec.ts), not on staging.
-- M2 "Done when": two real accounts on staging cannot reach each other's chats. Seen to pass only locally, with seeded
+- M1 "Done when": reloading during a long answer was seen to pass in Docker (tests/e2e/chat.spec.ts), not on the deployed site.
+- M2 "Done when": two real accounts on the deployed site cannot reach each other's chats. Seen to pass only locally, with seeded
   sessions. No real Google or GitHub sign-in has been tried yet.
 - No real model has answered yet: every check used the mock. If one fails, `chat.turn.failed` in the dev log gives
   the missing setting or the HTTP status.
-- `pnpm run deploy:staging` applies the D1 migrations and deploys the API, but has only been dry-run. It fails until
-  the real IDs are in `wrangler.jsonc`. The CI smoke test still calls a placeholder hostname.
-- CI on master is red only in `deploy-staging`, because `CLOUDFLARE_API_TOKEN` is not set. The test and Playwright
-  jobs pass, so check which job failed before treating it as a code problem.
-- The staging deploy leaves out the admin app on purpose, until its Worker verifies Access.
-- The CI smoke test sends its token as `Authorization: Bearer`. Access service tokens use the `CF-Access-Client-Id` and
-  `CF-Access-Client-Secret` headers, so expect to change it when staging exists.
+- Production was first deployed on 2026-12-27, from a local machine. Access sent every path and the WebSocket to its login.
+  `BETTER_AUTH_SECRET` is set; the OAuth secrets are not. The GitHub deploy workflow has not been tried.
+- The deploy leaves out the admin app on purpose, until its Worker verifies Access.
 - axe is not installed, so no accessibility scan was run on the M2 screens (M4 adds it).
 - The admin Worker forwards /api/* to the public API without verifying Access; AdminApi does not exist yet (M3).
+- Production has no R2 bucket yet. Before M5, turn on R2 in the account, create a bucket and add the binding.
 
 ## Waiting for the owner
 
 - `AI_ACCOUNT_ID`, `AI_API_TOKEN` and `AI_GATEWAY_ID` in the local `.env`, to try a real model.
-- The staging hostname, and the `CLOUDFLARE_API_TOKEN` and `CF_ACCESS_TOKEN` secrets in GitHub. Neither was set on
-  2026-12-27.
-- Staging: real D1 IDs, Access team domain and audience for `wrangler.jsonc`, and an AI Gateway named
-  `chatbot-ai-staging` (or another name in `AI_GATEWAY_ID`).
+- In GitHub: the `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET` secrets.
 - Confirm the default model, `@cf/deepseek-ai/deepseek-v4.1-flash-1017`, in `apps/api/src/models.ts`.
-- Staging sign-in: a Google and a GitHub OAuth app, and the secrets listed under "Staging" in README.md.
+- Sign-in: a Google and a GitHub OAuth app, and the secrets listed under "Deployment" in README.md.
 
 ## Decisions
 
 Choices that are not in CLAUDE.md or DESIGN.md, newest first, with the reason.
 
-- 2026-12-27: The owner allowed M2 to start before M1 passed on staging. This was a one-time exception.
+- 2026-12-27: The owner wants one deployed environment, production, and no staging. Where a milestone says "staging",
+  check it on the deployed site. Merging does not deploy; the workflow is started by hand.
+- 2026-12-27: The address is `chat-staging.mailuan-aus.workers.dev`, because the owner does not want to buy a domain now.
+  Protect it with a self-hosted Access application. The Worker's own "Access" tab blocks WebSockets.
+- 2026-12-27: The owner allowed M2 to start before M1 passed on a deployed site. This was a one-time exception.
 - 2026-12-27: `conversations.user_id` has no foreign key: a cascade would skip clearing the Durable Object.
 - 2026-12-27: Untitled chats show "New chat". Do not use the first message as the title: rule 1 keeps its text out of D1.
 - 2026-12-26: Reload, reconnect and other tabs all use one path: ask the server for the running answer and replay it

@@ -1,4 +1,5 @@
 import { createAuthClient } from "better-auth/vue";
+import { ref } from "vue";
 
 const client = createAuthClient();
 
@@ -11,10 +12,14 @@ export interface User {
 
 let current: User | null = null;
 
+/** True when the server could not say who is signed in, so no page can work yet. */
+export const isUnavailable = ref(false);
+
 /** Asks the server until someone is signed in. The server checks every request anyway. */
 export async function getUser(): Promise<User | null> {
   if (!current) {
     const { data, error } = await client.getSession();
+    isUnavailable.value = error !== null;
     if (error) throw new Error("Could not check who is signed in.");
     current = data?.user ?? null;
   }

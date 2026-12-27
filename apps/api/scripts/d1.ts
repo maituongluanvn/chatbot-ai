@@ -6,7 +6,7 @@ import { join } from "node:path";
 const appFolder = join(import.meta.dirname, "..");
 
 /** Runs SQL against one environment's D1 database and returns the rows of each statement. */
-export function runSql(sql: string, environment: "local" | "staging" | "production"): unknown[][] {
+export function runSql(sql: string, environment: "local" | "production"): unknown[][] {
   const folder = mkdtempSync(join(tmpdir(), "chatbot-sql-"));
   try {
     const where = environment === "local" ? "--local" : "--remote";

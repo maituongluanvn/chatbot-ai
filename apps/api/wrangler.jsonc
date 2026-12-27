@@ -38,64 +38,32 @@
         "ENVIRONMENT": "local"
       }
     },
-    "staging": {
-      "name": "api-staging",
-      "durable_objects": {
-        "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
-      },
-      "d1_databases": [
-        {
-          "binding": "DB",
-          "database_name": "chatbot-ai-staging",
-          "database_id": "staging-db",
-          "migrations_dir": "../../packages/db/migrations"
-        }
-      ],
-      "r2_buckets": [
-        {
-          "binding": "BUCKET",
-          "bucket_name": "chatbot-ai-staging"
-        }
-      ],
-      "ai": {
-        "binding": "AI"
-      },
-      "vars": {
-        "ENVIRONMENT": "staging",
-        "APP_ORIGIN": "https://staging.chatbot.example.com",
-        "AI_GATEWAY_ID": "chatbot-ai-staging",
-        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
-        "CHAT_POLICY_AUD": "your-chat-aud"
-      }
-    },
     "production": {
-      "name": "api-production",
+      // The Worker name is the first part of its workers.dev address.
+      "name": "chat-staging",
+      "workers_dev": true,
+      "preview_urls": false,
       "durable_objects": {
         "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
       },
       "d1_databases": [
         {
           "binding": "DB",
-          "database_name": "chatbot-ai-production",
-          "database_id": "production-db",
+          "database_name": "chatbot-ai",
+          "database_id": "6f5f8b56-3b9f-4da4-afb5-63bdc847850a",
           "migrations_dir": "../../packages/db/migrations"
         }
       ],
-      "r2_buckets": [
-        {
-          "binding": "BUCKET",
-          "bucket_name": "chatbot-ai-production"
-        }
-      ],
+      // No R2 bucket yet: nothing uses it before M5, and R2 is not turned on in the account.
       "ai": {
         "binding": "AI"
       },
       "vars": {
         "ENVIRONMENT": "production",
-        "APP_ORIGIN": "https://chatbot.example.com",
-        "AI_GATEWAY_ID": "chatbot-ai-production",
-        "TEAM_DOMAIN": "your-team.cloudflareaccess.com",
-        "CHAT_POLICY_AUD": "your-chat-aud"
+        "APP_ORIGIN": "https://chat-staging.mailuan-aus.workers.dev",
+        "AI_GATEWAY_ID": "chatbot-ai",
+        "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
+        "CHAT_POLICY_AUD": "b0da8a236ac2c9ad7ca80c6e7ddcec0da7b63d102de4b9e34a05fbb8d13adef5"
       }
     }
   }

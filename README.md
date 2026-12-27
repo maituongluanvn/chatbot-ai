@@ -68,10 +68,10 @@ URLs are `http://localhost:5173/api/auth/callback/google` and `.../callback/gith
 After that person has signed in once:
 
 ```bash
-pnpm --filter api run make-admin someone@example.com staging
+pnpm --filter api run make-admin someone@example.com production
 ```
 
-It works only while there is no admin. Use `local` (run it in the container) or `production` as needed.
+It works only while there is no admin. For the local database, use `local` and run it in the container.
 
 ### Available Commands
 
@@ -96,22 +96,17 @@ pnpm run dev        # Start development servers
 
 ## Deployment
 
-### Staging
-
-```bash
-pnpm run deploy:staging
-```
-
-Before the first deploy of an environment, set `APP_ORIGIN` in `apps/api/wrangler.jsonc` to the chat
-app's address and add these secrets with `wrangler secret put <name> --env staging` in `apps/api`:
-`BETTER_AUTH_SECRET` (`openssl rand -base64 32`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`GITHUB_CLIENT_ID` and `GITHUB_CLIENT_SECRET`. The OAuth redirect URLs are
-`<APP_ORIGIN>/api/auth/callback/google` and `<APP_ORIGIN>/api/auth/callback/github`.
-
-### Production
+There is one deployed environment, production. Merging does not deploy. To deploy, open the "Tests and
+Deploy" workflow on GitHub and select "Run workflow" on master, or run this from an up-to-date master:
 
 ```bash
 pnpm run deploy:production
 ```
+
+Before the first deploy, set `APP_ORIGIN` in `apps/api/wrangler.jsonc` to the chat app's address and add
+these secrets with `wrangler secret put <name> --env production` in `apps/api`: `BETTER_AUTH_SECRET`
+(`openssl rand -base64 32`), `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GITHUB_CLIENT_ID` and
+`GITHUB_CLIENT_SECRET`. The OAuth redirect URLs are `<APP_ORIGIN>/api/auth/callback/google` and
+`<APP_ORIGIN>/api/auth/callback/github`.
 
 Requires Cloudflare Access configuration for both chat and admin applications.
