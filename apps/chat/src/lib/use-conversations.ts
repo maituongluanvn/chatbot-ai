@@ -29,8 +29,8 @@ async function loadMore() {
   }
 }
 
-async function create(): Promise<string> {
-  const conversation = await postConversation();
+async function create(agentId?: string): Promise<string> {
+  const conversation = await postConversation(agentId);
   byId.value.set(conversation.id, conversation);
   return conversation.id;
 }

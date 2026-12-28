@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import { onMounted, ref, useId, useTemplateRef, watch } from "vue";
 
-const props = defineProps<{ open: boolean; title: string; closeOnBackdrop?: boolean }>();
+const props = defineProps<{
+  open: boolean;
+  title: string;
+  closeOnBackdrop?: boolean;
+  /** For a form with long fields. It scrolls when it is taller than the screen. */
+  wide?: boolean;
+}>();
 const emit = defineEmits<{ close: [] }>();
 
 const titleId = useId();
@@ -32,7 +38,10 @@ watch(() => props.open, update, { flush: "post" });
   <dialog
     ref="dialog"
     :aria-labelledby="titleId"
-    class="m-auto w-[min(24rem,calc(100vw-2rem))] rounded-card border border-hairline bg-raised p-6 text-ink backdrop:bg-black/50"
+    :class="[
+      'm-auto rounded-card border border-hairline bg-raised p-6 text-ink backdrop:bg-black/50',
+      wide ? 'max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto' : 'w-[min(24rem,calc(100vw-2rem))]',
+    ]"
     @close="emit('close')"
     @mousedown="startedOutside = isOutside($event)"
     @click="onClick"

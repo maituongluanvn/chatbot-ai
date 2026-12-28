@@ -119,6 +119,15 @@ const confirmDelete = async () => {
       <Button variant="ghost" size="sm" class="w-full border border-control" :disabled="isBusy" @click="startChat">
         {{ t("sidebar.newChat") }}
       </Button>
+      <RouterLink
+        to="/my-agents"
+        class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <svg viewBox="0 0 20 20" class="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M7 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 17c.5-3 3-5 6-5s5.5 2 6 5" />
+        </svg>
+        {{ t("sidebar.agents") }}
+      </RouterLink>
       <Input
         v-model="query"
         type="search"
