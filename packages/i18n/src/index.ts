@@ -106,5 +106,28 @@ export function useFormat() {
         : `${megabytes.value.format(size / 1024 / 1024)} MB`,
     percent: (part: number): string =>
       new Intl.NumberFormat(locale.value, { style: "percent" }).format(part),
+    number: (value: number): string => new Intl.NumberFormat(locale.value).format(value),
+    /** In dollars, with cents, and more digits for amounts below one cent. */
+    usd: (value: number): string =>
+      new Intl.NumberFormat(locale.value, {
+        style: "currency",
+        currency: "USD",
+        minimumFractionDigits: 2,
+        maximumFractionDigits: value > 0 && value < 0.01 ? 4 : 2,
+      }).format(value),
+    /** A day such as 2026-12-28, which is in UTC. */
+    day: (day: string): string =>
+      new Intl.DateTimeFormat(locale.value, {
+        day: "numeric",
+        month: "short",
+        timeZone: "UTC",
+      }).format(new Date(`${day}T00:00:00Z`)),
+    /** A month such as 2026-12, which is in UTC. */
+    month: (month: string): string =>
+      new Intl.DateTimeFormat(locale.value, {
+        month: "long",
+        year: "numeric",
+        timeZone: "UTC",
+      }).format(new Date(`${month}-01T00:00:00Z`)),
   };
 }

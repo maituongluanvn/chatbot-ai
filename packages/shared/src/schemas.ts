@@ -186,6 +186,29 @@ export type ProjectDetail = z.infer<typeof ProjectDetailSchema>;
 
 export const ProjectListSchema = z.object({ projects: z.array(ProjectSchema) });
 
+/** Finished answers and titles. Cost is an estimate from the prices of the models. */
+const UsageSumsSchema = z.object({
+  messages: z.number(),
+  tokens: z.number(),
+  costUsd: z.number(),
+});
+
+/** Always the signed-in user's own usage. Days and months are in UTC. */
+export const UserUsageSchema = z.object({
+  today: UsageSumsSchema.extend({ day: z.string() }),
+  month: UsageSumsSchema.extend({ month: z.string() }),
+  /** What the user may use in one day. */
+  limits: z.object({ dailyMessages: z.number(), dailyTokens: z.number() }),
+  /** Every day of the last 30, oldest first. */
+  days: z.array(UsageSumsSchema.extend({ day: z.string() })),
+  /** Every month of the last 12, oldest first, such as 2026-12. */
+  months: z.array(UsageSumsSchema.extend({ month: z.string() })),
+  /** This month, the most expensive first. */
+  models: z.array(UsageSumsSchema.extend({ id: z.string(), label: z.string() })),
+});
+
+export type UserUsage = z.infer<typeof UserUsageSchema>;
+
 export const ConversationListQuerySchema = z.object({
   /** Part of a title. */
   q: z.string().trim().max(MAX_TITLE_LENGTH).optional(),

@@ -3,6 +3,7 @@ import { LocalError, type Text, useI18n, useText } from "@chatbot-ai/i18n";
 import { Button, Dialog, Field, Input, LanguageSelect } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
 import TextPage from "../components/TextPage.vue";
+import UsageSection from "../components/UsageSection.vue";
 import { deleteAccount, exportData } from "../lib/api";
 import { getUser, type User } from "../lib/auth";
 
@@ -62,6 +63,8 @@ const remove = () =>
       <h2 class="mb-2 font-medium">{{ t("ui.language") }}</h2>
       <LanguageSelect class="max-w-40" />
     </section>
+
+    <UsageSection />
 
     <section>
       <h2 class="mb-1 font-medium">{{ t("account.download") }}</h2>

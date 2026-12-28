@@ -35,6 +35,8 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-28: The usage page reads `usage_daily` only, for the session's own user and never a user ID from the
+  request. Days and months are UTC, and a day or month with no row shows zero rather than being left out.
 - 2026-12-28: Visitors chat as guests (#57), with Better Auth's anonymous plugin, so every owner check stays. A guest
   may send 20 messages in total (`guestMessages` on the admin site, 0 turns guests off) and only chat: uploads,
   agents, projects, export and deleting the account answer 403. Signing in moves the guest's chats into the account.
