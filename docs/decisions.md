@@ -33,6 +33,10 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-28: An archived project keeps its chats and refuses new ones (409). Moving a chat into another user's or an
+  archived project is a 400 for the chat's owner, so it reveals nothing about the project.
+- 2026-12-28: The instructions of a turn are the admin's prompt, then the project's, then the agent's.
+
 - 2026-12-28: An agent's instructions are in D1 (`agents`): they are the user's settings, not message text, so rule 1
   does not apply. Deleting one removes its row, and its chats go on without its instructions and model. Project
   instructions (#34) are in a Durable Object only because that issue also keeps the project's memory there.

@@ -3,12 +3,16 @@ import {
   ConversationListQuerySchema,
   CreateAgentSchema,
   CreateConversationSchema,
+  CreateProjectSchema,
   DeleteAccountSchema,
+  DeleteProjectQuerySchema,
   MAX_AGENTS,
+  MAX_PROJECTS,
   type ModelOption,
   type SignInOptions,
   UpdateAgentSchema,
   UpdateConversationSchema,
+  UpdateProjectSchema,
   UploadQuerySchema,
 } from "@chatbot-ai/shared/schemas";
 import { routeAgentRequest } from "agents";
@@ -36,6 +40,17 @@ import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFil
 import { addSecurityHeaders } from "./headers";
 import { checkModels } from "./health";
 import { log } from "./log";
+import {
+  clearProjects,
+  createProject,
+  finishProjectDelete,
+  getProject,
+  listProjects,
+  markProjectDeleted,
+  projectState,
+  retryProjectDeletes,
+  updateProject,
+} from "./projects";
 import { clearOldRates, mayCreate, mayExport, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
@@ -43,6 +58,7 @@ import { cleanUsage } from "./usage";
 
 export { AdminApi } from "./admin-api";
 export { ChatAgent } from "./chat-agent";
+export { ProjectStore } from "./project-store";
 
 interface AppEnv {
   Bindings: Env;
@@ -167,11 +183,16 @@ app.get("/api/account/export", async (c) => {
 app.delete("/api/account", async (c) => {
   const body = DeleteAccountSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
-  const conversationIds = await deleteAccount(c.env, c.var.userId, body.data.email);
-  if (!conversationIds) return c.json({ error: "This is not the address of your account." }, 400);
+  const deleted = await deleteAccount(c.env, c.var.userId, body.data.email);
+  if (!deleted) return c.json({ error: "This is not the address of your account." }, 400);
   // The account is gone. What takes longer goes on after the answer, and the scheduled job
   // finishes whatever is left.
-  c.executionCtx.waitUntil(clearConversations(c.var.db, c.env, conversationIds));
+  c.executionCtx.waitUntil(
+    Promise.all([
+      clearConversations(c.var.db, c.env, deleted.conversations),
+      clearProjects(c.var.db, c.env, deleted.projects),
+    ]),
+  );
   return c.body(null, 204);
 });
 
@@ -181,14 +202,21 @@ app.post("/api/conversations", async (c) => {
   const body = CreateConversationSchema.safeParse(await readJson(c));
   if (!body.success) return invalid(c);
   const { db, userId } = c.var;
-  const { agentId = null } = body.data;
+  const { agentId, projectId } = body.data;
   if (!(await mayCreate(c.env, userId))) {
     return c.json({ error: "Too many new chats. Please try again later." }, 429);
   }
-  const conversation = await createConversation(db, userId, agentId);
+  const conversation = await createConversation(db, userId, { agentId, projectId });
   if (conversation) return c.json(conversation, 201);
-  // Someone else's agent looks the same as one that does not exist.
+  // Someone else's agent or project looks the same as one that does not exist.
   if (agentId && !(await ownsAgent(db, userId, agentId))) return notFound(c);
+  if (projectId) {
+    const project = await projectState(db, userId, projectId);
+    if (project === "missing") return notFound(c);
+    if (project === "archived") {
+      return c.json({ error: "This project is archived. Restore it first." }, 409);
+    }
+  }
   return c.json({ error: "Unauthorized" }, 401);
 });
 
@@ -302,6 +330,61 @@ app.delete("/api/agents/:id", async (c) => {
   return isDeleted ? c.body(null, 204) : notFound(c);
 });
 
+app.use("/api/projects", requireUser);
+app.use("/api/projects/*", requireUser);
+
+app.get("/api/projects", async (c) =>
+  c.json({ projects: await listProjects(c.var.db, c.var.userId) }),
+);
+
+app.post("/api/projects", async (c) => {
+  const body = CreateProjectSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const result = await createProject(c.var.db, c.var.userId, body.data.name);
+  if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
+  if (result === "limit") {
+    return c.json(
+      { error: `You can have ${MAX_PROJECTS} projects at most. Delete one first.` },
+      409,
+    );
+  }
+  return c.json(result, 201);
+});
+
+// The owner is checked in D1 before the project's store is asked anything.
+app.get("/api/projects/:id", async (c) => {
+  const project = await getProject(c.var.db, c.env, c.var.userId, c.req.param("id"));
+  return project ? c.json(project) : notFound(c);
+});
+
+app.patch("/api/projects/:id", async (c) => {
+  const body = UpdateProjectSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const project = await updateProject(c.var.db, c.env, c.var.userId, c.req.param("id"), body.data);
+  return project ? c.json(project) : notFound(c);
+});
+
+app.delete("/api/projects/:id", async (c) => {
+  const query = DeleteProjectQuerySchema.safeParse(c.req.query());
+  if (!query.success) return invalid(c);
+  const { db, userId } = c.var;
+  const id = c.req.param("id");
+  const chats = await markProjectDeleted(c.env, userId, id, query.data.chats);
+  if (!chats) return notFound(c);
+  try {
+    await finishProjectDelete(db, c.env, id);
+  } catch (error) {
+    // Already gone for the user. The scheduled job clears what is left.
+    log.error("project.delete.failed", {
+      requestId: c.var.requestId,
+      projectId: id,
+      error: error instanceof Error ? error.name : typeof error,
+    });
+  }
+  c.executionCtx.waitUntil(clearConversations(db, c.env, chats));
+  return c.body(null, 204);
+});
+
 app.get("/api/models", requireUser, async (c) => {
   const { rows, settings } = await loadModels(c.var.db);
   const options: ModelOption[] = rows
@@ -361,7 +444,23 @@ export default {
   async scheduled({ cron }, env) {
     const db = drizzle(env.DB, { schema });
     if (cron === DAILY) return runDaily(env, db);
-    const result = await retryDeletes(db, env);
-    if (result.finished || result.failed) log.info("conversation.delete.retried", result);
+    // Each runs even when the other fails.
+    const [chats, projects] = await Promise.allSettled([
+      retryDeletes(db, env),
+      retryProjectDeletes(db, env),
+    ]);
+    for (const [event, outcome] of [
+      ["conversation.delete.retried", chats],
+      ["project.delete.retried", projects],
+    ] as const) {
+      if (outcome.status === "rejected") {
+        log.error("job.failed", {
+          job: event,
+          error: outcome.reason instanceof Error ? outcome.reason.name : "",
+        });
+      } else if (outcome.value.finished || outcome.value.failed) {
+        log.info(event, outcome.value);
+      }
+    }
   },
 } satisfies ExportedHandler<Env>;

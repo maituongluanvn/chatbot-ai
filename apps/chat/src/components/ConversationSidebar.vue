@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
 import { type Conversation, MAX_TITLE_LENGTH } from "@chatbot-ai/shared";
-import { Button, Dialog, Input } from "@chatbot-ai/ui/components";
+import { Button, Dialog, Field, Input, Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getUser, signOut } from "../lib/auth";
 import { titleOf, useConversations } from "../lib/use-conversations";
+import { useProjects } from "../lib/use-projects";
 import ShortcutsDialog from "./ShortcutsDialog.vue";
 import TopicIcon from "./TopicIcon.vue";
 
@@ -13,14 +14,27 @@ const { t } = useI18n();
 
 const route = useRoute();
 const router = useRouter();
-const { groups, status, hasMore, find, loadMore, create, rename, remove, search } =
+const { groups, status, hasMore, find, loadMore, create, rename, move, remove, search } =
   useConversations();
+const projects = useProjects();
 
 const userName = ref("");
 /** The key of the sentence for the change that failed. */
 const failure = ref("");
-const dialog = ref<{ kind: "rename" | "delete"; conversation: Conversation } | null>(null);
+const dialog = ref<{ kind: "rename" | "move" | "delete"; conversation: Conversation } | null>(null);
 const newTitle = ref("");
+/** "" moves the chat out of its project. */
+const newProject = ref("");
+const projectOptions = computed(() => {
+  const current = dialog.value?.conversation.projectId;
+  return [
+    { value: "", label: t("projects.none") },
+    // An archived project keeps its chats, but takes no new ones.
+    ...projects.active.value
+      .concat(projects.archived.value.filter(({ id }) => id === current))
+      .map(({ id, name }) => ({ value: id, label: name })),
+  ];
+});
 const isBusy = ref(false);
 const isShowingShortcuts = ref(false);
 
@@ -61,6 +75,7 @@ const isEmpty = computed(() => status.value === "ready" && groups.value.length =
 
 onMounted(async () => {
   if (status.value === "idle") void loadMore();
+  void projects.ensure();
   userName.value = (await getUser())?.name ?? "";
 });
 
@@ -88,9 +103,10 @@ defineExpose({
   focusSearch: () => nav.value?.querySelector<HTMLInputElement>("input[type=search]")?.focus(),
 });
 
-const open = (kind: "rename" | "delete", conversation: Conversation) => {
+const open = (kind: "rename" | "move" | "delete", conversation: Conversation) => {
   failure.value = "";
   newTitle.value = conversation.title ?? "";
+  newProject.value = conversation.projectId ?? "";
   dialog.value = { kind, conversation };
 };
 
@@ -99,6 +115,14 @@ const saveTitle = async () => {
   const title = newTitle.value.trim();
   if (!id || !title) return;
   if (await attempt(() => rename(id, title), "sidebar.renameFailed")) {
+    dialog.value = null;
+  }
+};
+
+const saveProject = async () => {
+  const id = dialog.value?.conversation.id;
+  if (!id) return;
+  if (await attempt(() => move(id, newProject.value || null), "sidebar.moveFailed")) {
     dialog.value = null;
   }
 };
@@ -128,6 +152,26 @@ const confirmDelete = async () => {
         </svg>
         {{ t("sidebar.agents") }}
       </RouterLink>
+      <RouterLink
+        to="/projects"
+        class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <svg viewBox="0 0 20 20" class="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M3 6.5V15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-6L8.5 5H4a1 1 0 0 0-1 1.5z" />
+        </svg>
+        {{ t("sidebar.projects") }}
+      </RouterLink>
+      <ul v-if="projects.active.value.length > 0" :aria-label="t('sidebar.projects')" class="ml-6">
+        <li v-for="project in projects.active.value" :key="project.id">
+          <RouterLink
+            :to="`/projects/${project.id}`"
+            :title="project.name"
+            class="block truncate rounded-lg px-2 py-1.5 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
+          >
+            {{ project.name }}
+          </RouterLink>
+        </li>
+      </ul>
       <Input
         v-model="query"
         type="search"
@@ -169,7 +213,7 @@ const confirmDelete = async () => {
               <span class="truncate">{{ titleOf(conversation) }}</span>
             </RouterLink>
             <button
-              v-for="action in (['rename', 'delete'] as const)"
+              v-for="action in (['rename', 'move', 'delete'] as const)"
               :key="action"
               type="button"
               :aria-label="t(`sidebar.${action}Named`, { title: titleOf(conversation) })"
@@ -182,6 +226,7 @@ const confirmDelete = async () => {
             >
               <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path v-if="action === 'rename'" d="M4 16l.8-3.2L13.6 4 16 6.4 7.2 15.2 4 16z" />
+                <path v-else-if="action === 'move'" d="M3 6.5V15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-6L8.5 5H4a1 1 0 0 0-1 1.5zM8 11.5h5M11 9.5l2 2-2 2" />
                 <path v-else d="M4 6h12M8 6V4h4v2M6 6l.6 10h6.8L14 6" />
               </svg>
             </button>
@@ -227,6 +272,25 @@ const confirmDelete = async () => {
       <div class="mt-4 flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" @click="dialog = null">{{ t("ui.cancel") }}</Button>
         <Button type="submit" size="sm" :disabled="isBusy || !newTitle.trim()">{{ t("sidebar.save") }}</Button>
+      </div>
+    </form>
+  </Dialog>
+
+  <Dialog :open="dialog?.kind === 'move'" :title="t('sidebar.moveTitle')" @close="dialog = null">
+    <form @submit.prevent="saveProject">
+      <Field :label="t('sidebar.projectField')">
+        <Select v-model="newProject" :options="projectOptions" />
+      </Field>
+      <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ t(failure) }}</p>
+      <div class="mt-4 flex justify-end gap-2">
+        <Button type="button" variant="ghost" size="sm" @click="dialog = null">{{ t("ui.cancel") }}</Button>
+        <Button
+          type="submit"
+          size="sm"
+          :disabled="isBusy || newProject === (dialog?.conversation.projectId ?? '')"
+        >
+          {{ t("sidebar.move") }}
+        </Button>
       </div>
     </form>
   </Dialog>

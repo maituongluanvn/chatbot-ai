@@ -7,6 +7,7 @@ const at = (id: string, ...date: [number, number, number, number, number]) => ({
   icon: null,
   modelId: null,
   agentId: null,
+  projectId: null,
   createdAt: 0,
   updatedAt: new Date(...date).getTime(),
 });

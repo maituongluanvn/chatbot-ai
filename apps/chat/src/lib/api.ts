@@ -14,10 +14,16 @@ import {
   type FileLimits,
   type ModelOption,
   ModelOptionsSchema,
+  type Project,
+  type ProjectDetail,
+  ProjectDetailSchema,
+  ProjectListSchema,
+  ProjectSchema,
   type SignInOptions,
   SignInOptionsSchema,
   type UpdateAgent,
   type UpdateConversation,
+  type UpdateProject,
 } from "@chatbot-ai/shared";
 import { goToSignIn } from "./auth";
 
@@ -35,8 +41,16 @@ async function read(response: Response): Promise<unknown> {
   return response.json();
 }
 
-export async function fetchConversations(cursor: string | null, q = ""): Promise<ConversationPage> {
-  const params = new URLSearchParams({ ...(cursor && { cursor }), ...(q && { q }) });
+export async function fetchConversations(
+  cursor: string | null,
+  q = "",
+  projectId?: string,
+): Promise<ConversationPage> {
+  const params = new URLSearchParams({
+    ...(cursor && { cursor }),
+    ...(q && { q }),
+    ...(projectId && { projectId }),
+  });
   const query = params.size > 0 ? `?${params}` : "";
   return ConversationPageSchema.parse(await read(await call(`/conversations${query}`)));
 }
@@ -119,9 +133,11 @@ export async function deleteFile(id: string): Promise<void> {
   await call(`/files/${id}`, { method: "DELETE" });
 }
 
-/** With an agent of the user's, or without one. */
-export async function postConversation(agentId?: string): Promise<Conversation> {
-  const body = JSON.stringify(agentId ? { agentId } : {});
+/** With an agent or in a project of the user's, or neither. */
+export async function postConversation(
+  options: { agentId?: string; projectId?: string } = {},
+): Promise<Conversation> {
+  const body = JSON.stringify(options);
   return ConversationSchema.parse(
     await read(await call("/conversations", { method: "POST", body })),
   );
@@ -162,6 +178,36 @@ export async function patchConversation(
 
 export async function deleteConversation(id: string): Promise<void> {
   const response = await call(`/conversations/${id}`, { method: "DELETE" });
+  // Another tab may have deleted it already.
+  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+}
+
+export async function fetchProjects(): Promise<Project[]> {
+  return ProjectListSchema.parse(await read(await call("/projects"))).projects;
+}
+
+export async function fetchProject(id: string): Promise<ProjectDetail> {
+  return ProjectDetailSchema.parse(await read(await call(`/projects/${id}`)));
+}
+
+/** Throws a LocalError, which can say why the server refused. */
+export async function postProject(name: string): Promise<Project> {
+  const init = { method: "POST", body: JSON.stringify({ name }) };
+  return ProjectSchema.parse(
+    await (await expectOk(await call("/projects", init).catch(offline))).json(),
+  );
+}
+
+/** Throws a LocalError, which can say why the server refused. */
+export async function patchProject(id: string, change: UpdateProject): Promise<ProjectDetail> {
+  const init = { method: "PATCH", body: JSON.stringify(change) };
+  const response = await expectOk(await call(`/projects/${id}`, init).catch(offline));
+  return ProjectDetailSchema.parse(await response.json());
+}
+
+/** Its chats move out of it, or are deleted with it. */
+export async function deleteProject(id: string, chats: "move-out" | "delete"): Promise<void> {
+  const response = await call(`/projects/${id}?chats=${chats}`, { method: "DELETE" });
   // Another tab may have deleted it already.
   if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
 }

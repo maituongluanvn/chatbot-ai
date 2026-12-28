@@ -1,7 +1,16 @@
-import { account, agents, conversations, files, usageDaily, user } from "@chatbot-ai/db/schema";
+import {
+  account,
+  agents,
+  conversations,
+  files,
+  projects,
+  usageDaily,
+  user,
+} from "@chatbot-ai/db/schema";
 import { getAgentByName } from "agents";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { log } from "./log";
+import { storeOf } from "./projects";
 import type { Db } from "./resolve-model";
 import type { Env } from "./types";
 
@@ -10,7 +19,7 @@ import type { Env } from "./types";
  * a time while the browser downloads, so a long history does not fill the memory.
  */
 export async function exportAccount(db: Db, env: Env, userId: string): Promise<ReadableStream> {
-  const [[profile], accounts, uploads, usage, assistants, chats] = await db.batch([
+  const [[profile], accounts, uploads, usage, assistants, folders, chats] = await db.batch([
     db
       .select({ name: user.name, email: user.email, image: user.image, createdAt: user.createdAt })
       .from(user)
@@ -56,9 +65,20 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
       .orderBy(asc(agents.createdAt)),
     db
       .select({
+        id: projects.id,
+        name: projects.name,
+        archivedAt: projects.archivedAt,
+        createdAt: projects.createdAt,
+      })
+      .from(projects)
+      .where(and(eq(projects.userId, userId), isNull(projects.deletedAt)))
+      .orderBy(asc(projects.createdAt)),
+    db
+      .select({
         id: conversations.id,
         title: conversations.title,
         agentId: conversations.agentId,
+        projectId: conversations.projectId,
         createdAt: conversations.createdAt,
         updatedAt: conversations.updatedAt,
       })
@@ -73,6 +93,13 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
     files: uploads.map((file) => ({ ...file, path: `/api/files/${file.id}` })),
     usage,
     agents: assistants,
+    // The instructions are in each project's own store, never in D1.
+    projects: await Promise.all(
+      folders.map(async (project) => ({
+        ...project,
+        ...(await storeOf(env, project.id).exportData()),
+      })),
+    ),
   };
 
   const encoder = new TextEncoder();
@@ -116,23 +143,29 @@ export const clearOldSessions = ({ DB }: Pick<Env, "DB">, now = Date.now()) =>
 const DELETED_USER = "deleted";
 
 /**
- * Removes the account at once, in one batch, and marks its chats as deleted. Returns their
- * IDs, whose messages and files still have to be cleared, or null for a wrong address.
+ * Removes the account at once, in one batch, and marks its chats and projects as deleted.
+ * Returns their IDs, whose messages, files and stores still have to be cleared, or null for a
+ * wrong address.
  */
 export async function deleteAccount(
   { DB }: Pick<Env, "DB">,
   userId: string,
   email: string,
-): Promise<string[] | null> {
+): Promise<{ conversations: string[]; projects: string[] } | null> {
   const row = await DB.prepare("SELECT email FROM user WHERE id = ?")
     .bind(userId)
     .first<{ email: string }>();
   if (row?.email.toLowerCase() !== email.trim().toLowerCase()) return null;
 
   const run = (sql: string, ...values: unknown[]) => DB.prepare(sql).bind(userId, ...values);
-  const [chats] = await DB.batch<{ id: string }>([
+  const [chats, folders] = await DB.batch<{ id: string }>([
     run(
       `UPDATE conversations SET deleted_at = COALESCE(deleted_at, ?2) WHERE user_id = ?1
+       RETURNING id`,
+      Date.now(),
+    ),
+    run(
+      `UPDATE projects SET deleted_at = COALESCE(deleted_at, ?2) WHERE user_id = ?1
        RETURNING id`,
       Date.now(),
     ),
@@ -159,5 +192,8 @@ export async function deleteAccount(
     run("DELETE FROM account WHERE user_id = ?1"),
     run("DELETE FROM user WHERE id = ?1"),
   ]);
-  return chats.results.map(({ id }) => id);
+  return {
+    conversations: chats.results.map(({ id }) => id),
+    projects: folders.results.map(({ id }) => id),
+  };
 }

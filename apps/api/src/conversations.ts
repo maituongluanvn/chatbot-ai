@@ -1,4 +1,4 @@
-import { conversations, files, models, type schema } from "@chatbot-ai/db/schema";
+import { conversations, files, models, projects, type schema } from "@chatbot-ai/db/schema";
 import {
   type Conversation,
   type ConversationPage,
@@ -25,6 +25,7 @@ const toConversation = ({
   icon,
   modelId,
   agentId,
+  projectId,
   createdAt,
   updatedAt,
 }: Row): Conversation => ({
@@ -33,6 +34,7 @@ const toConversation = ({
   icon: ConversationSchema.shape.icon.parse(icon),
   modelId: modelId === DEFAULT_MODEL_ID ? null : modelId,
   agentId,
+  projectId,
   createdAt: createdAt.getTime(),
   updatedAt: updatedAt.getTime(),
 });
@@ -50,28 +52,58 @@ export async function isOwner(db: Db, userId: string, id: string): Promise<boole
   return row !== undefined;
 }
 
+/** A project of this user's that is not deleted or archived. */
+const isOpenProject = (db: Db, userId: string, projectId: string) =>
+  exists(
+    db
+      .select({ id: projects.id })
+      .from(projects)
+      .where(
+        and(
+          eq(projects.id, projectId),
+          eq(projects.userId, userId),
+          isNull(projects.deletedAt),
+          isNull(projects.archivedAt),
+        ),
+      ),
+  );
+
 /**
- * Null when the account was deleted while the request was on its way, or when the agent is not
- * this user's. Both are checked in the statement itself.
+ * Null when the account was deleted while the request was on its way, or when the agent or the
+ * project is not this user's. All are checked in the statement itself.
  */
 export async function createConversation(
   db: Db,
   userId: string,
-  agentId: string | null = null,
+  { agentId = null, projectId = null }: { agentId?: string | null; projectId?: string | null } = {},
 ): Promise<Conversation | null> {
   const id = crypto.randomUUID();
   const now = Date.now();
   const { meta } = await db.run(
-    sql`INSERT INTO conversations (id, user_id, agent_id, created_at, updated_at)
-        SELECT ${id}, ${userId}, ${agentId}, ${now}, ${now}
+    sql`INSERT INTO conversations (id, user_id, agent_id, project_id, created_at, updated_at)
+        SELECT ${id}, ${userId}, ${agentId}, ${projectId}, ${now}, ${now}
         WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})
           AND (${agentId} IS NULL OR EXISTS (
             SELECT 1 FROM agents
             WHERE id = ${agentId} AND user_id = ${userId}
+          ))
+          AND (${projectId} IS NULL OR EXISTS (
+            SELECT 1 FROM projects
+            WHERE id = ${projectId} AND user_id = ${userId}
+              AND deleted_at IS NULL AND archived_at IS NULL
           ))`,
   );
   return meta.changes > 0
-    ? { id, title: null, icon: null, modelId: null, agentId, createdAt: now, updatedAt: now }
+    ? {
+        id,
+        title: null,
+        icon: null,
+        modelId: null,
+        agentId,
+        projectId,
+        createdAt: now,
+        updatedAt: now,
+      }
     : null;
 }
 
@@ -81,7 +113,12 @@ const escapeLike = (text: string) => text.replace(/[\\%_]/g, "\\$&");
 export async function listConversations(
   db: Db,
   userId: string,
-  { q, cursor, limit }: { q?: string; cursor?: { updatedAt: number; id: string }; limit: number },
+  {
+    q,
+    projectId,
+    cursor,
+    limit,
+  }: { q?: string; projectId?: string; cursor?: { updatedAt: number; id: string }; limit: number },
 ): Promise<ConversationPage> {
   const before = cursor && new Date(cursor.updatedAt);
   const rows = await db
@@ -92,6 +129,7 @@ export async function listConversations(
         eq(conversations.userId, userId),
         isNull(conversations.deletedAt),
         q ? sql`${conversations.title} LIKE ${`%${escapeLike(q)}%`} ESCAPE '\\'` : undefined,
+        projectId ? eq(conversations.projectId, projectId) : undefined,
         before &&
           or(
             lt(conversations.updatedAt, before),
@@ -120,12 +158,15 @@ export async function getConversation(
   return row ? toConversation(row) : null;
 }
 
-/** Returns null when nothing changed: not this user's conversation, or not an enabled model. */
+/**
+ * Returns null when nothing changed: not this user's conversation, not an enabled model, or not
+ * an open project of this user's.
+ */
 export async function updateConversation(
   db: Db,
   userId: string,
   id: string,
-  { title, modelId }: UpdateConversation,
+  { title, modelId, projectId }: UpdateConversation,
 ): Promise<Conversation | null> {
   const isEnabled =
     typeof modelId === "string"
@@ -136,10 +177,12 @@ export async function updateConversation(
             .where(and(eq(models.id, modelId), eq(models.enabled, true))),
         )
       : undefined;
+  const isProject =
+    typeof projectId === "string" ? isOpenProject(db, userId, projectId) : undefined;
   const row = await db
     .update(conversations)
-    .set({ title, modelId })
-    .where(and(ownedBy(userId, id), isEnabled))
+    .set({ title, modelId, projectId })
+    .where(and(ownedBy(userId, id), isEnabled, isProject))
     .returning()
     .get();
   return row ? toConversation(row) : null;

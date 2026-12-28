@@ -230,6 +230,25 @@ for (const colorScheme of ["light", "dark"] as const) {
       await scan(page);
     });
 
+    test("projects pages", async ({ page }) => {
+      await page.goto("/projects");
+      await expect(page.getByText("You have no projects yet.")).toBeVisible();
+      await scan(page);
+      await page.getByRole("button", { name: "New project" }).click();
+      await scan(page);
+      const form = page.getByRole("dialog", { name: "New project" });
+      await form.getByLabel("Name").fill("Thesis");
+      await form.getByRole("button", { name: "Create" }).click();
+      await expect(page.getByRole("heading", { name: "Thesis" })).toBeVisible();
+      await scan(page);
+      for (const tab of ["Instructions", "Settings"]) {
+        await page.getByRole("tab", { name: tab }).click();
+        await scan(page);
+      }
+      await page.getByRole("button", { name: "Delete project" }).click();
+      await scan(page);
+    });
+
     test("admin pages", async ({ page }) => {
       await page.goto(`${adminUrl}/login`);
       await scan(page);

@@ -26,6 +26,8 @@ export const conversations = sqliteTable(
     modelId: text("model_id"),
     /** An agents.id of the same user. Null for a chat without one. */
     agentId: text("agent_id"),
+    /** A projects.id of the same user. Null for a chat outside any project. */
+    projectId: text("project_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
     /** Set while a delete is unfinished. The row goes once the agent's storage is clear. */
@@ -36,6 +38,29 @@ export const conversations = sqliteTable(
     index("idx_conversations_deleted")
       .on(table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
+    index("idx_conversations_project")
+      .on(table.projectId)
+      .where(sql`${table.projectId} IS NOT NULL`),
+  ],
+);
+
+/** Metadata only. A project's instructions and memory live in its ProjectStore Durable Object. */
+export const projects = sqliteTable(
+  "projects",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    usesMemory: integer("uses_memory", { mode: "boolean" }).notNull().default(true),
+    archivedAt: integer("archived_at", { mode: "timestamp_ms" }),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    /** Set while a delete is unfinished. The row goes once its Durable Object is clear. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("idx_projects_user").on(table.userId, table.updatedAt),
+    index("idx_projects_deleted").on(table.deletedAt).where(sql`${table.deletedAt} IS NOT NULL`),
   ],
 );
 
@@ -229,6 +254,7 @@ export const schema = {
   ...authSchema,
   conversations,
   agents,
+  projects,
   files,
   models,
   settings,

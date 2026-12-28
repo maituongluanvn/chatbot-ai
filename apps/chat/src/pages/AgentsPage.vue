@@ -40,7 +40,7 @@ const startChat = async (agent: Agent) => {
   busy.value = agent.id;
   failure.value = "";
   try {
-    await router.push(`/c/${await createChat(agent.id)}`);
+    await router.push(`/c/${await createChat({ agentId: agent.id })}`);
   } catch {
     failure.value = "agents.startFailed";
   } finally {

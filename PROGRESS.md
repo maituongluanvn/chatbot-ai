@@ -5,10 +5,10 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 
 ## Now
 
-- **Built:** M0 to M9, step 1 of #31 (languages, chat app) and step 1 of #37 (custom agents). GitHub issues are the
-  scope now.
-- **Next:** #31 step 2 (texts of server errors), #37 step 2 (templates, starters on the empty chat), then #38 and #34,
-  one step per pull request.
+- **Built:** M0 to M9, step 1 of #31 (languages, chat app), step 1 of #37 (custom agents, PR #54) and step 1 of #34
+  (projects, stacked on #54). GitHub issues are the scope now.
+- **Next:** #31 step 2 (texts of server errors), #37 step 2 (templates, starters on the empty chat), #34 step 2
+  (memory), #43, then #38, one step per pull request.
 - **Blocked:** #41 needs #37 and #38 finished, and the public launch.
 
 ## Open tasks
@@ -34,7 +34,7 @@ Other:
 ## Waiting for the owner
 
 - Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts`, above all terms and privacy (#31), and the agent
-  texts (#37), where "agent" is "trợ lý riêng".
+  and project texts (#37, #34), where "agent" is "trợ lý riêng" and "project" is "dự án".
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
@@ -48,6 +48,8 @@ Other:
 - Reload, reconnect and other tabs all ask the server for the running answer and replay it from its first chunk. Never
   append another tab's live chunks: that loses or repeats text.
 - `conversations.user_id` has no foreign key: a cascade would skip clearing the Durable Object.
+- A project's instructions live only in its `ProjectStore` Durable Object. `clear()` leaves a "cleared" mark that
+  refuses later writes; never remove it, or an edit racing a delete leaves text that nothing deletes.
 - Quotas: check and reserve in one `INSERT ... SELECT ... WHERE`, keyed `conversation:request`, before the message is
   saved. Never read a total and write after, not even in one `batch()`.
 - Admin rules are conditions in the SQL of the write, and the audit row depends on `changes()`.

@@ -52,7 +52,10 @@ window.addEventListener(
   { signal: listeners.signal },
 );
 
-const id = computed(() => (typeof route.params.id === "string" ? route.params.id : null));
+/** Only on a chat's page: a project's page has an ID of its own. */
+const id = computed(() =>
+  route.path.startsWith("/c/") && typeof route.params.id === "string" ? route.params.id : null,
+);
 watch(id, (value) => value && open(value), { immediate: true });
 
 const conversation = computed(() => (id.value ? find(id.value) : undefined));
@@ -60,7 +63,9 @@ const conversation = computed(() => (id.value ? find(id.value) : undefined));
 const agent = computed(() => agents.find(conversation.value?.agentId ?? null));
 const title = computed(() => {
   if (id.value) return titleOf(conversation.value);
-  return route.path === "/my-agents" ? t("agents.title") : t("layout.chat");
+  if (route.path === "/my-agents") return t("agents.title");
+  if (route.path.startsWith("/projects")) return t("projects.title");
+  return t("layout.chat");
 });
 </script>
 
