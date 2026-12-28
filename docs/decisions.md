@@ -33,6 +33,8 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-28: Agent templates are texts in the chat app's catalogs that only fill the new-agent form, so they come in
+  the user's language and the server checks the result like any agent. Duplicate is a plain create in the browser.
 - 2026-12-28: An archived project keeps its chats and refuses new ones (409). Moving a chat into another user's or an
   archived project is a 400 for the chat's owner, so it reveals nothing about the project.
 - 2026-12-28: The instructions of a turn are the admin's prompt, then the project's, then the agent's.

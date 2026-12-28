@@ -6,6 +6,7 @@ import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
 import { goToSignIn } from "../lib/auth";
+import { useAgents } from "../lib/use-agents";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
 import { useOnline } from "../lib/use-online";
@@ -27,7 +28,11 @@ const {
   regenerate,
   stop,
 } = useConversation(() => props.id);
-const { touch, applyTitle } = useConversations();
+const { touch, applyTitle, find } = useConversations();
+const agents = useAgents();
+void agents.ensure();
+/** Starters of the chat's agent, while it still exists. */
+const starters = computed(() => agents.find(find(props.id)?.agentId ?? null)?.starters ?? []);
 const isOnline = useOnline();
 const { load: loadModels } = useModels();
 
@@ -143,6 +148,23 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
             {{ t("home.heading") }}
           </h2>
           <p class="mt-2 text-ink-muted">{{ t("chat.hint") }}</p>
+          <ul
+            v-if="starters.length > 0"
+            :aria-label="t('agents.starterList')"
+            class="mt-6 flex flex-wrap justify-center gap-2"
+          >
+            <li v-for="starter in starters" :key="starter" class="max-w-full">
+              <Button
+                variant="secondary"
+                size="sm"
+                class="max-w-full text-left wrap-anywhere"
+                :disabled="!canSend"
+                @click="sent(send(starter))"
+              >
+                {{ starter }}
+              </Button>
+            </li>
+          </ul>
         </div>
 
         <MessageItem

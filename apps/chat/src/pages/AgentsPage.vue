@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
-import type { Agent, CreateAgent } from "@chatbot-ai/shared";
-import { Button, ConfirmDialog, LoadState } from "@chatbot-ai/ui/components";
+import { type Agent, type CreateAgent, MAX_AGENT_NAME_LENGTH } from "@chatbot-ai/shared";
+import { Button, Card, ConfirmDialog, LoadState } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import AgentDialog from "../components/AgentDialog.vue";
 import TopicIcon from "../components/TopicIcon.vue";
+import { AGENT_TEMPLATES, fromTemplate } from "../lib/agent-templates";
 import { useAgents } from "../lib/use-agents";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
@@ -21,8 +22,8 @@ onMounted(() => {
   void loadModels();
 });
 
-/** Null while closed. An agent of null makes a new one. */
-const editing = ref<{ agent: Agent | null } | null>(null);
+/** Null while closed. An agent of null makes a new one, from `initial` if given. */
+const editing = ref<{ agent: Agent | null; initial?: CreateAgent } | null>(null);
 const deleting = ref<Agent | null>(null);
 const busy = ref<string | null>(null);
 /** The key of the sentence for the change that failed. */
@@ -34,6 +35,31 @@ const modelOf = (agent: Agent) =>
 const save = (input: CreateAgent) => {
   const agent = editing.value?.agent;
   return agent ? update(agent.id, input) : create(input);
+};
+
+const templates = computed(() =>
+  AGENT_TEMPLATES.map((template) => ({ id: template.id, agent: fromTemplate(template, t) })),
+);
+
+/** A new agent with the same fields. A model that is no longer offered falls back to the default. */
+const duplicate = async (agent: Agent) => {
+  busy.value = agent.id;
+  failure.value = "";
+  try {
+    const isOffered = models.value.some(({ id }) => id === agent.modelId);
+    await create({
+      name: t("agents.copyName", { name: agent.name }).slice(0, MAX_AGENT_NAME_LENGTH),
+      icon: agent.icon,
+      description: agent.description,
+      instructions: agent.instructions,
+      starters: agent.starters,
+      modelId: isOffered ? agent.modelId : null,
+    });
+  } catch {
+    failure.value = "agents.duplicateFailed";
+  } finally {
+    busy.value = null;
+  }
 };
 
 const startChat = async (agent: Agent) => {
@@ -115,6 +141,15 @@ const loadStatus = computed(() => (status.value === "idle" ? "loading" : status.
               <Button
                 variant="ghost"
                 size="sm"
+                :disabled="busy !== null"
+                :aria-label="t('agents.duplicateNamed', { name: agent.name })"
+                @click="duplicate(agent)"
+              >
+                {{ t("agents.duplicate") }}
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
                 :aria-label="t('agents.deleteNamed', { name: agent.name })"
                 @click="failure = ''; deleting = agent"
               >
@@ -124,9 +159,41 @@ const loadStatus = computed(() => (status.value === "idle" ? "loading" : status.
           </li>
         </ul>
       </LoadState>
+
+      <section aria-labelledby="agent-templates" class="space-y-3">
+        <div>
+          <h2 id="agent-templates" class="font-medium text-ink">{{ t("agents.templates") }}</h2>
+          <p class="text-sm text-ink-muted">{{ t("agents.templatesHelp") }}</p>
+        </div>
+        <ul class="grid gap-3 sm:grid-cols-2">
+          <li v-for="template in templates" :key="template.id">
+            <Card class="flex h-full items-start gap-3 p-4">
+              <TopicIcon :topic="template.agent.icon" />
+              <div class="min-w-0 flex-1">
+                <h3 class="font-medium text-ink">{{ template.agent.name }}</h3>
+                <p class="text-sm text-ink-muted">{{ template.agent.description }}</p>
+              </div>
+              <Button
+                variant="secondary"
+                size="sm"
+                :aria-label="t('agents.useTemplateNamed', { name: template.agent.name })"
+                @click="editing = { agent: null, initial: template.agent }"
+              >
+                {{ t("agents.useTemplate") }}
+              </Button>
+            </Card>
+          </li>
+        </ul>
+      </section>
     </div>
 
-    <AgentDialog :open="editing !== null" :agent="editing?.agent ?? null" :save="save" @close="editing = null" />
+    <AgentDialog
+      :open="editing !== null"
+      :agent="editing?.agent ?? null"
+      :initial="editing?.initial ?? null"
+      :save="save"
+      @close="editing = null"
+    />
 
     <ConfirmDialog
       :open="deleting !== null"
