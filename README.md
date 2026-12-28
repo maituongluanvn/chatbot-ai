@@ -79,8 +79,8 @@ pnpm --filter api run set-admin-password
 ```
 
 `admin` is the built-in owner. Add other people on the Team page, with one of four roles: Owner, Admin, Support or
-Viewer. The site shows their password once, so copy it then. What each role can do is in
-[docs/milestones/M9.md](docs/milestones/M9.md).
+Viewer. The site shows their password once, so copy it then. What each role can do is `PERMISSIONS` in
+`packages/shared/src/admin.ts`.
 
 ### Connecting an AI Gateway
 
