@@ -1,4 +1,4 @@
-import { account, conversations, files, usageDaily, user } from "@chatbot-ai/db/schema";
+import { account, agents, conversations, files, usageDaily, user } from "@chatbot-ai/db/schema";
 import { getAgentByName } from "agents";
 import { and, asc, eq, isNull } from "drizzle-orm";
 import { log } from "./log";
@@ -10,7 +10,7 @@ import type { Env } from "./types";
  * a time while the browser downloads, so a long history does not fill the memory.
  */
 export async function exportAccount(db: Db, env: Env, userId: string): Promise<ReadableStream> {
-  const [[profile], accounts, uploads, usage, chats] = await db.batch([
+  const [[profile], accounts, uploads, usage, assistants, chats] = await db.batch([
     db
       .select({ name: user.name, email: user.email, image: user.image, createdAt: user.createdAt })
       .from(user)
@@ -41,8 +41,24 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
       .where(eq(usageDaily.userId, userId)),
     db
       .select({
+        id: agents.id,
+        name: agents.name,
+        icon: agents.icon,
+        description: agents.description,
+        instructions: agents.instructions,
+        starters: agents.starters,
+        modelId: agents.modelId,
+        createdAt: agents.createdAt,
+        updatedAt: agents.updatedAt,
+      })
+      .from(agents)
+      .where(and(eq(agents.userId, userId), isNull(agents.deletedAt)))
+      .orderBy(asc(agents.createdAt)),
+    db
+      .select({
         id: conversations.id,
         title: conversations.title,
+        agentId: conversations.agentId,
         createdAt: conversations.createdAt,
         updatedAt: conversations.updatedAt,
       })
@@ -56,6 +72,7 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
     signIn: accounts,
     files: uploads.map((file) => ({ ...file, path: `/api/files/${file.id}` })),
     usage,
+    agents: assistants,
   };
 
   const encoder = new TextEncoder();
@@ -136,6 +153,7 @@ export async function deleteAccount(
       DELETED_USER,
     ),
     run("DELETE FROM user_quotas WHERE user_id = ?1"),
+    run("DELETE FROM agents WHERE user_id = ?1"),
     run("DELETE FROM rate_limit WHERE substr(key, instr(key, ':') + 1) = ?1"),
     run("DELETE FROM session WHERE user_id = ?1"),
     run("DELETE FROM account WHERE user_id = ?1"),

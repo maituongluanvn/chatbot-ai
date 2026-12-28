@@ -21,6 +21,12 @@ const upload = async (userId: string, id: string) => {
   return (await response.json<{ id: string }>()).id;
 };
 
+const addAgent = (userId: string, instructions: string) =>
+  request("/api/agents", userId, {
+    method: "POST",
+    body: JSON.stringify({ name: "Helper", instructions }),
+  });
+
 const talk = async (userId: string, text: string) => {
   const id = await createConversation(userId);
   const tab = await openTab(id, userId);
@@ -67,7 +73,9 @@ describe("the export", () => {
   it("holds the user's own messages, files and usage, and nobody else's", async () => {
     const ids = [await talk("exporter", "my first"), await talk("exporter", "my second")];
     await upload("exporter", ids[0]);
+    await addAgent("exporter", "Talk like me");
     await talk("neighbour", "not yours");
+    await addAgent("neighbour", "not yours either");
 
     const response = await request("/api/account/export", "exporter");
     expect(response.headers.get("Content-Disposition")).toContain("attachment");
@@ -78,6 +86,7 @@ describe("the export", () => {
     expect(data.profile.email).toBe("exporter@example.test");
     expect(data.files).toMatchObject([{ name: "note.txt", conversationId: ids[0] }]);
     expect(data.usage[0].messages).toBe(2);
+    expect(data.agents).toMatchObject([{ name: "Helper", instructions: "Talk like me" }]);
     expect(data.conversations.map((chat: { id: string }) => chat.id).sort()).toEqual(ids.sort());
     const spoken = JSON.stringify(data.conversations);
     for (const words of ["my first", "my second", "Mock response to: my first"]) {
@@ -100,6 +109,7 @@ describe("deleting an account", () => {
   it("removes the user, chats, messages, files and usage links, but no one else's", async () => {
     const id = await talk("leaver", "forget me");
     const fileId = await upload("leaver", id);
+    expect((await addAgent("leaver", "forget my agent")).status).toBe(201);
     const other = await talk("stayer", "keep me");
     await env.DB.prepare("INSERT INTO user_quotas VALUES ('leaver', 50, NULL)").run();
     const { results: before } = await env.DB.prepare(

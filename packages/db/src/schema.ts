@@ -24,6 +24,8 @@ export const conversations = sqliteTable(
     icon: text("icon"),
     /** A models.id. Null follows the default model. Rows from before M2 say "default" instead. */
     modelId: text("model_id"),
+    /** An agents.id of the same user. Null for a chat without one. */
+    agentId: text("agent_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
     /** Set while a delete is unfinished. The row goes once the agent's storage is clear. */
@@ -35,6 +37,31 @@ export const conversations = sqliteTable(
       .on(table.deletedAt)
       .where(sql`${table.deletedAt} IS NOT NULL`),
   ],
+);
+
+/**
+ * Assistants that users make. The instructions are the user's settings, not message text. A
+ * deleted agent keeps only its name and icon, for the chats it answered in.
+ */
+export const agents = sqliteTable(
+  "agents",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    /** A topic name from the shared list. */
+    icon: text("icon"),
+    description: text("description").notNull().default(""),
+    instructions: text("instructions").notNull().default(""),
+    /** A JSON array of strings. */
+    starters: text("starters", { mode: "json" }).$type<string[]>().notNull().default([]),
+    /** A models.id. Null follows the default model. */
+    modelId: text("model_id"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [index("idx_agents_user").on(table.userId, table.updatedAt)],
 );
 
 /** Files that users attach. The bytes are in R2. */
@@ -202,6 +229,7 @@ export const userQuotas = sqliteTable("user_quotas", {
 export const schema = {
   ...authSchema,
   conversations,
+  agents,
   files,
   models,
   settings,

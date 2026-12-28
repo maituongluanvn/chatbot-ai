@@ -19,11 +19,20 @@ type Row = typeof conversations.$inferSelect;
 const RETRY_AFTER_MS = 60_000;
 const RETRY_BATCH = 50;
 
-const toConversation = ({ id, title, icon, modelId, createdAt, updatedAt }: Row): Conversation => ({
+const toConversation = ({
+  id,
+  title,
+  icon,
+  modelId,
+  agentId,
+  createdAt,
+  updatedAt,
+}: Row): Conversation => ({
   id,
   title,
   icon: ConversationSchema.shape.icon.parse(icon),
   modelId: modelId === DEFAULT_MODEL_ID ? null : modelId,
+  agentId,
   createdAt: createdAt.getTime(),
   updatedAt: updatedAt.getTime(),
 });
@@ -41,17 +50,28 @@ export async function isOwner(db: Db, userId: string, id: string): Promise<boole
   return row !== undefined;
 }
 
-/** Null when the account was deleted while the request was on its way. */
-export async function createConversation(db: Db, userId: string): Promise<Conversation | null> {
+/**
+ * Null when the account was deleted while the request was on its way, or when the agent is not
+ * this user's. Both are checked in the statement itself.
+ */
+export async function createConversation(
+  db: Db,
+  userId: string,
+  agentId: string | null = null,
+): Promise<Conversation | null> {
   const id = crypto.randomUUID();
   const now = Date.now();
   const { meta } = await db.run(
-    sql`INSERT INTO conversations (id, user_id, created_at, updated_at)
-        SELECT ${id}, ${userId}, ${now}, ${now}
-        WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})`,
+    sql`INSERT INTO conversations (id, user_id, agent_id, created_at, updated_at)
+        SELECT ${id}, ${userId}, ${agentId}, ${now}, ${now}
+        WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})
+          AND (${agentId} IS NULL OR EXISTS (
+            SELECT 1 FROM agents
+            WHERE id = ${agentId} AND user_id = ${userId} AND deleted_at IS NULL
+          ))`,
   );
   return meta.changes > 0
-    ? { id, title: null, icon: null, modelId: null, createdAt: now, updatedAt: now }
+    ? { id, title: null, icon: null, modelId: null, agentId, createdAt: now, updatedAt: now }
     : null;
 }
 

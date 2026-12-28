@@ -11,6 +11,7 @@ import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
 import type { Connection } from "agents";
 import { streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
+import { agentOf } from "./agents";
 import { sendAlert } from "./alerts";
 import { readClientFrame, toRequestFrame } from "./client-frames";
 import { loadConnection } from "./connection";
@@ -74,6 +75,26 @@ const MAY_ANSWER = `id = ?2 AND deleted_at IS NULL AND EXISTS (
   SELECT 1 FROM session WHERE session.user_id = conversations.user_id AND expires_at > ?1
 )`;
 
+/** What a conversation's agent adds to a turn. */
+interface Setup {
+  /** The conversation's own model, else its agent's. Null follows the default. */
+  modelId: string | null;
+  /** The agent's, which come after the admin's prompt. */
+  instructions?: string;
+}
+
+/** The chat's own model wins over its agent's, and a deleted agent adds nothing. */
+async function setupOf(env: Env, conversationId: string, modelId: string | null): Promise<Setup> {
+  const agent = await agentOf(env, conversationId);
+  return {
+    modelId: modelId ?? agent?.modelId ?? null,
+    instructions: agent?.instructions || undefined,
+  };
+}
+
+const tokensOf = (text: string) =>
+  Math.ceil(new TextEncoder().encode(text).length / BYTES_PER_TOKEN);
+
 /** One answer, from the moment its message is accepted. */
 interface Turn {
   startedAt: number;
@@ -100,12 +121,12 @@ function budgetOf({ model, fallbacks }: ResolvedModel) {
   return { candidates, input, output, documents: Math.floor(input / 2) };
 }
 
-function estimate(messages: ChatMessage[], resolved: ResolvedModel): Tokens {
+function estimate(messages: ChatMessage[], resolved: ResolvedModel, setup: Setup): Tokens {
   const budget = budgetOf(resolved);
   const files = filesOf(messages);
   const images = files.filter(({ mime }) => isImage(mime)).length;
   const input =
-    Math.ceil(bytesOf([resolved.systemPrompt, messages]) / BYTES_PER_TOKEN) +
+    Math.ceil(bytesOf([resolved.systemPrompt, setup.instructions, messages]) / BYTES_PER_TOKEN) +
     images * IMAGE_TOKENS +
     (files.length > images ? budget.documents : 0);
   return { input: Math.min(budget.input, input), output: budget.output };
@@ -183,14 +204,16 @@ export class ChatAgent extends AIChatAgent<Env> {
   /** Chooses the model for these messages and reserves what the answer may use. */
   private async reserve(
     requestId: string,
-    pinnedModelId: string | null,
+    setup: Setup,
     messages: ChatMessage[],
     connection?: Connection<{ requestId?: string }>,
   ): Promise<Turn> {
-    const resolved = await resolveModel(this.db, pinnedModelId, { hasImages: hasImage(messages) });
+    const resolved = await resolveModel(this.db, setup.modelId, {
+      hasImages: hasImage(messages),
+    });
     if (resolved.imageProblem) throw new TurnRefusedError(resolved.imageProblem);
     const { candidates } = budgetOf(resolved);
-    const tokens = estimate(messages, resolved);
+    const tokens = estimate(messages, resolved, setup);
     const result = await reserveUsage(
       this.env,
       {
@@ -245,10 +268,10 @@ export class ChatAgent extends AIChatAgent<Env> {
     if (!conversation) throw new TurnRefusedError(NOT_ALLOWED);
     if (!(await maySend(this.env, conversation.user_id))) throw new TurnRefusedError(TOO_FAST);
     await this.waitForTurn();
+    const setup = await setupOf(this.env, this.name, conversation.model_id);
 
     // Reserved before anything is saved or removed, so a refused message changes nothing.
-    const reserve = (kept: ChatMessage[]) =>
-      this.reserve(requestId, conversation.model_id, kept, connection);
+    const reserve = (kept: ChatMessage[]) => this.reserve(requestId, setup, kept, connection);
     const release = async () => {
       this.turns.delete(requestId);
       await releaseUsage(this.env, this.usageKey(requestId));
@@ -403,14 +426,14 @@ export class ChatAgent extends AIChatAgent<Env> {
         .bind(startedAt, this.name)
         .first<{ model_id: string | null }>();
       if (!conversation) throw new TurnRefusedError(NOT_ALLOWED);
+      // Also read on every turn, so that an edit of the agent applies to the next message.
+      const setup = await setupOf(this.env, this.name, conversation.model_id);
 
       const messages = this.messages as ChatMessage[];
       // Only a turn that the framework repeats after a restart has none.
-      const turn =
-        this.turns.get(requestId) ??
-        (await this.reserve(requestId, conversation.model_id, messages));
+      const turn = this.turns.get(requestId) ?? (await this.reserve(requestId, setup, messages));
 
-      const resolved = await resolveModel(db, conversation.model_id, {
+      const resolved = await resolveModel(db, setup.modelId, {
         hasImages: hasImage(messages),
       });
       const { model, fallbacks, unavailableModel, systemPrompt, imageProblem } = resolved;
@@ -429,13 +452,21 @@ export class ChatAgent extends AIChatAgent<Env> {
       );
       const cutFiles = input.cutFiles.length > 0 ? input.cutFiles : undefined;
 
+      // The admin's prompt first, then the agent's instructions.
+      const instructions = [
+        systemPrompt,
+        setup.instructions,
+        input.hasDocuments && FILE_INSTRUCTIONS,
+      ]
+        .filter(Boolean)
+        .join("\n\n");
+
       let answeredBy = languageModel.modelId;
       const result = streamText({
         model: languageModel,
-        instructions:
-          [systemPrompt, input.hasDocuments && FILE_INSTRUCTIONS].filter(Boolean).join("\n\n") ||
-          undefined,
-        messages: trimContext(input.messages, budget.input),
+        instructions: instructions || undefined,
+        // The instructions count toward the input budget too.
+        messages: trimContext(input.messages, Math.max(1, budget.input - tokensOf(instructions))),
         abortSignal: options?.abortSignal,
         // Without a limit, Workers AI cuts an answer off after 256 tokens, reasoning included.
         maxOutputTokens: budget.output,
