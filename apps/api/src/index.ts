@@ -57,6 +57,7 @@ import { clearOldRates, mayCreate, mayExport, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
 import { cleanUsage, usageLimits } from "./usage";
+import { getUserUsage } from "./user-usage";
 
 export { AdminApi } from "./admin-api";
 export { ChatAgent } from "./chat-agent";
@@ -226,6 +227,12 @@ app.delete("/api/account", async (c) => {
     ]),
   );
   return c.body(null, 204);
+});
+
+// Only the caller's own usage: the user ID comes from the session, never from the request.
+app.get("/api/usage", requireUser, async (c) => {
+  c.header("Cache-Control", "no-store");
+  return c.json(await getUserUsage(c.env, c.var.db, c.var.userId));
 });
 
 app.use("/api/conversations/*", requireUser);

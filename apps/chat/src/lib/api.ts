@@ -24,6 +24,8 @@ import {
   type UpdateAgent,
   type UpdateConversation,
   type UpdateProject,
+  type UserUsage,
+  UserUsageSchema,
 } from "@chatbot-ai/shared";
 import { goToSignIn } from "./auth";
 
@@ -57,6 +59,11 @@ export async function fetchConversations(
 
 export async function fetchConversation(id: string): Promise<Conversation> {
   return ConversationSchema.parse(await read(await call(`/conversations/${id}`)));
+}
+
+/** The signed-in user's own usage. */
+export async function fetchUsage(): Promise<UserUsage> {
+  return UserUsageSchema.parse(await read(await call("/usage")));
 }
 
 export async function fetchSignInOptions(): Promise<SignInOptions> {

@@ -6,8 +6,8 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages, chat app), #37 (custom agents, with templates, duplicate and
-  starters), step 1 of #34 (projects), #57, #59 and #61 (guest chat, 20 messages; sign-in hidden on the deployed Worker). #63 makes it public at `chatbot.mailuan.app`. GitHub issues are the scope now.
-- **Next:** #31 step 2 (texts of server errors), #34 step 2 (memory), #43, then #38, one step per pull request.
+  starters), step 1 of #34 (projects), #57, #59 and #61 (guest chat, 20 messages; sign-in hidden on the deployed Worker). #63 makes it public at `chatbot.mailuan.app`. Step 1 of #43 (the usage page) is in review. GitHub issues are the scope now.
+- **Next:** #31 step 2 (texts of server errors), #34 step 2 (memory), #43 step 2 (Auto), then #38, one step per pull request.
 - **Blocked:** #41 needs #38 finished, and the public launch.
 
 ## Open tasks
@@ -22,12 +22,12 @@ Passed locally with the mock model, not yet seen on the deployed site:
   `explainProbe` in `connection.ts` names the right value (codes 2001 and 7003 are not in a doc).
 - One person of each admin role signs in and sees only their pages.
 - Titles, edits and reasoning from a real model. The mock wrote all of them so far.
-- A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried. Guests
-  reach the deployed site only after Access is removed, `IS_PUBLIC` is `true` and master is deployed.
+- A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
 
 Other:
 - Only gpt-oss-120b has answered chats. Gemma passed its test but is not enabled, and no image model is. DeepSeek and
-  GLM need the Workers Paid plan or AI Gateway credits.
+  GLM need the Workers Paid plan or AI Gateway credits, so Auto (#43 step 2) has nothing to route between yet. The usage
+  page has only added up mock answers.
 - Production was deployed from a local machine. The GitHub deploy workflow has not been tried.
 - On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
 - "a chat with 200 messages scrolls" fails on a Mac with a p90 frame near 117 ms, on master too. Not checked in CI yet.
