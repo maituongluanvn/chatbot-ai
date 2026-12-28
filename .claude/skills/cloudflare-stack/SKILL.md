@@ -23,6 +23,8 @@ something here does not match what you see, then correct this file.
 - The Workers Free plan refuses some models with 403 and code 5035. `createAI` reports only `code: "auth"`; the number
   is in `error.data.internalCode` (agents 0.38).
 - Without `maxOutputTokens`, Workers AI stops an answer at 256 tokens, reasoning included, with finish reason `length`.
+- `generateText` with `instructions` gives the mock's `doGenerate` a `prompt` as a list of messages, not a string.
+  Stringify it before matching, or a mock that looks for its own instructions never finds them.
 - GLM-5.3 and Qwen 3.8 use their highest reasoning effort by default. Set it explicitly.
 
 ## Agents and Durable Objects
@@ -37,6 +39,8 @@ something here does not match what you see, then correct this file.
   a client replace or clear the transcript, so `client-frames.ts` allows only the frames this app uses.
 - A SQLite row in a Durable Object holds up to 8 MB (agents 0.38), and longer messages are
   split across rows. Still store file IDs, never file content (rule 7).
+- A Durable Object method is async through its stub even when the class returns a plain value, so always `await`
+  it: `if (!store.addMemories(items))` is never true. The type error only shows when the result is compared.
 - `agents/chat` and the `MessageType` enum import Node modules. In browser code, import
   only their types, as `chat-session.ts` does.
 

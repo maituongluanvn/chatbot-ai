@@ -10,9 +10,10 @@ defineProps<{ message: string }>();
   >
     <p
       v-if="message"
-      class="rounded-card border border-hairline bg-action px-4 py-2.5 text-sm text-on-action"
+      class="pointer-events-auto flex items-center gap-3 rounded-card border border-hairline bg-action px-4 py-2.5 text-sm text-on-action"
     >
-      {{ message }}
+      <span>{{ message }}</span>
+      <slot />
     </p>
   </div>
 </template>

@@ -1,6 +1,7 @@
 import { conversations, projects } from "@chatbot-ai/db/schema";
 import {
   MAX_PROJECTS,
+  type Memory,
   type Project,
   type ProjectDetail,
   type UpdateProject,
@@ -97,7 +98,7 @@ export async function updateProject(
   env: Env,
   userId: string,
   id: string,
-  { name, archived, instructions }: UpdateProject,
+  { name, archived, instructions, usesMemory }: UpdateProject,
 ): Promise<ProjectDetail | null> {
   // Archiving again keeps the first time.
   const archivedAt =
@@ -108,7 +109,7 @@ export async function updateProject(
         : null;
   const row = await db
     .update(projects)
-    .set({ name, archivedAt, updatedAt: new Date() })
+    .set({ name, archivedAt, usesMemory, updatedAt: new Date() })
     .where(ownedBy(userId, id))
     .returning()
     .get();
@@ -118,6 +119,45 @@ export async function updateProject(
   // project. The project is gone for the user then.
   if (instructions !== undefined && !(await store.setInstructions(instructions))) return null;
   return { ...toProject(row), instructions: await store.getInstructions() };
+}
+
+/** The project's memories, newest first. Null when it is not this user's. */
+export async function listProjectMemories(
+  db: Db,
+  env: Env,
+  userId: string,
+  id: string,
+): Promise<Memory[] | null> {
+  if ((await projectState(db, userId, id)) === "missing") return null;
+  return storeOf(env, id).listMemories();
+}
+
+/** Null when the project is not this user's, or the memory is gone. */
+export async function updateProjectMemory(
+  db: Db,
+  env: Env,
+  userId: string,
+  id: string,
+  memoryId: string,
+  text: string,
+): Promise<Memory | null> {
+  if ((await projectState(db, userId, id)) === "missing") return null;
+  const store = storeOf(env, id);
+  // "cleared" says that a delete got there first, so the project is gone for the user.
+  if ((await store.updateMemory(memoryId, text)) !== "saved") return null;
+  return (await store.listMemories()).find((memory) => memory.id === memoryId) ?? null;
+}
+
+/** True when there was one to remove. False also when the project is not this user's. */
+export async function deleteProjectMemory(
+  db: Db,
+  env: Env,
+  userId: string,
+  id: string,
+  memoryId: string,
+): Promise<boolean> {
+  if ((await projectState(db, userId, id)) === "missing") return false;
+  return storeOf(env, id).deleteMemory(memoryId);
 }
 
 /**

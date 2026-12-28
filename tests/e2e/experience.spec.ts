@@ -241,7 +241,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await form.getByRole("button", { name: "Create" }).click();
       await expect(page.getByRole("heading", { name: "Thesis" })).toBeVisible();
       await scan(page);
-      for (const tab of ["Instructions", "Settings"]) {
+      for (const tab of ["Instructions", "Memory", "Settings"]) {
         await page.getByRole("tab", { name: tab }).click();
         await scan(page);
       }

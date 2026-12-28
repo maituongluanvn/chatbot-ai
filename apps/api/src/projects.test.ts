@@ -218,7 +218,7 @@ describe("the owner", () => {
       expect((await request("/api/projects", "strict", json("POST", body))).status).toBe(400);
     }
     const project = await addProject("strict");
-    for (const body of [{}, { instructions: "x".repeat(8001) }, { usesMemory: false }]) {
+    for (const body of [{}, { instructions: "x".repeat(8001) }, { usesMemory: "yes" }]) {
       const response = await request(`/api/projects/${project.id}`, "strict", json("PATCH", body));
       expect(response.status).toBe(400);
     }

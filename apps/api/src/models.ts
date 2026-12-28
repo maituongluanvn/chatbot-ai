@@ -49,9 +49,17 @@ export const getMockModel = (providerModelId: string): LanguageModelV4 => ({
   provider: "mock",
   modelId: `mock:${providerModelId}`,
   supportedUrls: {},
-  async doGenerate() {
+  async doGenerate(options) {
+    // The mock names conversations, and saves one fact for a project. The prompt arrives as a
+    // list of messages, so look at all of it.
+    const prompt = JSON.stringify(options.prompt ?? "");
+    const text = /write a title/i.test(prompt)
+      ? "Mock title"
+      : /list the facts/i.test(prompt)
+        ? "Mock fact from the chat."
+        : "NONE";
     return {
-      content: [{ type: "text", text: "Mock title" }],
+      content: [{ type: "text", text }],
       finishReason,
       usage: mockUsage,
       warnings: [],

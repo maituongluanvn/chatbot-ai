@@ -12,6 +12,9 @@ import {
   type FileInfo,
   FileInfoSchema,
   type FileLimits,
+  type Memory,
+  MemoryListSchema,
+  MemorySchema,
   type ModelOption,
   ModelOptionsSchema,
   type Project,
@@ -216,5 +219,24 @@ export async function patchProject(id: string, change: UpdateProject): Promise<P
 export async function deleteProject(id: string, chats: "move-out" | "delete"): Promise<void> {
   const response = await call(`/projects/${id}?chats=${chats}`, { method: "DELETE" });
   // Another tab may have deleted it already.
+  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+}
+
+export async function fetchMemories(id: string): Promise<Memory[]> {
+  return MemoryListSchema.parse(await read(await call(`/projects/${id}/memories`))).memories;
+}
+
+/** Throws a LocalError, which can say why the server refused. */
+export async function patchMemory(id: string, memoryId: string, text: string): Promise<Memory> {
+  const init = { method: "PATCH", body: JSON.stringify({ text }) };
+  const response = await expectOk(
+    await call(`/projects/${id}/memories/${memoryId}`, init).catch(offline),
+  );
+  return MemorySchema.parse(await response.json());
+}
+
+export async function deleteMemory(id: string, memoryId: string): Promise<void> {
+  const response = await call(`/projects/${id}/memories/${memoryId}`, { method: "DELETE" });
+  // Another tab may have removed it already.
   if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
 }

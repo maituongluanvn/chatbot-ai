@@ -13,6 +13,7 @@ import {
   type SignInOptions,
   UpdateAgentSchema,
   UpdateConversationSchema,
+  UpdateMemorySchema,
   UpdateProjectSchema,
   UploadQuerySchema,
 } from "@chatbot-ai/shared/schemas";
@@ -45,13 +46,16 @@ import { log } from "./log";
 import {
   clearProjects,
   createProject,
+  deleteProjectMemory,
   finishProjectDelete,
   getProject,
+  listProjectMemories,
   listProjects,
   markProjectDeleted,
   projectState,
   retryProjectDeletes,
   updateProject,
+  updateProjectMemory,
 } from "./projects";
 import { clearOldRates, mayCreate, mayExport, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
@@ -402,6 +406,37 @@ app.patch("/api/projects/:id", async (c) => {
   if (!body.success) return invalid(c);
   const project = await updateProject(c.var.db, c.env, c.var.userId, c.req.param("id"), body.data);
   return project ? c.json(project) : notFound(c);
+});
+
+// The owner is checked in D1 before the project's store is asked anything.
+app.get("/api/projects/:id/memories", async (c) => {
+  const memories = await listProjectMemories(c.var.db, c.env, c.var.userId, c.req.param("id"));
+  return memories ? c.json({ memories }) : notFound(c);
+});
+
+app.patch("/api/projects/:id/memories/:memoryId", async (c) => {
+  const body = UpdateMemorySchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const memory = await updateProjectMemory(
+    c.var.db,
+    c.env,
+    c.var.userId,
+    c.req.param("id"),
+    c.req.param("memoryId"),
+    body.data.text,
+  );
+  return memory ? c.json(memory) : notFound(c);
+});
+
+app.delete("/api/projects/:id/memories/:memoryId", async (c) => {
+  const removed = await deleteProjectMemory(
+    c.var.db,
+    c.env,
+    c.var.userId,
+    c.req.param("id"),
+    c.req.param("memoryId"),
+  );
+  return removed ? c.body(null, 204) : notFound(c);
 });
 
 app.delete("/api/projects/:id", async (c) => {

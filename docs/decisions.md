@@ -52,6 +52,9 @@ unless forgetting it would break something in many kinds of task.
 - 2026-12-28: An archived project keeps its chats and refuses new ones (409). Moving a chat into another user's or an
   archived project is a 400 for the chat's owner, so it reveals nothing about the project.
 - 2026-12-28: The instructions of a turn are the admin's prompt, then the project's, then the agent's.
+- 2026-12-28: Project memory (#34) is written after a completed answer by the title model, as at most five facts of
+  500 characters, 200 per project; the oldest goes when it is full. It is sent as context labelled as notes, within
+  2,000 tokens. Off means no call and nothing sent. Its call is `kind = 'memory'` in `usage_events`, not a message.
 
 - 2026-12-28: An agent's instructions are in D1 (`agents`): they are the user's settings, not message text, so rule 1
   does not apply. Deleting one removes its row, and its chats go on without its instructions and model. Project

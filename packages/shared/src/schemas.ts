@@ -156,6 +156,8 @@ export const UpdateProjectSchema = z
     archived: z.boolean().optional(),
     /** Every chat of the project gets these, with every model. */
     instructions: z.string().trim().max(MAX_PROJECT_INSTRUCTIONS_LENGTH).optional(),
+    /** Off saves nothing after an answer, and sends nothing to the model. */
+    usesMemory: z.boolean().optional(),
   })
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined));
@@ -185,6 +187,29 @@ export const ProjectDetailSchema = ProjectSchema.extend({ instructions: z.string
 export type ProjectDetail = z.infer<typeof ProjectDetailSchema>;
 
 export const ProjectListSchema = z.object({ projects: z.array(ProjectSchema) });
+
+/** At most this many memories for one project. The oldest goes first when it is full. */
+export const MAX_MEMORIES = 200;
+export const MAX_MEMORY_LENGTH = 500;
+
+/** A fact that a project remembers. Its text lives in the project's own store, never in D1. */
+export const MemorySchema = z.object({
+  id: z.uuid(),
+  text: z.string(),
+  /** The chat that it was saved from, when one said it. */
+  sourceConversationId: z.string().nullable(),
+  createdAt: z.number(),
+});
+
+export type Memory = z.infer<typeof MemorySchema>;
+
+export const MemoryListSchema = z.object({ memories: z.array(MemorySchema) });
+
+export const UpdateMemorySchema = z
+  .object({ text: z.string().trim().min(1).max(MAX_MEMORY_LENGTH) })
+  .strict();
+
+export type UpdateMemory = z.infer<typeof UpdateMemorySchema>;
 
 /** Finished answers and titles. Cost is an estimate from the prices of the models. */
 const UsageSumsSchema = z.object({
@@ -351,6 +376,14 @@ export const TitleFrameSchema = z.object({
   type: z.literal(TITLE_FRAME),
   title: z.string(),
   icon: TopicSchema,
+});
+
+/** Sent to every open tab after the server has saved facts from an answer. Undo deletes them. */
+export const MEMORY_FRAME = "chatbot_memory";
+export const MemoryFrameSchema = z.object({
+  type: z.literal(MEMORY_FRAME),
+  projectId: z.uuid(),
+  memories: z.array(MemorySchema.pick({ id: true, text: true })),
 });
 
 /** Saved with each assistant message. */
