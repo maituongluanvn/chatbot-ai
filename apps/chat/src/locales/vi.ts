@@ -29,7 +29,11 @@ export const vi: Messages = {
     signOutFailed: "Không đăng xuất được. Vui lòng thử lại.",
     keepsGuestChats:
       "Các cuộc trò chuyện bạn đã bắt đầu với tư cách khách sẽ được chuyển vào tài khoản của bạn.",
-    asGuest: "Trò chuyện mà không cần tài khoản",
+    asGuest: "Tiếp tục với tư cách khách",
+    or: "hoặc",
+    guestHelp: "Tối đa {count} tin nhắn khi không có tài khoản.",
+    guestOff: "Hiện chưa thể trò chuyện với tư cách khách. Vui lòng đăng nhập.",
+    guestTooMany: "Hôm nay có quá nhiều khách từ mạng của bạn. Vui lòng đăng nhập.",
     backAsGuest: "Quay lại cuộc trò chuyện",
   },
   account: {

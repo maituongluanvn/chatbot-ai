@@ -23,6 +23,14 @@ const send = async (page: Page, text: string) => {
   await page.getByRole("button", { name: "Send" }).click();
 };
 
+/** What a visitor does on the sign-in page, where they land. */
+const continueAsGuest = async (page: Page) => {
+  await page.goto("/");
+  await expect(page).toHaveURL("/sign-in");
+  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await expect(page).toHaveURL("/");
+};
+
 test.describe.configure({ mode: "serial" });
 
 test.afterAll(async ({ browser }) => {
@@ -31,8 +39,11 @@ test.afterAll(async ({ browser }) => {
   await page.close();
 });
 
-test("a visitor chats at once as a guest, with only what a guest can use", async ({ page }) => {
+test("a visitor chooses to chat as a guest, with only what a guest can use", async ({ page }) => {
   await page.goto("/");
+  await expect(page).toHaveURL("/sign-in");
+  await expect(page.getByText("Up to 20 messages without an account.")).toBeVisible();
+  await page.getByRole("button", { name: "Continue as guest" }).click();
   await expect(page).toHaveURL("/");
   await expect(sidebar(page).getByText(/You are chatting as a guest/)).toBeVisible();
   await expect(sidebar(page).getByRole("link", { name: "Agents" })).toBeHidden();
@@ -50,6 +61,7 @@ test("a visitor chats at once as a guest, with only what a guest can use", async
   await expect(
     page.getByText("The chats you started as a guest move into your account."),
   ).toBeVisible();
+  await expect(page.getByRole("button", { name: "Continue as guest" })).toBeHidden();
   await page.getByRole("link", { name: "Back to the chat" }).click();
   await expect(page).toHaveURL("/");
   await expect(sidebar(page).getByRole("list").getByRole("link")).toHaveCount(1);
@@ -59,7 +71,7 @@ test("a guest who used all their messages is asked to sign in, and keeps the cha
   page,
 }) => {
   await setGuestMessages(page, 1);
-  await page.goto("/");
+  await continueAsGuest(page);
   await page.getByRole("button", { name: "Start New Chat" }).click();
   await send(page, "First");
   await expect(page.getByText("Mock response to: First")).toBeVisible();
@@ -75,15 +87,25 @@ test("a guest who used all their messages is asked to sign in, and keeps the cha
   await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
 });
 
-// The server's side is in guests.test.ts. Turning guests off here would reach other files' tests.
-test("no guest starts while an admin has turned guests off", async ({ page }) => {
-  await page.route("**/api/auth/sign-in/anonymous", (route) =>
-    route.fulfill({ status: 404, json: { error: "Not found" } }),
-  );
+// The server's side is in guests.test.ts. Changing it here would reach other files' tests.
+test("there is no guest button while an admin has turned guests off", async ({ page }) => {
   await page.route("**/api/sign-in-options", (route) =>
     route.fulfill({ json: { allowsSignUps: false, turnstileSiteKey: null, guestMessages: 0 } }),
   );
   await page.goto("/");
   await expect(page).toHaveURL("/sign-in");
-  await expect(page.getByRole("link", { name: "Chat without an account" })).toBeHidden();
+  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeEnabled();
+  await expect(page.getByRole("button", { name: "Continue as guest" })).toBeHidden();
+});
+
+test("a refused guest start says why, and stays on the sign-in page", async ({ page }) => {
+  await page.route("**/api/auth/sign-in/anonymous", (route) =>
+    route.fulfill({ status: 429, json: { error: "Too many" } }),
+  );
+  await page.goto("/c/00000000-0000-4000-8000-000000000000");
+  await page.getByRole("button", { name: "Continue as guest" }).click();
+  await expect(page.getByRole("alert")).toHaveText(
+    "Too many guests from your network today. Please sign in.",
+  );
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
