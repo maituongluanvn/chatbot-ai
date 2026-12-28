@@ -5,9 +5,11 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 
 ## Now
 
-- **Built:** M0 to M9 and step 1 of #31 (languages, chat app) are merged. GitHub issues are the scope now.
-- **Next:** #31 step 2 (texts of server errors), then #38 and #34, one step per pull request.
-- **Blocked:** #41 needs #37, which is not Ready.
+- **Built:** M0 to M9, step 1 of #31 (languages, chat app) and step 1 of #37 (custom agents). GitHub issues are the
+  scope now.
+- **Next:** #31 step 2 (texts of server errors), #37 step 2 (templates, starters on the empty chat), then #38 and #34,
+  one step per pull request.
+- **Blocked:** #41 needs #37 and #38 finished, and the public launch.
 
 ## Open tasks
 
@@ -27,10 +29,12 @@ Other:
   GLM need the Workers Paid plan or AI Gateway credits.
 - Production was deployed from a local machine. The GitHub deploy workflow has not been tried.
 - On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
+- "a chat with 200 messages scrolls" fails on a Mac with a p90 frame near 117 ms, on master too. Not checked in CI yet.
 
 ## Waiting for the owner
 
-- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts`, above all terms and privacy (#31).
+- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts`, above all terms and privacy (#31), and the agent
+  texts (#37), where "agent" is "trợ lý riêng".
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
