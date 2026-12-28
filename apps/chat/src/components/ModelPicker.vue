@@ -8,7 +8,8 @@ import { useModels } from "../lib/use-models";
 
 const { t } = useI18n();
 
-const props = defineProps<{ conversation: Conversation }>();
+/** The agent's model is what the chat follows until one is picked here. */
+const props = defineProps<{ conversation: Conversation; agentModelId?: string | null }>();
 const { setModel } = useConversations();
 const { models, load } = useModels();
 // An admin may have changed the list while this tab was in the background.
@@ -32,12 +33,17 @@ const attempt = ref(0);
 
 const options = computed(() => {
   const standard = models.value.find(({ isDefault }) => isDefault);
+  const ofAgent = models.value.find(({ id }) => id === props.agentModelId);
   const { modelId } = props.conversation;
   const isGone = modelId !== null && !models.value.some(({ id }) => id === modelId);
   return [
     {
       value: "",
-      label: standard ? t("models.defaultNamed", { model: standard.label }) : t("models.default"),
+      label: ofAgent
+        ? t("models.agentNamed", { model: ofAgent.label })
+        : standard
+          ? t("models.defaultNamed", { model: standard.label })
+          : t("models.default"),
     },
     ...models.value.map(({ id, label }) => ({ value: id, label })),
     ...(isGone ? [{ value: modelId, label: t("models.gone"), disabled: true }] : []),

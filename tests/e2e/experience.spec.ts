@@ -216,6 +216,20 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(shortcuts).toBeHidden();
     });
 
+    test("agents page and form", async ({ page }) => {
+      await page.goto("/my-agents");
+      await expect(page.getByText("You have no agents yet.")).toBeVisible();
+      await scan(page);
+      await page.getByRole("button", { name: "New agent" }).click();
+      await scan(page);
+      const form = page.getByRole("dialog", { name: "New agent" });
+      await form.getByLabel("Name").fill("Reviewer");
+      await form.getByLabel("Description").fill("Reads code");
+      await form.getByRole("button", { name: "Save" }).click();
+      await expect(page.getByRole("heading", { name: "Reviewer" })).toBeVisible();
+      await scan(page);
+    });
+
     test("admin pages", async ({ page }) => {
       await page.goto(`${adminUrl}/login`);
       await scan(page);

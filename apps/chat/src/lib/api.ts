@@ -1,9 +1,13 @@
 import { LocalError } from "@chatbot-ai/i18n";
 import {
+  type Agent,
+  AgentListSchema,
+  AgentSchema,
   type Conversation,
   type ConversationPage,
   ConversationPageSchema,
   ConversationSchema,
+  type CreateAgent,
   ErrorSchema,
   type FileInfo,
   FileInfoSchema,
@@ -12,6 +16,7 @@ import {
   ModelOptionsSchema,
   type SignInOptions,
   SignInOptionsSchema,
+  type UpdateAgent,
   type UpdateConversation,
 } from "@chatbot-ai/shared";
 import { goToSignIn } from "./auth";
@@ -114,10 +119,37 @@ export async function deleteFile(id: string): Promise<void> {
   await call(`/files/${id}`, { method: "DELETE" });
 }
 
-export async function postConversation(): Promise<Conversation> {
+/** With an agent of the user's, or without one. */
+export async function postConversation(agentId?: string): Promise<Conversation> {
+  const body = JSON.stringify(agentId ? { agentId } : {});
   return ConversationSchema.parse(
-    await read(await call("/conversations", { method: "POST", body: "{}" })),
+    await read(await call("/conversations", { method: "POST", body })),
   );
+}
+
+export async function fetchAgents(): Promise<Agent[]> {
+  return AgentListSchema.parse(await read(await call("/agents"))).agents;
+}
+
+/** Throws a LocalError, which can say why the server refused. */
+export async function postAgent(agent: CreateAgent): Promise<Agent> {
+  const init = { method: "POST", body: JSON.stringify(agent) };
+  return AgentSchema.parse(
+    await (await expectOk(await call("/agents", init).catch(offline))).json(),
+  );
+}
+
+/** Throws a LocalError, which can say why the server refused. */
+export async function patchAgent(id: string, change: UpdateAgent): Promise<Agent> {
+  const init = { method: "PATCH", body: JSON.stringify(change) };
+  const response = await expectOk(await call(`/agents/${id}`, init).catch(offline));
+  return AgentSchema.parse(await response.json());
+}
+
+export async function deleteAgent(id: string): Promise<void> {
+  const response = await call(`/agents/${id}`, { method: "DELETE" });
+  // Another tab may have deleted it already.
+  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
 }
 
 export async function patchConversation(

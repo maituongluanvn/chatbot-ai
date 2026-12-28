@@ -3,6 +3,7 @@ import { useI18n } from "@chatbot-ai/i18n";
 import { Button } from "@chatbot-ai/ui/components";
 import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
+import { useAgents } from "../lib/use-agents";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import ConversationSidebar from "./ConversationSidebar.vue";
 import ModelPicker from "./ModelPicker.vue";
@@ -12,6 +13,8 @@ const { t } = useI18n();
 
 const route = useRoute();
 const { find, open } = useConversations();
+const agents = useAgents();
+void agents.ensure();
 
 const sidebar = useTemplateRef("sidebar");
 
@@ -53,7 +56,12 @@ const id = computed(() => (typeof route.params.id === "string" ? route.params.id
 watch(id, (value) => value && open(value), { immediate: true });
 
 const conversation = computed(() => (id.value ? find(id.value) : undefined));
-const title = computed(() => (id.value ? titleOf(conversation.value) : t("layout.chat")));
+/** Undefined for a chat without an agent, or with one that was deleted since. */
+const agent = computed(() => agents.find(conversation.value?.agentId ?? null));
+const title = computed(() => {
+  if (id.value) return titleOf(conversation.value);
+  return route.path === "/my-agents" ? t("agents.title") : t("layout.chat");
+});
 </script>
 
 <template>
@@ -82,11 +90,17 @@ const title = computed(() => (id.value ? titleOf(conversation.value) : t("layout
           {{ isMenuOpen ? t("ui.close") : t("layout.chats") }}
         </Button>
         <TopicIcon v-if="conversation" :topic="conversation.icon" />
-        <h1 class="min-w-0 truncate text-lg font-medium text-ink">{{ title }}</h1>
+        <div class="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
+          <h1 class="min-w-0 truncate text-lg leading-tight font-medium text-ink">{{ title }}</h1>
+          <p v-if="agent" class="min-w-0 truncate text-xs text-ink-muted sm:text-sm" :title="agent.name">
+            <span class="sr-only">{{ t("agents.answering") }} </span>{{ agent.name }}
+          </p>
+        </div>
         <ModelPicker
           v-if="conversation"
           :key="conversation.id"
           :conversation="conversation"
+          :agent-model-id="agent?.modelId ?? null"
           class="ml-auto"
         />
       </header>

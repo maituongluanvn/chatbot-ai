@@ -1,10 +1,13 @@
 import { schema } from "@chatbot-ai/db/schema";
 import {
   ConversationListQuerySchema,
+  CreateAgentSchema,
   CreateConversationSchema,
   DeleteAccountSchema,
+  MAX_AGENTS,
   type ModelOption,
   type SignInOptions,
+  UpdateAgentSchema,
   UpdateConversationSchema,
   UploadQuerySchema,
 } from "@chatbot-ai/shared/schemas";
@@ -15,6 +18,7 @@ import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { verifyAccessJwt } from "./access";
 import { clearOldSessions, deleteAccount, exportAccount } from "./account";
+import { createAgent, deleteAgent, getAgent, listAgents, ownsAgent, updateAgent } from "./agents";
 import { sendAlert } from "./alerts";
 import { allowsSignUps, createAuth, getAppOrigin, hasTurnstile, isBanned } from "./auth";
 import {
@@ -174,12 +178,18 @@ app.delete("/api/account", async (c) => {
 app.use("/api/conversations/*", requireUser);
 
 app.post("/api/conversations", async (c) => {
-  if (!CreateConversationSchema.safeParse(await readJson(c)).success) return invalid(c);
-  if (!(await mayCreate(c.env, c.var.userId))) {
+  const body = CreateConversationSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const { db, userId } = c.var;
+  const { agentId = null } = body.data;
+  if (!(await mayCreate(c.env, userId))) {
     return c.json({ error: "Too many new chats. Please try again later." }, 429);
   }
-  const conversation = await createConversation(c.var.db, c.var.userId);
-  return conversation ? c.json(conversation, 201) : c.json({ error: "Unauthorized" }, 401);
+  const conversation = await createConversation(db, userId, agentId);
+  if (conversation) return c.json(conversation, 201);
+  // Someone else's agent looks the same as one that does not exist.
+  if (agentId && !(await ownsAgent(db, userId, agentId))) return notFound(c);
+  return c.json({ error: "Unauthorized" }, 401);
 });
 
 app.get("/api/conversations", async (c) => {
@@ -250,6 +260,45 @@ app.get("/api/files/:id", async (c) => {
 
 app.delete("/api/files/:id", async (c) => {
   const isDeleted = await deleteUnsentFile(c.var.db, c.env, c.var.userId, c.req.param("id"));
+  return isDeleted ? c.body(null, 204) : notFound(c);
+});
+
+// Not under /agents/*: that path belongs to the chat's WebSocket.
+app.use("/api/agents", requireUser);
+app.use("/api/agents/*", requireUser);
+
+app.get("/api/agents", async (c) => c.json({ agents: await listAgents(c.var.db, c.var.userId) }));
+
+app.post("/api/agents", async (c) => {
+  const body = CreateAgentSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const result = await createAgent(c.var.db, c.var.userId, body.data);
+  if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
+  if (result === "model") return invalid(c);
+  if (result === "limit") {
+    return c.json({ error: `You can have ${MAX_AGENTS} agents at most. Delete one first.` }, 409);
+  }
+  return c.json(result, 201);
+});
+
+app.get("/api/agents/:id", async (c) => {
+  const agent = await getAgent(c.var.db, c.var.userId, c.req.param("id"));
+  return agent ? c.json(agent) : notFound(c);
+});
+
+app.patch("/api/agents/:id", async (c) => {
+  const body = UpdateAgentSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const { db, userId } = c.var;
+  const id = c.req.param("id");
+  const agent = await updateAgent(db, userId, id, body.data);
+  if (agent) return c.json(agent);
+  // The owner learns that the model was refused. Anyone else sees a missing agent.
+  return (await ownsAgent(db, userId, id)) ? invalid(c) : notFound(c);
+});
+
+app.delete("/api/agents/:id", async (c) => {
+  const isDeleted = await deleteAgent(c.var.db, c.var.userId, c.req.param("id"));
   return isDeleted ? c.body(null, 204) : notFound(c);
 });
 

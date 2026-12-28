@@ -5,6 +5,7 @@ import App from "./App.vue";
 import ChatLayout from "./components/ChatLayout.vue";
 import { getUser } from "./lib/auth";
 import AccountPage from "./pages/AccountPage.vue";
+import AgentsPage from "./pages/AgentsPage.vue";
 import ChatPage from "./pages/ChatPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import PrivacyPage from "./pages/PrivacyPage.vue";
@@ -25,6 +26,8 @@ const router = createRouter({
       children: [
         { path: "", component: HomePage },
         { path: "c/:id", component: ChatPage, props: true },
+        // Not /agents: the chat's WebSocket and its proxy use that path.
+        { path: "my-agents", component: AgentsPage },
       ],
     },
     { path: "/:path(.*)*", redirect: "/" },

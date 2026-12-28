@@ -12,7 +12,8 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 export const ErrorSchema = z.object({ error: z.string() });
 
-export const CreateConversationSchema = z.object({}).strict();
+/** The agent must be the user's own. The server checks that. */
+export const CreateConversationSchema = z.object({ agentId: z.uuid().optional() }).strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
@@ -55,11 +56,75 @@ export const ConversationSchema = z.object({
   icon: TopicSchema,
   /** Null follows the default model. */
   modelId: z.string().nullable(),
+  /** The agent that answers here. It may since have been deleted. */
+  agentId: z.string().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
 
 export type Conversation = z.infer<typeof ConversationSchema>;
+
+export const MAX_AGENTS = 50;
+export const MAX_AGENT_NAME_LENGTH = 80;
+export const MAX_AGENT_DESCRIPTION_LENGTH = 300;
+export const MAX_AGENT_INSTRUCTIONS_LENGTH = 8_000;
+export const MAX_STARTERS = 4;
+export const MAX_STARTER_LENGTH = 200;
+
+const AgentFields = {
+  name: z.string().trim().min(1).max(MAX_AGENT_NAME_LENGTH),
+  icon: z.enum(TOPICS).nullable(),
+  description: z.string().trim().max(MAX_AGENT_DESCRIPTION_LENGTH),
+  instructions: z.string().trim().max(MAX_AGENT_INSTRUCTIONS_LENGTH),
+  starters: z.array(z.string().trim().min(1).max(MAX_STARTER_LENGTH)).max(MAX_STARTERS),
+  /** Null follows the default model. The server checks that the model is enabled. */
+  modelId: z.string().min(1).max(100).nullable(),
+};
+
+/** Fields that are left out get their empty value. */
+export const CreateAgentSchema = z
+  .object({
+    name: AgentFields.name,
+    icon: AgentFields.icon.default(null),
+    description: AgentFields.description.default(""),
+    instructions: AgentFields.instructions.default(""),
+    starters: AgentFields.starters.default([]),
+    modelId: AgentFields.modelId.default(null),
+  })
+  .strict();
+
+export type CreateAgent = z.infer<typeof CreateAgentSchema>;
+
+export const UpdateAgentSchema = z
+  .object({
+    name: AgentFields.name.optional(),
+    icon: AgentFields.icon.optional(),
+    description: AgentFields.description.optional(),
+    instructions: AgentFields.instructions.optional(),
+    starters: AgentFields.starters.optional(),
+    modelId: AgentFields.modelId.optional(),
+  })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export type UpdateAgent = z.infer<typeof UpdateAgentSchema>;
+
+export const AgentSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  icon: TopicSchema,
+  description: z.string(),
+  instructions: z.string(),
+  starters: z.array(z.string()),
+  /** Null follows the default model. */
+  modelId: z.string().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+export type Agent = z.infer<typeof AgentSchema>;
+
+export const AgentListSchema = z.object({ agents: z.array(AgentSchema) });
 
 export const ConversationListQuerySchema = z.object({
   /** Part of a title. */

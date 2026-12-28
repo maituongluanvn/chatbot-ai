@@ -34,3 +34,5 @@ looks right.
 
 - Dark text on dark bubbles: `dark:` classes followed the system setting while the color
   tokens did not. The tokens now switch with `prefers-color-scheme`, so use only tokens.
+- A page path that starts with `/agents` or `/api` never reaches the app: the Vite proxy matches by prefix, and the
+  Worker runs first for those paths. Name pages differently, as `/my-agents` is.
