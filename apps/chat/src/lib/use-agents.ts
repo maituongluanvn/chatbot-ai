@@ -34,7 +34,7 @@ async function remove(id: string) {
   byId.value.delete(id);
 }
 
-/** The user's agents. A chat names its agent only while that is not deleted. */
+/** The user's agents. A chat names its agent only while that still exists. */
 export const useAgents = () => ({
   agents: computed(() =>
     [...byId.value.values()].sort(

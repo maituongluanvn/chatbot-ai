@@ -6,7 +6,7 @@ import {
   MAX_AGENTS,
   type UpdateAgent,
 } from "@chatbot-ai/shared/schemas";
-import { and, desc, eq, exists, isNull, sql } from "drizzle-orm";
+import { and, desc, eq, exists, sql } from "drizzle-orm";
 import type { Db } from "./resolve-model";
 import type { Env } from "./types";
 
@@ -25,8 +25,7 @@ const toAgent = (row: Row): Agent => ({
 });
 
 /** Every query for one agent goes through this, so none can forget the owner. */
-const ownedBy = (userId: string, id: string) =>
-  and(eq(agents.id, id), eq(agents.userId, userId), isNull(agents.deletedAt));
+const ownedBy = (userId: string, id: string) => and(eq(agents.id, id), eq(agents.userId, userId));
 
 const isEnabled = (db: Db, modelId: string) =>
   exists(
@@ -40,7 +39,7 @@ export async function listAgents(db: Db, userId: string): Promise<Agent[]> {
   const rows = await db
     .select()
     .from(agents)
-    .where(and(eq(agents.userId, userId), isNull(agents.deletedAt)))
+    .where(eq(agents.userId, userId))
     .orderBy(desc(agents.updatedAt), desc(agents.id));
   return rows.map(toAgent);
 }
@@ -73,7 +72,7 @@ export async function createAgent(
         SELECT ${id}, ${userId}, ${input.name}, ${input.icon}, ${input.description},
           ${input.instructions}, ${starters}, ${input.modelId}, ${now}, ${now}
         WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})
-          AND (SELECT COUNT(*) FROM agents WHERE user_id = ${userId} AND deleted_at IS NULL) < ${MAX_AGENTS}
+          AND (SELECT COUNT(*) FROM agents WHERE user_id = ${userId}) < ${MAX_AGENTS}
           AND (${input.modelId} IS NULL
             OR EXISTS (SELECT 1 FROM models WHERE id = ${input.modelId} AND enabled = 1))`,
   );
@@ -111,17 +110,9 @@ export async function updateAgent(
   return row ? toAgent(row) : null;
 }
 
-/**
- * Its chats stay, and go on without it. Only the name and icon are kept, so that those chats
- * can still say who answered there.
- */
+/** Its chats stay, and go on without its instructions or model. */
 export async function deleteAgent(db: Db, userId: string, id: string): Promise<boolean> {
-  const row = await db
-    .update(agents)
-    .set({ deletedAt: new Date(), description: "", instructions: "", starters: [], modelId: null })
-    .where(ownedBy(userId, id))
-    .returning({ id: agents.id })
-    .get();
+  const row = await db.delete(agents).where(ownedBy(userId, id)).returning({ id: agents.id }).get();
   return row !== undefined;
 }
 
@@ -130,13 +121,13 @@ export interface ConversationAgent {
   modelId: string | null;
 }
 
-/** The agent of a conversation, when it has one that is not deleted. */
+/** The agent of a conversation, while it still exists. */
 export const agentOf = ({ DB }: Pick<Env, "DB">, conversationId: string) =>
   DB.prepare(
     `SELECT agents.instructions, agents.model_id AS modelId
      FROM conversations JOIN agents
        ON agents.id = conversations.agent_id AND agents.user_id = conversations.user_id
-     WHERE conversations.id = ? AND agents.deleted_at IS NULL`,
+     WHERE conversations.id = ?`,
   )
     .bind(conversationId)
     .first<ConversationAgent>();

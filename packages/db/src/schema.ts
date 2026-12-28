@@ -40,8 +40,8 @@ export const conversations = sqliteTable(
 );
 
 /**
- * Assistants that users make. The instructions are the user's settings, not message text. A
- * deleted agent keeps only its name and icon, for the chats it answered in.
+ * Assistants that users make. The instructions are the user's settings, not message text.
+ * Deleting one removes its row; its chats go on without it.
  */
 export const agents = sqliteTable(
   "agents",
@@ -59,7 +59,6 @@ export const agents = sqliteTable(
     modelId: text("model_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
-    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
   },
   (table) => [index("idx_agents_user").on(table.userId, table.updatedAt)],
 );

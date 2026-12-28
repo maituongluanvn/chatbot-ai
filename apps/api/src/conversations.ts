@@ -67,7 +67,7 @@ export async function createConversation(
         WHERE EXISTS (SELECT 1 FROM user WHERE id = ${userId})
           AND (${agentId} IS NULL OR EXISTS (
             SELECT 1 FROM agents
-            WHERE id = ${agentId} AND user_id = ${userId} AND deleted_at IS NULL
+            WHERE id = ${agentId} AND user_id = ${userId}
           ))`,
   );
   return meta.changes > 0

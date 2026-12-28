@@ -34,7 +34,8 @@ unless forgetting it would break something in many kinds of task.
 ## Chat, files and accounts
 
 - 2026-12-28: An agent's instructions are in D1 (`agents`): they are the user's settings, not message text, so rule 1
-  does not apply. A deleted agent keeps only its name and icon, and its chats go on without its instructions.
+  does not apply. Deleting one removes its row, and its chats go on without its instructions and model. Project
+  instructions (#34) are in a Durable Object only because that issue also keeps the project's memory there.
 - 2026-12-28: The model of a turn is the chat's own, then its agent's, then the default. A disabled one falls back to
   the default with a notice, as a chat's own model always did. The admin's prompt comes before the agent's.
 - 2026-12-28: The Agents page is at `/my-agents`, because `/agents/*` is the chat's WebSocket, in the Worker and in the

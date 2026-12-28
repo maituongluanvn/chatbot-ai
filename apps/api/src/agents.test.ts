@@ -190,7 +190,7 @@ describe("the owner", () => {
       expect((await request("/api/agents", "limited", json("POST", body))).status).toBe(400);
     }
     const agent = await addAgent("limited");
-    for (const body of [{}, { userId: "someone" }, { deletedAt: null }]) {
+    for (const body of [{}, { userId: "someone" }, { createdAt: 0 }]) {
       const response = await request(`/api/agents/${agent.id}`, "limited", json("PATCH", body));
       expect(response.status).toBe(400);
     }
@@ -272,9 +272,9 @@ describe("a chat with an agent", () => {
     expect(await ask(id, "keeper", "r2")).toMatchObject({ done: true });
     expect(systemOf(model, 1)).toBeUndefined();
 
-    // Only the name and icon stay, for the chats it answered in.
+    // Nothing of it stays, so deleting many does not fill the database.
     const row = await env.DB.prepare("SELECT * FROM agents WHERE id = ?").bind(agent.id).first();
-    expect(row).toMatchObject({ name: "Helper", instructions: "", deleted_at: expect.any(Number) });
+    expect(row).toBeNull();
     expect((await startChat("keeper", agent.id)).status).toBe(404);
   });
 

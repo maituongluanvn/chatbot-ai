@@ -52,7 +52,7 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
         updatedAt: agents.updatedAt,
       })
       .from(agents)
-      .where(and(eq(agents.userId, userId), isNull(agents.deletedAt)))
+      .where(eq(agents.userId, userId))
       .orderBy(asc(agents.createdAt)),
     db
       .select({
