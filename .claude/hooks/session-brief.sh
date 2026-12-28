@@ -24,20 +24,22 @@ if [ -n "$noted" ]; then
   fi
 fi
 
-# Both files load into every session, so their length is a cost on every task.
-check_length() {
+# Both files load into every session, so their size is a cost on every task. Long lines
+# get around a line limit, so bytes are checked too.
+check_size() {
   [ -f "$1" ] || return 0
   lines=$(wc -l <"$1" | tr -d ' ')
-  if [ "$lines" -gt "$2" ]; then
-    echo "$1 has $lines lines and the limit is $2. Shorten it in the next wrap-up."
+  bytes=$(wc -c <"$1" | tr -d ' ')
+  if [ "$lines" -gt "$2" ] || [ "$bytes" -gt "$3" ]; then
+    echo "$1 has $lines lines and $bytes bytes; the limit is $2 lines and $3 bytes. Shorten it in the next wrap-up."
   fi
 }
-check_length PROGRESS.md 100
-check_length CLAUDE.md 120
+check_size PROGRESS.md 60 5000
+check_size CLAUDE.md 120 6000
 
 if [ "$1" = "--compact" ]; then
   echo "The conversation was just compacted, and a summary can lose early details. Before"
-  echo "you continue, re-read the milestone file you are working from and check the diff."
+  echo "you continue, re-read the issue you are working on (gh issue view) and check the diff."
   echo "If the owner's original request or limits are unclear, ask instead of guessing."
 fi
 exit 0

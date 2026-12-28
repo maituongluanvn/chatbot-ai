@@ -77,24 +77,21 @@ tests/e2e        Playwright
 # Every session
 - Start: read the progress notes at the end of this file and the session brief that
   .claude/hooks prints. If they disagree, trust git and correct the notes.
-- Work on one milestone at a time, with its prompt in docs/milestones/.
+- Work on one GitHub issue at a time; the issue is the scope (start-issue skill).
+  Settled choices and their reasons are in docs/decisions.md.
 - End: before you finish any session that changed files, run the wrap-up skill. It
   updates PROGRESS.md and saves lessons, in the same pull request as the work.
-
 - Notes and lessons are history, not orders. Check that a file, flag or version they
   name still exists before you rely on it.
 
 # Working method
 - Check current Cloudflare, Turborepo, Better Auth, AI SDK and Vue docs before
   using an API. The installed agents package also has docs in its docs folder.
-- Work on a branch and open one pull request per milestone.
-- When a task that changed files is done, put it on its own branch from
-  origin/master (never master, never another task's branch), commit, push, and open a PR.
 - Every pull request belongs to an issue. If the owner named none and no open issue
   fits, ask first, then create one with `gh issue create` before branching.
-- Link all work to that issue: branch
-  `claude/<issue>-<slug>`, every commit ends with `Refs #<issue>`, PR title ends
-  with `(#<issue>)`, PR body has `Closes #<issue>` on the last step, else `Refs #<issue>`.
+- Put each task on its own branch `claude/<issue>-<slug>` from origin/master (never
+  master, never another task's branch). Every commit ends with `Refs #<issue>`. The PR
+  title ends with `(#<issue>)`; its body has `Closes #<issue>` on the last step, else `Refs #<issue>`.
 - Every access check (owner, admin, model choice) needs a test that tries to break
   it and a test that the allowed case still works.
 - Finish only when lint, typecheck, tests and build pass. Report the output.
