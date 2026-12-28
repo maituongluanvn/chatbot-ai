@@ -27,7 +27,10 @@ looks right.
 - Streaming does not move the page when the user has scrolled up
 - axe reports no findings (`tests/e2e/experience.spec.ts`; add new screens to it)
 - `scripts/update-screenshots.sh` passes. After a wanted change, add `--update-snapshots=all` and look at the pictures.
-  It needs the default ports: on others the origin check refuses the WebSocket
+  It needs the default ports: on others the origin check refuses the WebSocket. `all` also rewrites pictures that
+  were within tolerance; commit only those that failed before. Locally the spec is skipped without `SCREENSHOTS`.
+- A new field in a shared schema that the admin app parses goes into `ADMIN_DATA` in `screenshots.spec.ts` too, or
+  that page never loads in CI.
 - One dark pill per view, cobalt only on send, no shadows, no gradient but `sky`
 
 ## Lessons

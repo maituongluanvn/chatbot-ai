@@ -23,7 +23,6 @@ Passed locally with the mock model, not yet seen on the deployed site:
 - One person of each admin role signs in and sees only their pages.
 - Titles, edits and reasoning from a real model. The mock wrote all of them so far.
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
-- Run `scripts/update-screenshots.sh --update-snapshots=all`: the admin settings page has a new guests field.
 
 Other:
 - Only gpt-oss-120b has answered chats. Gemma passed its test but is not enabled, and no image model is. DeepSeek and
