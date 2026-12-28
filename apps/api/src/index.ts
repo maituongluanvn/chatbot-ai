@@ -192,6 +192,7 @@ app.get("/api/sign-in-options", async (c) => {
     allowsSignUps: allowsSignUps(c.env, settings),
     turnstileSiteKey: hasTurnstile(c.env) ? (c.env.TURNSTILE_SITE_KEY ?? null) : null,
     guestMessages: Math.max(0, usageLimits(settings).guestMessages),
+    showsSignIn: c.env.SHOWS_SIGN_IN === "true",
   };
   return c.json(options);
 });

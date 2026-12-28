@@ -34,6 +34,8 @@ export interface Env {
   TURNSTILE_SECRET_KEY?: string;
   /** "true" opens the chat site to everyone. Anything else keeps Cloudflare Access required. */
   IS_PUBLIC?: string;
+  /** "true" shows the chat app's sign-in buttons. Otherwise visitors chat as guests (#61). */
+  SHOWS_SIGN_IN?: string;
   GOOGLE_CLIENT_ID?: string;
   GOOGLE_CLIENT_SECRET?: string;
   GITHUB_CLIENT_ID?: string;

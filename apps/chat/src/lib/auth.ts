@@ -22,6 +22,12 @@ export const isUnavailable = ref(false);
 /** Known once the session is. Pages hide what a guest cannot use, and the server refuses it. */
 export const isGuest = ref(false);
 
+/**
+ * Whether the app may link to the sign-in page (#61). The server decides, and main.ts asks it
+ * before the first page. While false, visitors are guests and nothing offers to sign in.
+ */
+export const showsSignIn = ref(true);
+
 const remember = (user: { name: string; email: string; isAnonymous?: boolean | null }) => {
   current = { name: user.name, email: user.email, isAnonymous: user.isAnonymous === true };
   isGuest.value = current.isAnonymous;
@@ -74,8 +80,8 @@ export async function signIn(
   return { key: "signIn.notStarted" };
 }
 
-/** A full page load, so nothing of this user stays in memory. */
-export const goToSignIn = () => window.location.assign("/sign-in");
+/** A full page load, so nothing of this user stays in memory. Without sign-in, a new guest starts. */
+export const goToSignIn = () => window.location.assign(showsSignIn.value ? "/sign-in" : "/");
 
 export async function signOut(): Promise<void> {
   const { error } = await client.signOut();

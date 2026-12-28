@@ -37,6 +37,9 @@ unless forgetting it would break something in many kinds of task.
   may send 20 messages in total (`guestMessages` on the admin site, 0 turns guests off) and only chat: uploads,
   agents, projects, export and deleting the account answer 403. Signing in moves the guest's chats into the account.
 - 2026-12-28: A visitor chooses "Continue as guest" on the sign-in page (#59); the app never starts a guest unasked.
+- 2026-12-28: Until the owner wants accounts, the Worker variable `SHOWS_SIGN_IN` hides the chat app's sign-in (#61):
+  visitors are guests at once and nothing links to `/sign-in`. It is `"true"` locally, so the sign-in tests run.
+  Only the UI hides; a typed `/sign-in` still works, and the server is unchanged.
 - 2026-12-28: A guest starts without Turnstile, so that button works with one click. Instead one address (an IPv6 /64)
   starts 5 guests a day, the site's daily cost limit holds, and a daily job removes guests whose sessions ended.
 

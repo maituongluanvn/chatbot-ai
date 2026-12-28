@@ -30,7 +30,10 @@ looks right.
   It needs the default ports: on others the origin check refuses the WebSocket. `all` also rewrites pictures that
   were within tolerance; commit only those that failed before. Locally the spec is skipped without `SCREENSHOTS`.
 - A new field in a shared schema that the admin app parses goes into `ADMIN_DATA` in `screenshots.spec.ts` too, or
-  that page never loads in CI.
+  that page never loads in CI. A mocked `/api/sign-in-options` in a test needs every field of `SignInOptionsSchema`.
+- A second compose stack on other ports: pass `CHAT_PORT`/`ADMIN_PORT` to `docker compose up` for Playwright from the
+  host (else every POST is 403 from the Origin check), and leave them out for `scripts/update-screenshots.sh`, which
+  calls the apps on 5173/5174 inside the container.
 - One dark pill per view, cobalt only on send, no shadows, no gradient but `sky`
 
 ## Lessons

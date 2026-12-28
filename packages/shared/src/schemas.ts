@@ -266,6 +266,8 @@ export const SignInOptionsSchema = z.object({
   turnstileSiteKey: z.string().nullable(),
   /** What a guest may send in total without signing in. 0 when guests cannot start. */
   guestMessages: z.number(),
+  /** False while sign-in is hidden: the app links nowhere to it, and visitors are guests. */
+  showsSignIn: z.boolean(),
 });
 
 export type SignInOptions = z.infer<typeof SignInOptionsSchema>;

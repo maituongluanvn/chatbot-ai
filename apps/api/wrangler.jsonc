@@ -41,7 +41,9 @@
         }
       ],
       "vars": {
-        "ENVIRONMENT": "local"
+        "ENVIRONMENT": "local",
+        // Locally the sign-in buttons show, so that their tests run.
+        "SHOWS_SIGN_IN": "true"
       }
     },
     "production": {
@@ -76,6 +78,8 @@
         "ENVIRONMENT": "production",
         // "true" stops asking for Cloudflare Access. See docs/launch.md before changing it.
         "IS_PUBLIC": "false",
+        // "true" brings back the sign-in buttons of the chat app (#61). Until then everyone is a guest.
+        "SHOWS_SIGN_IN": "false",
         "APP_ORIGIN": "https://chat-staging.mailuan-aus.workers.dev",
         "AI_GATEWAY_ID": "chatbot-ai",
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",

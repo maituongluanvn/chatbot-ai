@@ -6,7 +6,7 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages, chat app), #37 (custom agents, with templates, duplicate and
-  starters), step 1 of #34 (projects) and #57 and #59 (guest chat, 20 messages). GitHub issues are the scope now.
+  starters), step 1 of #34 (projects) #57, #59 and #61 (guest chat, 20 messages; sign-in hidden on the deployed Worker). GitHub issues are the scope now.
 - **Next:** #31 step 2 (texts of server errors), #34 step 2 (memory), #43, then #38, one step per pull request.
 - **Blocked:** #41 needs #38 finished, and the public launch.
 

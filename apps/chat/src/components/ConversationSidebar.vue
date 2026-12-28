@@ -4,7 +4,7 @@ import { type Conversation, MAX_TITLE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Dialog, Field, Input, Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getUser, isGuest, signOut } from "../lib/auth";
+import { getUser, isGuest, showsSignIn, signOut } from "../lib/auth";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import { useProjects } from "../lib/use-projects";
 import ShortcutsDialog from "./ShortcutsDialog.vue";
@@ -250,8 +250,8 @@ const confirmDelete = async () => {
     </div>
 
     <div v-if="isGuest" class="space-y-2 border-t border-hairline px-4 py-3">
-      <p class="text-ink-muted">{{ t("sidebar.guestHelp") }}</p>
-      <Button variant="secondary" size="sm" class="w-full" @click="signInHere">
+      <p class="text-ink-muted">{{ showsSignIn ? t("sidebar.guestHelp") : t("sidebar.guestOnly") }}</p>
+      <Button v-if="showsSignIn" variant="secondary" size="sm" class="w-full" @click="signInHere">
         {{ t("sidebar.signIn") }}
       </Button>
     </div>

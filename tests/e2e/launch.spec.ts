@@ -13,7 +13,9 @@ const scan = async (page: Page) => {
 
 const useTurnstile = async (page: Page) => {
   await page.route("**/api/sign-in-options", (route) =>
-    route.fulfill({ json: { allowsSignUps: true, turnstileSiteKey: "site", guestMessages: 0 } }),
+    route.fulfill({
+      json: { allowsSignUps: true, turnstileSiteKey: "site", guestMessages: 0, showsSignIn: true },
+    }),
   );
   await page.route("https://challenges.cloudflare.com/**", (route) =>
     route.fulfill({

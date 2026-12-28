@@ -125,8 +125,25 @@ describe("Turnstile", () => {
       allowsSignUps: false,
       turnstileSiteKey: "site",
       guestMessages: 20,
+      // The tests run with the local Worker's settings.
+      showsSignIn: true,
     });
     expect(text).not.toContain("do-not-show");
+  });
+
+  it("shows the sign-in buttons only when the Worker says so", async () => {
+    const shows = async (SHOWS_SIGN_IN?: string) => {
+      const response = await worker.fetch(
+        new Request(`${ORIGIN}/api/sign-in-options`),
+        { ...env, SHOWS_SIGN_IN },
+        {} as ExecutionContext,
+      );
+      return ((await response.json()) as { showsSignIn: boolean }).showsSignIn;
+    };
+    expect(await shows("true")).toBe(true);
+    expect(await shows("false")).toBe(false);
+    expect(await shows("TRUE")).toBe(false);
+    expect(await shows(undefined)).toBe(false);
   });
 });
 
