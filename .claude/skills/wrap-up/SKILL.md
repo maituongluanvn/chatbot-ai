@@ -64,6 +64,7 @@ Most sessions teach nothing worth saving. Adding nothing is a normal result.
 
 Commit these changes with the work they describe. If the work is not yet on its own
 branch, make one from `origin/master` as `claude/<issue>-<slug>`, then push and open the
-pull request (title and body linked to the issue, as in `CLAUDE.md`). Never write
+pull request (title and body linked to the issue, as in `CLAUDE.md`). If the work has
+no issue, ask the owner, then create one with `gh issue create` first. Never write
 secrets, tokens, personal data or chat content in any of these files. Tell the owner in
 one or two sentences what changed in PROGRESS.md and which lessons you saved.

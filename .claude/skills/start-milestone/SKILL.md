@@ -20,7 +20,8 @@ If no milestone is named above, use the one under "Now" in PROGRESS.md.
    merges and switches branches between sessions, so do not assume the last branch is still
    checked out. If work exists, continue it from "Open tasks" in PROGRESS.md. Otherwise
    branch from `origin/master` as `claude/<issue>-<slug>`, using the issue the owner
-   named or the one in the milestone file. If there is none, ask before branching.
+   named or the one in the milestone file. If there is none, ask the owner, then create
+   one with `gh issue create` before branching. Never open a pull request without an issue.
 4. Load the skills that fit: `cloudflare-stack` for Worker code, `vue-ui` for screens.
 5. Read the current docs for each API the milestone uses. Package versions move fast in
    this stack.
