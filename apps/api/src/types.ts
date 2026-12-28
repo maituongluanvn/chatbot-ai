@@ -1,4 +1,5 @@
 import type { ChatAgent } from "./chat-agent";
+import type { ProjectStore } from "./project-store";
 
 export const version = "0.1.0";
 
@@ -7,6 +8,8 @@ export interface Env {
   /** Private: files leave it only through the owner check in index.ts. */
   BUCKET: R2Bucket;
   ChatAgent: DurableObjectNamespace<ChatAgent>;
+  /** One per project: its instructions. Reached only after the owner check in D1. */
+  ProjectStore: DurableObjectNamespace<ProjectStore>;
   AI?: Ai;
   ENVIRONMENT?: string;
   AI_GATEWAY_ID?: string;

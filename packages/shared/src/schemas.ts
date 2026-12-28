@@ -12,21 +12,27 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 export const ErrorSchema = z.object({ error: z.string() });
 
-/** The agent must be the user's own. The server checks that. */
-export const CreateConversationSchema = z.object({ agentId: z.uuid().optional() }).strict();
+/** The agent and the project must be the user's own. The server checks that. */
+export const CreateConversationSchema = z
+  .object({ agentId: z.uuid().optional(), projectId: z.uuid().optional() })
+  .strict();
 
 export type CreateConversation = z.infer<typeof CreateConversationSchema>;
 
 export const MAX_TITLE_LENGTH = 100;
 
-/** Null as the model follows the default. The server checks that the model is enabled. */
+/**
+ * Null as the model follows the default, and null as the project moves the chat out. The server
+ * checks that the model is enabled and that the project is the user's.
+ */
 export const UpdateConversationSchema = z
   .object({
     title: z.string().trim().min(1).max(MAX_TITLE_LENGTH).optional(),
     modelId: z.string().min(1).max(100).nullable().optional(),
+    projectId: z.uuid().nullable().optional(),
   })
   .strict()
-  .refine((body) => body.title !== undefined || body.modelId !== undefined);
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
 
 export type UpdateConversation = z.infer<typeof UpdateConversationSchema>;
 
@@ -58,6 +64,8 @@ export const ConversationSchema = z.object({
   modelId: z.string().nullable(),
   /** The agent that answers here. It may since have been deleted. */
   agentId: z.string().nullable(),
+  /** Null for a chat outside any project. */
+  projectId: z.string().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -126,9 +134,57 @@ export type Agent = z.infer<typeof AgentSchema>;
 
 export const AgentListSchema = z.object({ agents: z.array(AgentSchema) });
 
+export const MAX_PROJECTS = 100;
+export const MAX_PROJECT_NAME_LENGTH = 80;
+export const MAX_PROJECT_INSTRUCTIONS_LENGTH = 8_000;
+
+export const CreateProjectSchema = z
+  .object({ name: z.string().trim().min(1).max(MAX_PROJECT_NAME_LENGTH) })
+  .strict();
+
+export type CreateProject = z.infer<typeof CreateProjectSchema>;
+
+export const UpdateProjectSchema = z
+  .object({
+    name: z.string().trim().min(1).max(MAX_PROJECT_NAME_LENGTH).optional(),
+    archived: z.boolean().optional(),
+    /** Every chat of the project gets these, with every model. */
+    instructions: z.string().trim().max(MAX_PROJECT_INSTRUCTIONS_LENGTH).optional(),
+  })
+  .strict()
+  .refine((body) => Object.values(body).some((value) => value !== undefined));
+
+export type UpdateProject = z.infer<typeof UpdateProjectSchema>;
+
+/** What happens to the chats of a deleted project. By default they move out of it. */
+export const DeleteProjectQuerySchema = z.object({
+  chats: z.enum(["move-out", "delete"]).default("move-out"),
+});
+
+export const ProjectSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  usesMemory: z.boolean(),
+  /** Null while the project is active. */
+  archivedAt: z.number().nullable(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+});
+
+export type Project = z.infer<typeof ProjectSchema>;
+
+/** One project with the text of its instructions, which only its own route returns. */
+export const ProjectDetailSchema = ProjectSchema.extend({ instructions: z.string() });
+
+export type ProjectDetail = z.infer<typeof ProjectDetailSchema>;
+
+export const ProjectListSchema = z.object({ projects: z.array(ProjectSchema) });
+
 export const ConversationListQuerySchema = z.object({
   /** Part of a title. */
   q: z.string().trim().max(MAX_TITLE_LENGTH).optional(),
+  /** Only the chats of this project of the user's. */
+  projectId: z.uuid().optional(),
   limit: z.coerce.number().int().min(1).max(100).default(30),
   /** Opaque to clients: the last row's update time and ID. */
   cursor: z

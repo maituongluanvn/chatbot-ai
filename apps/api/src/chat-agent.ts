@@ -11,7 +11,6 @@ import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
 import type { Connection } from "agents";
 import { streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
-import { agentOf } from "./agents";
 import { sendAlert } from "./alerts";
 import { readClientFrame, toRequestFrame } from "./client-frames";
 import { loadConnection } from "./connection";
@@ -27,6 +26,7 @@ import {
 import { findFiles, markFiles, toFileInfo } from "./files";
 import { log } from "./log";
 import { describeError, explainFailure, getModel } from "./models";
+import { storeOf } from "./projects";
 import { isWithinRate, maySend } from "./rate-limit";
 import {
   fileLimits,
@@ -75,20 +75,37 @@ const MAY_ANSWER = `id = ?2 AND deleted_at IS NULL AND EXISTS (
   SELECT 1 FROM session WHERE session.user_id = conversations.user_id AND expires_at > ?1
 )`;
 
-/** What a conversation's agent adds to a turn. */
+/** What a conversation's project and agent add to a turn. */
 interface Setup {
   /** The conversation's own model, else its agent's. Null follows the default. */
   modelId: string | null;
-  /** The agent's, which come after the admin's prompt. */
+  /** The project's, then the agent's. They come after the admin's prompt. */
   instructions?: string;
 }
 
-/** The chat's own model wins over its agent's, and a deleted agent adds nothing. */
+/** The chat's own model wins over its agent's. A deleted project or agent adds nothing. */
 async function setupOf(env: Env, conversationId: string, modelId: string | null): Promise<Setup> {
-  const agent = await agentOf(env, conversationId);
+  const links = await env.DB.prepare(
+    `SELECT agents.instructions AS agentInstructions, agents.model_id AS agentModelId,
+       projects.id AS projectId
+     FROM conversations
+     LEFT JOIN agents ON agents.id = conversations.agent_id
+       AND agents.user_id = conversations.user_id
+     LEFT JOIN projects ON projects.id = conversations.project_id
+       AND projects.user_id = conversations.user_id AND projects.deleted_at IS NULL
+     WHERE conversations.id = ?`,
+  )
+    .bind(conversationId)
+    .first<{
+      agentInstructions: string | null;
+      agentModelId: string | null;
+      projectId: string | null;
+    }>();
+  // Its own store holds the text. D1 only says which project it is.
+  const project = links?.projectId ? await storeOf(env, links.projectId).getInstructions() : "";
   return {
-    modelId: modelId ?? agent?.modelId ?? null,
-    instructions: agent?.instructions || undefined,
+    modelId: modelId ?? links?.agentModelId ?? null,
+    instructions: [project, links?.agentInstructions].filter(Boolean).join("\n\n") || undefined,
   };
 }
 
@@ -452,7 +469,7 @@ export class ChatAgent extends AIChatAgent<Env> {
       );
       const cutFiles = input.cutFiles.length > 0 ? input.cutFiles : undefined;
 
-      // The admin's prompt first, then the agent's instructions.
+      // The admin's prompt first, then the project's and the agent's instructions.
       const instructions = [
         systemPrompt,
         setup.instructions,

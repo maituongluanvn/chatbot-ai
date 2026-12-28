@@ -8,7 +8,6 @@ import {
 } from "@chatbot-ai/shared/schemas";
 import { and, desc, eq, exists, sql } from "drizzle-orm";
 import type { Db } from "./resolve-model";
-import type { Env } from "./types";
 
 type Row = typeof agents.$inferSelect;
 
@@ -115,19 +114,3 @@ export async function deleteAgent(db: Db, userId: string, id: string): Promise<b
   const row = await db.delete(agents).where(ownedBy(userId, id)).returning({ id: agents.id }).get();
   return row !== undefined;
 }
-
-export interface ConversationAgent {
-  instructions: string;
-  modelId: string | null;
-}
-
-/** The agent of a conversation, while it still exists. */
-export const agentOf = ({ DB }: Pick<Env, "DB">, conversationId: string) =>
-  DB.prepare(
-    `SELECT agents.instructions, agents.model_id AS modelId
-     FROM conversations JOIN agents
-       ON agents.id = conversations.agent_id AND agents.user_id = conversations.user_id
-     WHERE conversations.id = ?`,
-  )
-    .bind(conversationId)
-    .first<ConversationAgent>();

@@ -11,14 +11,20 @@
   "observability": {
     "enabled": true
   },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["ChatAgent"] }],
+  "migrations": [
+    { "tag": "v1", "new_sqlite_classes": ["ChatAgent"] },
+    { "tag": "v2", "new_sqlite_classes": ["ProjectStore"] }
+  ],
   // Finishes interrupted deletes, and once a day removes uploads that were never sent.
   "triggers": { "crons": ["*/15 * * * *", "17 3 * * *"] },
   "env": {
     "local": {
       "name": "api-local",
       "durable_objects": {
-        "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
+        "bindings": [
+          { "name": "ChatAgent", "class_name": "ChatAgent" },
+          { "name": "ProjectStore", "class_name": "ProjectStore" }
+        ]
       },
       "d1_databases": [
         {
@@ -44,7 +50,10 @@
       "workers_dev": true,
       "preview_urls": false,
       "durable_objects": {
-        "bindings": [{ "name": "ChatAgent", "class_name": "ChatAgent" }]
+        "bindings": [
+          { "name": "ChatAgent", "class_name": "ChatAgent" },
+          { "name": "ProjectStore", "class_name": "ProjectStore" }
+        ]
       },
       "d1_databases": [
         {
