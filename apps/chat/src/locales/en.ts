@@ -103,6 +103,7 @@ export const en = {
     deleteFailed: "Could not delete the chat. Try again.",
     signOutFailed: "Could not sign out. Try again.",
     guestHelp: "You are chatting as a guest. Sign in to keep your chats and send more.",
+    guestOnly: "You are chatting as a guest.",
     signIn: "Sign in",
   },
   dates: {
@@ -273,6 +274,7 @@ export const en = {
     continue: "Continue",
     guestLimit: "You have used all the messages of a guest.",
     guestLimitHelp: "Sign in to go on. This chat moves into your account.",
+    guestLimitNoSignIn: "You can still read your chats. Thank you for trying the chat.",
   },
   composer: {
     placeholder: "Type a message...",

@@ -107,6 +107,7 @@ export const vi: Messages = {
     signOutFailed: "Không đăng xuất được. Hãy thử lại.",
     guestHelp:
       "Bạn đang trò chuyện với tư cách khách. Hãy đăng nhập để giữ các cuộc trò chuyện và gửi thêm tin nhắn.",
+    guestOnly: "Bạn đang trò chuyện với tư cách khách.",
     signIn: "Đăng nhập",
   },
   dates: {
@@ -279,6 +280,7 @@ export const vi: Messages = {
     guestLimit: "Bạn đã dùng hết số tin nhắn dành cho khách.",
     guestLimitHelp:
       "Hãy đăng nhập để tiếp tục. Cuộc trò chuyện này sẽ được chuyển vào tài khoản của bạn.",
+    guestLimitNoSignIn: "Bạn vẫn có thể đọc các cuộc trò chuyện. Cảm ơn bạn đã dùng thử.",
   },
   composer: {
     placeholder: "Nhập tin nhắn...",

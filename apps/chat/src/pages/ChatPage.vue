@@ -11,7 +11,7 @@ import { Button, Dialog } from "@chatbot-ai/ui/components";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
-import { goToSignIn, isGuest } from "../lib/auth";
+import { goToSignIn, isGuest, showsSignIn } from "../lib/auth";
 import { useAgents } from "../lib/use-agents";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
@@ -192,8 +192,11 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
 
         <div v-if="needsSignIn" role="alert" class="rounded-card border border-hairline bg-raised p-4">
           <p class="font-medium text-ink">{{ errorText }}</p>
-          <p class="mt-1 text-ink-muted">{{ t("chat.guestLimitHelp") }}</p>
+          <p class="mt-1 text-ink-muted">
+            {{ showsSignIn ? t("chat.guestLimitHelp") : t("chat.guestLimitNoSignIn") }}
+          </p>
           <RouterLink
+            v-if="showsSignIn"
             :to="{ path: '/sign-in', query: { next: `/c/${id}` } }"
             class="mt-3 inline-flex items-center justify-center rounded-full bg-action px-3 py-1.5 text-sm font-medium text-on-action hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           >

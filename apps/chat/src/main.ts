@@ -3,7 +3,8 @@ import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import ChatLayout from "./components/ChatLayout.vue";
-import { getUser } from "./lib/auth";
+import { fetchSignInOptions } from "./lib/api";
+import { getUser, showsSignIn, startGuest } from "./lib/auth";
 import AccountPage from "./pages/AccountPage.vue";
 import AgentsPage from "./pages/AgentsPage.vue";
 import ChatPage from "./pages/ChatPage.vue";
@@ -42,13 +43,28 @@ const router = createRouter({
 const needsAccount = (path: string) =>
   path === "/account" || path === "/my-agents" || path.startsWith("/projects");
 
+/** Asked once. If it cannot load, the sign-in page shows, which says so itself. */
+const signInOptions = fetchSignInOptions().then(
+  (options) => {
+    showsSignIn.value = options.showsSignIn;
+  },
+  () => undefined,
+);
+
 // Only decides which page to show. The server checks the session on every request.
 router.beforeEach(async (to) => {
   if (to.path === "/terms" || to.path === "/privacy") return true;
   // Offline or a server error: App.vue says so instead of showing the page.
-  const user = await getUser().catch(() => undefined);
-  // A guest may sign in from any page, and their chats come along.
+  let user = await getUser().catch(() => undefined);
+  // A guest may sign in from any page, and their chats come along. Typed in, it works hidden too.
   if (to.path === "/sign-in") return user && !user.isAnonymous ? "/" : true;
+  await signInOptions;
+  if (!showsSignIn.value) {
+    // Sign-in is hidden (#61): someone new is a guest at once, and stays in the chat.
+    const failure = user === null ? await startGuest().catch(() => "failed") : "signed in";
+    if (failure === null) user = await getUser();
+    if (user?.isAnonymous && needsAccount(to.path)) return "/";
+  }
   // Someone new chooses there: an account, or chatting as a guest.
   if (user === null || (user?.isAnonymous && needsAccount(to.path))) {
     return { path: "/sign-in", query: to.path === "/" ? {} : { next: to.path } };

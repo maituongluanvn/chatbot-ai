@@ -90,7 +90,9 @@ test("a guest who used all their messages is asked to sign in, and keeps the cha
 // The server's side is in guests.test.ts. Changing it here would reach other files' tests.
 test("there is no guest button while an admin has turned guests off", async ({ page }) => {
   await page.route("**/api/sign-in-options", (route) =>
-    route.fulfill({ json: { allowsSignUps: false, turnstileSiteKey: null, guestMessages: 0 } }),
+    route.fulfill({
+      json: { allowsSignUps: false, turnstileSiteKey: null, guestMessages: 0, showsSignIn: true },
+    }),
   );
   await page.goto("/");
   await expect(page).toHaveURL("/sign-in");
@@ -108,4 +110,49 @@ test("a refused guest start says why, and stays on the sign-in page", async ({ p
     "Too many guests from your network today. Please sign in.",
   );
   await expect(page).toHaveURL(/\/sign-in\?next=/);
+});
+
+/** The deployed site's switch (#61): the same server, with the sign-in buttons hidden. */
+const hideSignIn = (page: Page) =>
+  page.route("**/api/sign-in-options", async (route) => {
+    const response = await route.fetch();
+    await route.fulfill({ response, json: { ...(await response.json()), showsSignIn: false } });
+  });
+
+test("while sign-in is hidden, a visitor chats at once and is never offered to sign in", async ({
+  page,
+}) => {
+  await hideSignIn(page);
+  await page.goto("/");
+  await expect(page).toHaveURL("/");
+  await expect(sidebar(page).getByText("You are chatting as a guest.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeHidden();
+  await expect(page.getByRole("link", { name: "Sign in" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await send(page, "Hello unseen");
+  await expect(page.getByText("Mock response to: Hello unseen")).toBeVisible();
+
+  // A page that needs an account leads back to the chat, not to sign in.
+  await page.goto("/my-agents");
+  await expect(page).toHaveURL("/");
+  // Typed in, the page still works, so that accounts can sign in.
+  await page.goto("/sign-in");
+  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
+});
+
+test("while sign-in is hidden, the guest limit offers no sign-in", async ({ page }) => {
+  await hideSignIn(page);
+  await setGuestMessages(page, 1);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await send(page, "First");
+  await expect(page.getByText("Mock response to: First")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+  await send(page, "Second");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("You have used all the messages of a guest.");
+  await expect(alert).toContainText("You can still read your chats.");
+  await expect(alert.getByRole("link", { name: "Sign in" })).toBeHidden();
+  await setGuestMessages(page, 20);
 });
