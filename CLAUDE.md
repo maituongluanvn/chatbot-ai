@@ -87,6 +87,11 @@ tests/e2e        Playwright
 - Check current Cloudflare, Turborepo, Better Auth, AI SDK and Vue docs before
   using an API. The installed agents package also has docs in its docs folder.
 - Work on a branch and open one pull request per milestone.
+- When a task that changed files is done, put it on its own branch from
+  origin/master (never master, never another task's branch), commit, push, and open a PR.
+- Link all work to the issue the owner names (ask if none): branch
+  `claude/<issue>-<slug>`, every commit ends with `Refs #<issue>`, PR title ends
+  with `(#<issue>)`, PR body has `Closes #<issue>` on the last step, else `Refs #<issue>`.
 - Every access check (owner, admin, model choice) needs a test that tries to break
   it and a test that the allowed case still works.
 - Finish only when lint, typecheck, tests and build pass. Report the output.

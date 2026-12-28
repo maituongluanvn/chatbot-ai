@@ -62,6 +62,8 @@ Most sessions teach nothing worth saving. Adding nothing is a normal result.
 
 ## 4. Commit
 
-Commit these changes with the work they describe. Never write secrets, tokens, personal
-data or chat content in any of these files. Tell the owner in one or two sentences what
-changed in PROGRESS.md and which lessons you saved.
+Commit these changes with the work they describe. If the work is not yet on its own
+branch, make one from `origin/master` as `claude/<issue>-<slug>`, then push and open the
+pull request (title and body linked to the issue, as in `CLAUDE.md`). Never write
+secrets, tokens, personal data or chat content in any of these files. Tell the owner in
+one or two sentences what changed in PROGRESS.md and which lessons you saved.
