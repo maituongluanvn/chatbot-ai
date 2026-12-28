@@ -1,3 +1,4 @@
+import { i18n } from "@chatbot-ai/i18n";
 import type { Conversation } from "@chatbot-ai/shared";
 import { computed, ref } from "vue";
 import {
@@ -75,7 +76,8 @@ function touch(id: string) {
   if (conversation) byId.value.set(id, { ...conversation, updatedAt: Date.now() });
 }
 
-export const titleOf = (conversation?: Conversation) => conversation?.title ?? "New chat";
+export const titleOf = (conversation?: Conversation) =>
+  conversation?.title ?? i18n.global.t("sidebar.newChat");
 
 export const useConversations = () => ({
   groups: computed(() => groupByDate([...byId.value.values()])),

@@ -1,13 +1,18 @@
 <script setup lang="ts">
+import { useFormat, useI18n, useText } from "@chatbot-ai/i18n";
 import type { Attachment } from "../lib/use-attachments";
+
+const { t } = useI18n();
+const say = useText();
+const { percent } = useFormat();
 
 defineProps<{ attachments: Attachment[] }>();
 const emit = defineEmits<{ remove: [item: Attachment]; retry: [item: Attachment] }>();
 
 const describe = ({ status, progress, error }: Attachment): string => {
-  if (status === "failed") return error;
-  if (status === "ready") return "Attached";
-  return progress < 1 ? `Uploading ${Math.round(progress * 100)}%` : "Reading the file...";
+  if (status === "failed") return error ? say(error) : "";
+  if (status === "ready") return t("files.ready");
+  return progress < 1 ? t("files.uploading", { percent: percent(progress) }) : t("files.reading");
 };
 
 const ACTION =
@@ -15,7 +20,7 @@ const ACTION =
 </script>
 
 <template>
-  <ul v-if="attachments.length > 0" aria-label="Attached files" class="mb-2 space-y-1 text-sm">
+  <ul v-if="attachments.length > 0" :aria-label="t('files.attached')" class="mb-2 space-y-1 text-sm">
     <li
       v-for="item in attachments"
       :key="item.key"
@@ -32,18 +37,18 @@ const ACTION =
         v-if="item.status === 'failed'"
         type="button"
         :class="ACTION"
-        :aria-label="`Try again: ${item.name}`"
+        :aria-label="t('files.retryNamed', { name: item.name })"
         @click="emit('retry', item)"
       >
-        Try again
+        {{ t("ui.tryAgain") }}
       </button>
       <button
         type="button"
         :class="ACTION"
-        :aria-label="`Remove ${item.name}`"
+        :aria-label="t('files.removeNamed', { name: item.name })"
         @click="emit('remove', item)"
       >
-        Remove
+        {{ t("files.remove") }}
       </button>
     </li>
   </ul>

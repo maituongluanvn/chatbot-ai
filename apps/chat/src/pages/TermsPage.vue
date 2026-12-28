@@ -1,46 +1,46 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
+import { LanguageSelect } from "@chatbot-ai/ui/components";
 import OperatorNote from "../components/OperatorNote.vue";
 import TextPage from "../components/TextPage.vue";
+
+const { t } = useI18n();
 </script>
 
 <template>
-  <TextPage title="Terms">
+  <TextPage :title="t('terms.title')">
     <section>
-      <h2 class="mb-2 font-medium">The service</h2>
-      <p>
-        This site lets you chat with AI models. It can change, be slow or stop, and there is a daily
-        limit for each account. It comes without a guarantee.
-      </p>
+      <h2 class="mb-2 font-medium">{{ t("terms.service") }}</h2>
+      <p>{{ t("terms.serviceText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">Answers can be wrong</h2>
-      <p>
-        AI models make mistakes and can sound sure when they are wrong. Check an answer before you
-        rely on it, above all for health, law, money or safety.
-      </p>
+      <h2 class="mb-2 font-medium">{{ t("terms.wrong") }}</h2>
+      <p>{{ t("terms.wrongText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">What you may not do</h2>
+      <h2 class="mb-2 font-medium">{{ t("terms.forbidden") }}</h2>
       <ul class="list-disc space-y-1 pl-6">
-        <li>Break the law, or help others to break it.</li>
-        <li>Harass, threaten or deceive people.</li>
-        <li>Create sexual content about minors.</li>
-        <li>Attack or overload the service, or get around its limits.</li>
-        <li>Upload files that you have no right to use.</li>
+        <li>{{ t("terms.law") }}</li>
+        <li>{{ t("terms.harass") }}</li>
+        <li>{{ t("terms.minors") }}</li>
+        <li>{{ t("terms.attack") }}</li>
+        <li>{{ t("terms.upload") }}</li>
       </ul>
-      <p class="mt-2">An account that breaks these rules can be suspended.</p>
+      <p class="mt-2">{{ t("terms.suspended") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">Your content</h2>
-      <p>
-        Your messages and files stay yours. The service uses them only to answer you, as the
-        <RouterLink to="/privacy" class="text-link underline">privacy page</RouterLink> describes.
-      </p>
+      <h2 class="mb-2 font-medium">{{ t("terms.content") }}</h2>
+      <i18n-t keypath="terms.contentText" tag="p" scope="global">
+        <template #privacy>
+          <RouterLink to="/privacy" class="text-link underline">{{ t("terms.privacy") }}</RouterLink>
+        </template>
+      </i18n-t>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">Leaving</h2>
-      <p>You can delete your account at any time on your account page.</p>
+      <h2 class="mb-2 font-medium">{{ t("terms.leaving") }}</h2>
+      <p>{{ t("terms.leavingText") }}</p>
     </section>
     <OperatorNote />
+    <LanguageSelect class="max-w-40" />
   </TextPage>
 </template>

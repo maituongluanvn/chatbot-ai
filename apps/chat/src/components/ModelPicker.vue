@@ -1,9 +1,12 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import type { Conversation } from "@chatbot-ai/shared";
 import { Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
+
+const { t } = useI18n();
 
 const props = defineProps<{ conversation: Conversation }>();
 const { setModel } = useConversations();
@@ -32,9 +35,12 @@ const options = computed(() => {
   const { modelId } = props.conversation;
   const isGone = modelId !== null && !models.value.some(({ id }) => id === modelId);
   return [
-    { value: "", label: standard ? `Default (${standard.label})` : "Default" },
+    {
+      value: "",
+      label: standard ? t("models.defaultNamed", { model: standard.label }) : t("models.default"),
+    },
     ...models.value.map(({ id, label }) => ({ value: id, label })),
-    ...(isGone ? [{ value: modelId, label: "No longer available", disabled: true }] : []),
+    ...(isGone ? [{ value: modelId, label: t("models.gone"), disabled: true }] : []),
   ];
 });
 
@@ -55,10 +61,10 @@ const pick = async (value: string) => {
 
 <template>
   <div v-if="models.length > 0" class="flex min-w-0 items-center gap-2">
-    <p v-if="hasFailed" role="alert" class="text-sm text-danger">Not changed</p>
+    <p v-if="hasFailed" role="alert" class="text-sm text-danger">{{ t("models.notChanged") }}</p>
     <Select
       :key="attempt"
-      aria-label="Model"
+      :aria-label="t('models.label')"
       class="max-w-40 md:max-w-56"
       :model-value="conversation.modelId ?? ''"
       :options="options"

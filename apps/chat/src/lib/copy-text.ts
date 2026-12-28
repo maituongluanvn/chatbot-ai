@@ -1,20 +1,22 @@
-import { onScopeDispose, ref } from "vue";
+import { useI18n } from "@chatbot-ai/i18n";
+import { computed, onScopeDispose, ref } from "vue";
 
 /** Copies text, and says so for two seconds. */
 export function useCopy() {
-  const label = ref("Copy");
+  const { t } = useI18n();
+  const state = ref<"copy" | "copied" | "failed">("copy");
   let timer: ReturnType<typeof setTimeout> | undefined;
   onScopeDispose(() => clearTimeout(timer));
 
   const copy = async (text: string) => {
-    label.value = await navigator.clipboard.writeText(text).then(
-      () => "Copied",
-      () => "Not copied",
+    state.value = await navigator.clipboard.writeText(text).then(
+      () => "copied" as const,
+      () => "failed" as const,
     );
     clearTimeout(timer);
     timer = setTimeout(() => {
-      label.value = "Copy";
+      state.value = "copy";
     }, 2000);
   };
-  return { label, copy };
+  return { label: computed(() => t(`copy.${state.value}`)), copy };
 }

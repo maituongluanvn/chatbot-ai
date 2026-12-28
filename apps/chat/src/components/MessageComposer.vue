@@ -1,10 +1,14 @@
 <script setup lang="ts">
+import { useI18n, useText } from "@chatbot-ai/i18n";
 import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
 import { Textarea } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useAttachments } from "../lib/use-attachments";
 import AttachmentList from "./AttachmentList.vue";
 import ImageModelNotice from "./ImageModelNotice.vue";
+
+const { t } = useI18n();
+const say = useText();
 
 const props = defineProps<{
   conversationId: string;
@@ -99,7 +103,7 @@ const ROUND =
       :needs-images="needsImageModel"
       @change="canReadImages = $event"
     />
-    <p v-if="notice" role="alert" class="mb-2 text-sm text-danger">{{ notice }}</p>
+    <p v-if="notice" role="alert" class="mb-2 text-sm text-danger">{{ say(notice) }}</p>
     <AttachmentList :attachments="attachments" @remove="remove" @retry="retry" />
     <div
       class="glass rounded-composer border border-control p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus"
@@ -110,14 +114,15 @@ const ROUND =
         multiple
         hidden
         accept="image/png,image/jpeg,image/webp,application/pdf,.txt,.md,.markdown,.csv"
-        aria-label="Files"
+        :aria-label="t('files.label')"
         @change="onPick"
       />
       <Textarea
         v-model="text"
         bare
-        placeholder="Type a message..."
-        aria-label="Message"
+        :placeholder="t('composer.placeholder')"
+        :aria-label="t('composer.message')"
+        data-message-box
         rows="1"
         :maxlength="MAX_MESSAGE_LENGTH"
         class="field-sizing-content max-h-48 min-h-12 resize-none placeholder:text-ink-muted"
@@ -133,13 +138,13 @@ const ROUND =
           <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
             <path d="M10 4v12M4 10h12" />
           </svg>
-          Attach files
+          {{ t("composer.attach") }}
         </button>
         <button
           v-if="isAnswering"
           type="button"
-          aria-label="Stop"
-          title="Stop"
+          :aria-label="t('composer.stop')"
+          :title="t('composer.stop')"
           :class="ROUND"
           @click="emit('stop')"
         >
@@ -147,7 +152,7 @@ const ROUND =
             <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
           </svg>
         </button>
-        <button v-else type="submit" aria-label="Send" title="Send" :disabled="!canSubmit" :class="ROUND">
+        <button v-else type="submit" :aria-label="t('composer.send')" :title="t('composer.send')" :disabled="!canSubmit" :class="ROUND">
           <svg viewBox="0 0 20 20" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M10 16V4M5 9l5-5 5 5" />
           </svg>

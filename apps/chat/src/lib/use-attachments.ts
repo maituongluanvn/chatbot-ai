@@ -1,3 +1,4 @@
+import { LocalError, type Text } from "@chatbot-ai/i18n";
 import { type FileInfo, isImage } from "@chatbot-ai/shared";
 import { computed, onScopeDispose, reactive, ref } from "vue";
 import { deleteFile, uploadFile } from "./api";
@@ -9,7 +10,7 @@ export interface Attachment {
   status: "uploading" | "ready" | "failed";
   /** From 0 to 1. The server still reads the file after 1. */
   progress: number;
-  error: string;
+  error: Text | null;
   info?: FileInfo;
   /** A local address, only for images. */
   preview?: string;
@@ -21,7 +22,7 @@ let nextKey = 0;
 export function useAttachments(conversationId: string) {
   const { limits } = useModels();
   const attachments = ref<Attachment[]>([]);
-  const notice = ref("");
+  const notice = ref<Text | null>(null);
   const sources = new Map<number, { file: File; abort: AbortController }>();
   // One at a time, because the Worker holds each upload in memory.
   let queue: Promise<void> = Promise.resolve();
@@ -41,12 +42,12 @@ export function useAttachments(conversationId: string) {
       if (source.abort.signal.aborted) await deleteFile(item.info.id).catch(() => undefined);
     } catch (error) {
       item.status = "failed";
-      item.error = error instanceof Error ? error.message : "The upload failed.";
+      item.error = error instanceof LocalError ? error.text : { key: "errors.uploadFailed" };
     }
   };
 
   const start = (item: Attachment) => {
-    Object.assign(item, { status: "uploading", progress: 0, error: "" });
+    Object.assign(item, { status: "uploading", progress: 0, error: null });
     queue = queue.then(() => upload(item));
   };
 
@@ -57,15 +58,15 @@ export function useAttachments(conversationId: string) {
   };
 
   const add = (files: Iterable<File>) => {
-    notice.value = "";
+    notice.value = null;
     const { maxFileMb, maxFilesPerMessage } = limits.value;
     for (const file of files) {
       if (attachments.value.length >= maxFilesPerMessage) {
-        notice.value = `A message can have ${maxFilesPerMessage} files at most.`;
+        notice.value = { key: "files.tooMany", params: { count: maxFilesPerMessage } };
         return;
       }
       if (file.size > maxFileMb * 1024 * 1024) {
-        notice.value = `${file.name} is larger than ${maxFileMb} MB.`;
+        notice.value = { key: "files.tooLarge", params: { name: file.name, size: maxFileMb } };
         continue;
       }
       nextKey += 1;
@@ -74,7 +75,7 @@ export function useAttachments(conversationId: string) {
         name: file.name,
         status: "uploading",
         progress: 0,
-        error: "",
+        error: null,
         preview: isImage(file.type) ? URL.createObjectURL(file) : undefined,
       });
       sources.set(item.key, { file, abort: new AbortController() });
@@ -86,7 +87,7 @@ export function useAttachments(conversationId: string) {
   const remove = (item: Attachment) => {
     forget(item);
     attachments.value = attachments.value.filter(({ key }) => key !== item.key);
-    notice.value = "";
+    notice.value = null;
     // If this fails, the daily job removes the file.
     if (item.info) void deleteFile(item.info.id).catch(() => undefined);
   };
@@ -100,7 +101,7 @@ export function useAttachments(conversationId: string) {
         name: info.name,
         status: "ready",
         progress: 1,
-        error: "",
+        error: null,
         info,
         preview: isImage(info.mime) ? `/api/files/${info.id}` : undefined,
       });
@@ -111,7 +112,7 @@ export function useAttachments(conversationId: string) {
   const clear = () => {
     attachments.value.forEach(forget);
     attachments.value = [];
-    notice.value = "";
+    notice.value = null;
   };
   onScopeDispose(clear);
 

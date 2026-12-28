@@ -1,3 +1,4 @@
+import { LocalError } from "@chatbot-ai/i18n";
 import {
   type Conversation,
   type ConversationPage,
@@ -43,15 +44,15 @@ export async function fetchSignInOptions(): Promise<SignInOptions> {
   return SignInOptionsSchema.parse(await read(await call("/sign-in-options")));
 }
 
-/** Throws an Error whose message can be shown to the user. */
+/** Throws a LocalError, whose sentence can be shown to the user. */
 async function expectOk(response: Response): Promise<Response> {
   if (response.ok) return response;
   const body = ErrorSchema.safeParse(await response.json().catch(() => undefined));
-  throw new Error(body.success ? body.data.error : "Something went wrong. Please try again.");
+  throw new LocalError(body.success ? { raw: body.data.error } : { key: "errors.generic" });
 }
 
 const offline = () => {
-  throw new Error("The server did not answer. Check your connection and try again.");
+  throw new LocalError({ key: "errors.noAnswer" });
 };
 
 /** Saves the file through a link, as a click on one would. */
@@ -84,7 +85,8 @@ export function uploadFile(
 ): Promise<FileInfo> {
   return new Promise((resolve, reject) => {
     const request = new XMLHttpRequest();
-    const fail = (message = "The upload failed.") => reject(new Error(message));
+    const fail = (message?: string) =>
+      reject(new LocalError(message ? { raw: message } : { key: "errors.uploadFailed" }));
     request.open(
       "POST",
       `/api/conversations/${conversationId}/files?name=${encodeURIComponent(file.name)}`,

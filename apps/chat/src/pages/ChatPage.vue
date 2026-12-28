@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { type ChatMessage, isImage, useConversation } from "@chatbot-ai/shared";
+import { useI18n } from "@chatbot-ai/i18n";
+import { CHAT_ERRORS, type ChatMessage, isImage, useConversation } from "@chatbot-ai/shared";
 import { Button, Dialog } from "@chatbot-ai/ui/components";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
@@ -9,6 +10,8 @@ import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
 import { useOnline } from "../lib/use-online";
 import { useStickToBottom } from "../lib/use-stick-to-bottom";
+
+const { t } = useI18n();
 
 const props = defineProps<{ id: string }>();
 const {
@@ -58,22 +61,28 @@ const onDrop = (event: DragEvent) => {
   composer.value?.add(files);
 };
 
-const announcement = ref("");
+const isComplete = ref(false);
+// The chat session's own errors are codes. The server's are sentences.
+const errorText = computed(() => {
+  if (error.value === CHAT_ERRORS.notDelivered) return t("errors.notDelivered");
+  if (error.value === CHAT_ERRORS.answerFailed) return t("errors.answerFailed");
+  return error.value;
+});
 watch(status, (value, before) => {
   if (value === "signed-out") goToSignIn();
-  if (value === "ready" && before === "streaming") announcement.value = "The answer is complete.";
-  else if (value !== "ready") announcement.value = "";
+  if (value === "ready" && before === "streaming") isComplete.value = true;
+  else if (value !== "ready") isComplete.value = false;
   // The answer may have come from a new default, which the model menu should name.
   if (before === "thinking" || before === "streaming") loadModels();
 });
 watch(title, (value) => value && applyTitle(props.id, value, icon.value));
 
 const progress = computed(() => {
-  if (!isOnline.value) return "You are offline. The chat continues when you are back.";
-  if (isReconnecting.value) return "Reconnecting...";
-  if (status.value === "connecting") return "Loading...";
-  if (status.value === "thinking") return "Thinking...";
-  if (status.value === "streaming") return "Answering...";
+  if (!isOnline.value) return t("chat.offline");
+  if (isReconnecting.value) return t("chat.reconnecting");
+  if (status.value === "connecting") return t("ui.loading");
+  if (status.value === "thinking") return t("chat.thinking");
+  if (status.value === "streaming") return t("chat.answering");
   return "";
 });
 
@@ -120,20 +129,20 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
       class="absolute inset-2 z-10 flex items-center justify-center rounded-card border-2 border-dashed border-focus bg-canvas text-ink"
       @dragleave="isDragging = false"
     >
-      Drop the files to attach them
+      {{ t("chat.dropFiles") }}
     </div>
     <main ref="scroller" :class="['overflow-y-auto', !isEmpty && 'flex-1']" tabindex="-1">
       <div ref="content" class="mx-auto max-w-3xl space-y-6 px-4 py-6 text-base leading-[1.6]">
         <div v-if="status === 'not-found'" class="py-12 text-center">
-          <p class="mb-2 text-ink">Conversation not found</p>
-          <RouterLink to="/" class="text-link">Back to start</RouterLink>
+          <p class="mb-2 text-ink">{{ t("chat.notFound") }}</p>
+          <RouterLink to="/" class="text-link">{{ t("chat.backToStart") }}</RouterLink>
         </div>
 
         <div v-else-if="isEmpty" class="text-center">
           <h2 class="headline">
-            What can I help with?
+            {{ t("home.heading") }}
           </h2>
-          <p class="mt-2 text-ink-muted">Type a message below to start.</p>
+          <p class="mt-2 text-ink-muted">{{ t("chat.hint") }}</p>
         </div>
 
         <MessageItem
@@ -147,13 +156,13 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
         />
 
         <p role="status" class="text-sm text-ink-muted">
-          {{ progress }}<span class="sr-only">{{ announcement }}</span>
+          {{ progress }}<span class="sr-only">{{ isComplete ? t("chat.complete") : "" }}</span>
         </p>
 
         <div v-if="error" role="alert" class="rounded-card border border-danger p-4">
-          <p class="text-danger">{{ error }}</p>
+          <p class="text-danger">{{ errorText }}</p>
           <Button v-if="lastQuestion" variant="secondary" size="sm" class="mt-3" @click="tryAgain">
-            Try again
+            {{ t("ui.tryAgain") }}
           </Button>
         </div>
       </div>
@@ -167,7 +176,7 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
         class="absolute -top-12 left-1/2 -translate-x-1/2"
         @click="toBottom"
       >
-        Go to latest
+        {{ t("chat.latest") }}
       </Button>
       <div class="mx-auto max-w-3xl px-4 pt-1 pb-4">
         <MessageComposer
@@ -183,13 +192,15 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
       </div>
     </footer>
 
-    <Dialog title="Remove later messages?" :open="pending !== null" @close="pending = null">
+    <Dialog :title="t('chat.removeLater')" :open="pending !== null" @close="pending = null">
       <p class="text-ink-muted">
-        This replaces {{ pending?.removed }} messages, up to the end of the chat. You cannot undo this.
+        {{
+          t("chat.removeLaterHelp", { count: pending?.removed ?? 0 }, { plural: pending?.removed ?? 0 })
+        }}
       </p>
       <div class="mt-4 flex justify-end gap-2">
-        <Button type="button" variant="ghost" size="sm" autofocus @click="pending = null">Cancel</Button>
-        <Button type="button" size="sm" @click="confirm">Continue</Button>
+        <Button type="button" variant="ghost" size="sm" autofocus @click="pending = null">{{ t("ui.cancel") }}</Button>
+        <Button type="button" size="sm" @click="confirm">{{ t("chat.continue") }}</Button>
       </div>
     </Dialog>
   </div>

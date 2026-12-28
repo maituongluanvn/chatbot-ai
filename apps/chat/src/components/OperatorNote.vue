@@ -1,13 +1,16 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import { OPERATOR } from "../lib/operator";
+
+const { t } = useI18n();
 </script>
 
 <template>
   <section>
-    <h2 class="mb-2 font-medium">Contact</h2>
+    <h2 class="mb-2 font-medium">{{ t("page.contact") }}</h2>
     <p v-if="OPERATOR.name && OPERATOR.contact">
-      {{ OPERATOR.name }} runs this site. Contact: {{ OPERATOR.contact }}
+      {{ t("page.operator", { name: OPERATOR.name, contact: OPERATOR.contact }) }}
     </p>
-    <p v-else class="text-ink-muted">The operator has not added their contact details yet.</p>
+    <p v-else class="text-ink-muted">{{ t("page.noOperator") }}</p>
   </section>
 </template>

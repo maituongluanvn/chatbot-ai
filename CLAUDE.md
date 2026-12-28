@@ -27,6 +27,7 @@ apps/api         The API Worker: public Hono routes, ChatAgent, the AdminApi
                  entrypoint, scheduled jobs
 packages/db      Drizzle schema and D1 migrations
 packages/shared  Zod schemas and types used by all apps
+packages/i18n    Language choice, formats, and the catalogs of packages/ui (vi, en)
 packages/ui      Vue components and Tailwind theme used by both apps
 packages/config  Shared TypeScript and Biome settings
 tests/e2e        Playwright

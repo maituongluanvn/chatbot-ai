@@ -1,9 +1,13 @@
 <script setup lang="ts">
-import { Button, Dialog, Field, Input } from "@chatbot-ai/ui/components";
+import { LocalError, type Text, useI18n, useText } from "@chatbot-ai/i18n";
+import { Button, Dialog, Field, Input, LanguageSelect } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
 import TextPage from "../components/TextPage.vue";
 import { deleteAccount, exportData } from "../lib/api";
 import { getUser, type User } from "../lib/auth";
+
+const { t } = useI18n();
+const say = useText();
 
 const user = ref<User | null>(null);
 onMounted(async () => {
@@ -11,7 +15,7 @@ onMounted(async () => {
 });
 
 const busy = ref<"export" | "delete" | null>(null);
-const failure = ref("");
+const failure = ref<Text | null>(null);
 const isAsking = ref(false);
 const typed = ref("");
 const isConfirmed = computed(
@@ -20,18 +24,18 @@ const isConfirmed = computed(
 
 const run = async (kind: "export" | "delete", action: () => Promise<void>) => {
   busy.value = kind;
-  failure.value = "";
+  failure.value = null;
   try {
     await action();
   } catch (error) {
-    failure.value = error instanceof Error ? error.message : "Something went wrong.";
+    failure.value = error instanceof LocalError ? error.text : { key: "ui.failed" };
   } finally {
     busy.value = null;
   }
 };
 
 const openDialog = () => {
-  failure.value = "";
+  failure.value = null;
   typed.value = "";
   isAsking.value = true;
 };
@@ -45,46 +49,50 @@ const remove = () =>
 </script>
 
 <template>
-  <TextPage title="Your account">
+  <TextPage :title="t('account.title')">
     <dl v-if="user">
-      <dt class="text-sm text-ink-muted">Name</dt>
+      <dt class="text-sm text-ink-muted">{{ t("account.name") }}</dt>
       <dd class="mb-3 wrap-anywhere">{{ user.name }}</dd>
-      <dt class="text-sm text-ink-muted">Email</dt>
+      <dt class="text-sm text-ink-muted">{{ t("account.email") }}</dt>
       <dd class="wrap-anywhere">{{ user.email }}</dd>
     </dl>
-    <p v-if="failure && !isAsking" role="alert" class="text-danger">{{ failure }}</p>
+    <p v-if="failure && !isAsking" role="alert" class="text-danger">{{ say(failure) }}</p>
 
     <section>
-      <h2 class="mb-1 font-medium">Download your data</h2>
+      <h2 class="mb-2 font-medium">{{ t("ui.language") }}</h2>
+      <LanguageSelect class="max-w-40" />
+    </section>
+
+    <section>
+      <h2 class="mb-1 font-medium">{{ t("account.download") }}</h2>
       <p class="mb-3 text-ink-muted">
-        One JSON file with your profile, chats and usage. It lists your files; open the chats to
-        download them.
+        {{ t("account.downloadHelp") }}
       </p>
       <Button variant="secondary" :disabled="busy !== null" @click="run('export', exportData)">
-        {{ busy === "export" ? "Preparing..." : "Download" }}
+        {{ busy === "export" ? t("account.preparing") : t("account.downloadButton") }}
       </Button>
     </section>
 
     <section>
-      <h2 class="mb-1 font-medium">Delete your account</h2>
+      <h2 class="mb-1 font-medium">{{ t("account.delete") }}</h2>
       <p class="mb-3 text-ink-muted">
-        This deletes your account with all chats and files. You cannot undo it.
+        {{ t("account.deleteHelp") }}
       </p>
       <Button variant="secondary" :disabled="busy !== null || !user" @click="openDialog">
-        Delete account
+        {{ t("account.deleteButton") }}
       </Button>
     </section>
 
-    <Dialog :open="isAsking" title="Delete your account?" @close="isAsking = false">
+    <Dialog :open="isAsking" :title="t('account.deleteTitle')" @close="isAsking = false">
       <form @submit.prevent="remove">
-        <p class="mb-4 text-ink-muted">All your chats and files will be deleted for good.</p>
-        <Field :label="`Type ${user?.email} to confirm`">
+        <p class="mb-4 text-ink-muted">{{ t("account.deleteWarning") }}</p>
+        <Field :label="t('account.typeToConfirm', { email: user?.email ?? '' })">
           <Input v-model="typed" type="text" autocomplete="off" autofocus />
         </Field>
-        <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ failure }}</p>
+        <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ say(failure) }}</p>
         <div class="mt-4 flex justify-end gap-2">
-          <Button type="button" variant="ghost" @click="isAsking = false">Cancel</Button>
-          <Button type="submit" :disabled="!isConfirmed || busy !== null">Delete account</Button>
+          <Button type="button" variant="ghost" @click="isAsking = false">{{ t("ui.cancel") }}</Button>
+          <Button type="submit" :disabled="!isConfirmed || busy !== null">{{ t("account.deleteButton") }}</Button>
         </div>
       </form>
     </Dialog>

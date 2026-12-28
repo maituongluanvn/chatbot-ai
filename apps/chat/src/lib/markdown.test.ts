@@ -1,8 +1,14 @@
-import { mount } from "@vue/test-utils";
+import { i18n } from "@chatbot-ai/i18n";
+import { config, mount } from "@vue/test-utils";
 import { describe, expect, it } from "vitest";
 import { nextTick } from "vue";
 import MarkdownText from "../components/MarkdownText.vue";
+import { en } from "../locales/en";
 import { createBlockParser } from "./markdown";
+
+// The components look their texts up, as in the app.
+i18n.global.setLocaleMessage("en", en);
+config.global.plugins.push(i18n);
 
 const show = (text: string) => mount(MarkdownText, { props: { text } });
 

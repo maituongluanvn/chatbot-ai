@@ -5,6 +5,7 @@ interface Turnstile {
     element: HTMLElement,
     options: {
       sitekey: string;
+      language: string;
       callback: (token: string) => void;
       "expired-callback": () => void;
       "error-callback": () => void;
@@ -31,11 +32,13 @@ const load = () =>
 export async function showTurnstile(
   element: HTMLElement,
   sitekey: string,
+  language: string,
   onToken: (token: string | null) => void,
 ): Promise<{ reset: () => void; remove: () => void }> {
   const turnstile = await load();
   const id = turnstile.render(element, {
     sitekey,
+    language,
     callback: onToken,
     "expired-callback": () => onToken(null),
     "error-callback": () => onToken(null),

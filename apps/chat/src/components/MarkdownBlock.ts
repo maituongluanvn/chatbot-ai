@@ -1,3 +1,4 @@
+import { i18n } from "@chatbot-ai/i18n";
 import type { Nodes, Table } from "mdast";
 import { type FunctionalComponent, h, type VNodeChild } from "vue";
 import { safeUrl } from "../lib/markdown";
@@ -43,7 +44,12 @@ const table = ({ align, children: [head, ...rows] }: Table) => {
     );
   return h(
     "div",
-    { class: `overflow-x-auto ${FOCUS}`, tabindex: 0, role: "region", "aria-label": "Table" },
+    {
+      class: `overflow-x-auto ${FOCUS}`,
+      tabindex: 0,
+      role: "region",
+      "aria-label": i18n.global.t("markdown.table"),
+    },
     h("table", { class: "min-w-full text-sm" }, [
       h("thead", h("tr", cells(head, "th"))),
       h(
@@ -113,7 +119,11 @@ function render(node: Nodes): VNodeChild {
     case "image": {
       // Loading it would tell its server that the answer was read, so only link to it.
       const url = safeUrl(node.url, ["http:", "https:"]);
-      return link(url, [`Image: ${node.alt || "no description"}`]);
+      return link(url, [
+        i18n.global.t("markdown.image", {
+          alt: node.alt || i18n.global.t("markdown.noDescription"),
+        }),
+      ]);
     }
     case "linkReference":
       return h("span", all(node.children));

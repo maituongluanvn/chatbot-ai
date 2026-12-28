@@ -6,10 +6,10 @@ export interface ConversationGroup {
 }
 
 const LABELS: [days: number, label: string][] = [
-  [0, "Today"],
-  [1, "Yesterday"],
-  [7, "Previous 7 days"],
-  [30, "Previous 30 days"],
+  [0, "dates.today"],
+  [1, "dates.yesterday"],
+  [7, "dates.week"],
+  [30, "dates.month"],
 ];
 
 /** Groups by the user's calendar days, newest first. Empty groups are left out. */
@@ -19,7 +19,8 @@ export function groupByDate(conversations: Conversation[], now = new Date()): Co
 
   const groups = new Map<string, Conversation[]>();
   for (const conversation of conversations.toSorted((a, b) => b.updatedAt - a.updatedAt)) {
-    const label = LABELS.find(([days]) => conversation.updatedAt >= startOf(days))?.[1] ?? "Older";
+    const label =
+      LABELS.find(([days]) => conversation.updatedAt >= startOf(days))?.[1] ?? "dates.older";
     groups.set(label, [...(groups.get(label) ?? []), conversation]);
   }
   return [...groups].map(([label, items]) => ({ label, conversations: items }));

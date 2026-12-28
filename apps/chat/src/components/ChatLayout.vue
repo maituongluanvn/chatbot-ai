@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useI18n } from "@chatbot-ai/i18n";
 import { Button } from "@chatbot-ai/ui/components";
 import { computed, nextTick, onScopeDispose, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
@@ -6,6 +7,8 @@ import { titleOf, useConversations } from "../lib/use-conversations";
 import ConversationSidebar from "./ConversationSidebar.vue";
 import ModelPicker from "./ModelPicker.vue";
 import TopicIcon from "./TopicIcon.vue";
+
+const { t } = useI18n();
 
 const route = useRoute();
 const { find, open } = useConversations();
@@ -40,7 +43,7 @@ window.addEventListener(
       void sidebar.value?.startChat();
     } else if (event.shiftKey && key === "escape") {
       event.preventDefault();
-      document.querySelector<HTMLElement>("textarea[aria-label=Message]")?.focus();
+      document.querySelector<HTMLElement>("textarea[data-message-box]")?.focus();
     }
   },
   { signal: listeners.signal },
@@ -50,7 +53,7 @@ const id = computed(() => (typeof route.params.id === "string" ? route.params.id
 watch(id, (value) => value && open(value), { immediate: true });
 
 const conversation = computed(() => (id.value ? find(id.value) : undefined));
-const title = computed(() => (id.value ? titleOf(conversation.value) : "Chat"));
+const title = computed(() => (id.value ? titleOf(conversation.value) : t("layout.chat")));
 </script>
 
 <template>
@@ -76,7 +79,7 @@ const title = computed(() => (id.value ? titleOf(conversation.value) : "Chat"));
           :aria-expanded="isMenuOpen"
           @click="isMenuOpen = !isMenuOpen"
         >
-          {{ isMenuOpen ? "Close" : "Chats" }}
+          {{ isMenuOpen ? t("ui.close") : t("layout.chats") }}
         </Button>
         <TopicIcon v-if="conversation" :topic="conversation.icon" />
         <h1 class="min-w-0 truncate text-lg font-medium text-ink">{{ title }}</h1>

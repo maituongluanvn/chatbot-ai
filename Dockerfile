@@ -10,7 +10,7 @@ RUN mkdir -p .turbo node_modules \
     apps/api/node_modules apps/api/.wrangler apps/api/.turbo \
     apps/chat/node_modules apps/chat/dist apps/chat/.turbo \
     apps/admin/node_modules apps/admin/dist apps/admin/.wrangler apps/admin/.turbo \
-    packages/config/node_modules packages/db/node_modules \
+    packages/config/node_modules packages/db/node_modules packages/i18n/node_modules \
     packages/shared/node_modules packages/ui/node_modules \
   && chown -R node:node /workspace
 

@@ -6,6 +6,7 @@ export { default as Dialog } from "./Dialog.vue";
 export { default as ErrorNotice } from "./ErrorNotice.vue";
 export { default as Field } from "./Field.vue";
 export { default as Input } from "./Input.vue";
+export { default as LanguageSelect } from "./LanguageSelect.vue";
 export { default as LoadState } from "./LoadState.vue";
 export { default as PageHeader } from "./PageHeader.vue";
 export { default as Select } from "./Select.vue";

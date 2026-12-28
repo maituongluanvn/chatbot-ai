@@ -1,3 +1,4 @@
+import { startI18n } from "@chatbot-ai/i18n";
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
@@ -39,4 +40,11 @@ router.beforeEach(async (to) => {
   if (user === null) return { path: "/sign-in", query: to.path === "/" ? {} : { next: to.path } };
 });
 
-createApp(App).use(router).mount("#app");
+// The language is loaded first, so that the wrong one never shows.
+startI18n(
+  {
+    en: () => import("./locales/en").then(({ en }) => en),
+    vi: () => import("./locales/vi").then(({ vi }) => vi),
+  },
+  "title",
+).then((i18n) => createApp(App).use(router).use(i18n).mount("#app"));

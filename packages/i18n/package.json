@@ -1,0 +1,26 @@
+{
+  "name": "@chatbot-ai/i18n",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./en": "./src/locales/en.ts",
+    "./vi": "./src/locales/vi.ts"
+  },
+  "scripts": {
+    "lint": "biome check .",
+    "typecheck": "tsc",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "vue": "catalog:",
+    "vue-i18n": "catalog:"
+  },
+  "devDependencies": {
+    "@chatbot-ai/config": "workspace:*",
+    "jsdom": "^26.1.0",
+    "typescript": "catalog:",
+    "vitest": "^5.1.2"
+  }
+}
