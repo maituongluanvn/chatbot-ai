@@ -47,9 +47,11 @@
       }
     },
     "production": {
-      // The Worker name is the first part of its workers.dev address.
+      // The name stays: the admin Worker's service binding and the D1 data refer to it.
       "name": "chat-staging",
-      "workers_dev": true,
+      // One address only. The Origin check would refuse every other one.
+      "workers_dev": false,
+      "routes": [{ "pattern": "chatbot.mailuan.app", "custom_domain": true }],
       "preview_urls": false,
       "durable_objects": {
         "bindings": [
@@ -77,10 +79,10 @@
       "vars": {
         "ENVIRONMENT": "production",
         // "true" stops asking for Cloudflare Access. See docs/launch.md before changing it.
-        "IS_PUBLIC": "false",
+        "IS_PUBLIC": "true",
         // "true" brings back the sign-in buttons of the chat app (#61). Until then everyone is a guest.
         "SHOWS_SIGN_IN": "false",
-        "APP_ORIGIN": "https://chat-staging.mailuan-aus.workers.dev",
+        "APP_ORIGIN": "https://chatbot.mailuan.app",
         "AI_GATEWAY_ID": "chatbot-ai",
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",
         "CHAT_POLICY_AUD": "b0da8a236ac2c9ad7ca80c6e7ddcec0da7b63d102de4b9e34a05fbb8d13adef5",

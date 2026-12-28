@@ -10,7 +10,9 @@ unless forgetting it would break something in many kinds of task.
 - 2026-12-28: The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
 - 2026-12-27: The default model is `@cf/openai/gpt-oss-120b` with Gemma as its fallback, because the Workers Free plan
   refuses DeepSeek V4.1 Flash. Other models start disabled until a test passes.
-- 2026-12-27: The address is `chat-staging.mailuan-aus.workers.dev`, because the owner does not want to buy a domain
+- 2026-12-28: The chat site is public at `chatbot.mailuan.app` (#63), a custom domain of the `chat-staging` Worker.
+  `workers.dev` is off, so there is one origin. The Worker keeps its name for the admin's service binding.
+- 2026-12-27 (replaced by #63): The address is `chat-staging.mailuan-aus.workers.dev`, because the owner does not want to buy a domain
   now. A self-hosted Access application protects it; the Worker's own "Access" tab blocks WebSockets.
 - 2026-12-27: The owner put off the live checks on the deployed site. Do the two-account check before anyone else
   uses the site.
