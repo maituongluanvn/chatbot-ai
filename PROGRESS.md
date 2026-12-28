@@ -5,11 +5,10 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 
 ## Now
 
-- **Built:** M0 to M9, step 1 of #31 (languages, chat app), step 1 of #37 (custom agents, PR #54) and step 1 of #34
-  (projects, stacked on #54). GitHub issues are the scope now.
-- **Next:** #31 step 2 (texts of server errors), #37 step 2 (templates, starters on the empty chat), #34 step 2
-  (memory), #43, then #38, one step per pull request.
-- **Blocked:** #41 needs #37 and #38 finished, and the public launch.
+- **Built:** M0 to M9, step 1 of #31 (languages, chat app), #37 (custom agents, with templates, duplicate and
+  starters) and step 1 of #34 (projects). GitHub issues are the scope now.
+- **Next:** #31 step 2 (texts of server errors), #34 step 2 (memory), #43, then #38, one step per pull request.
+- **Blocked:** #41 needs #38 finished, and the public launch.
 
 ## Open tasks
 
@@ -34,7 +33,8 @@ Other:
 ## Waiting for the owner
 
 - Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts`, above all terms and privacy (#31), and the agent
-  and project texts (#37, #34), where "agent" is "trợ lý riêng" and "project" is "dự án".
+  and project texts (#37, #34), where "agent" is "trợ lý riêng" and "project" is "dự án". Also the four agent
+  templates in `agentTemplates`, in both languages.
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.

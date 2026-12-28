@@ -18,10 +18,11 @@ import { useModels } from "../lib/use-models";
 const { t } = useI18n();
 const say = useText();
 
-/** Null makes a new agent. */
+/** Null makes a new agent, filled in from `initial` when there is one, such as a template. */
 const props = defineProps<{
   open: boolean;
   agent: Agent | null;
+  initial?: CreateAgent | null;
   save: (agent: CreateAgent) => Promise<unknown>;
 }>();
 const emit = defineEmits<{ close: [] }>();
@@ -42,7 +43,7 @@ watch(
   (isOpen) => {
     if (!isOpen) return;
     void load();
-    const { agent } = props;
+    const agent = props.agent ?? props.initial;
     name.value = agent?.name ?? "";
     icon.value = agent?.icon ?? "";
     description.value = agent?.description ?? "";
