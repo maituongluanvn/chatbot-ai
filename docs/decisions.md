@@ -33,6 +33,12 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-28: Visitors chat as guests (#57), with Better Auth's anonymous plugin, so every owner check stays. A guest
+  may send 20 messages in total (`guestMessages` on the admin site, 0 turns guests off) and only chat: uploads,
+  agents, projects, export and deleting the account answer 403. Signing in moves the guest's chats into the account.
+- 2026-12-28: A guest starts without Turnstile, so the app needs no click first. Instead one address (an IPv6 /64)
+  starts 5 guests a day, the site's daily cost limit holds, and a daily job removes guests whose sessions ended.
+
 - 2026-12-28: Agent templates are texts in the chat app's catalogs that only fill the new-agent form, so they come in
   the user's language and the server checks the result like any agent. Duplicate is a plain create in the browser.
 - 2026-12-28: An archived project keeps its chats and refuses new ones (409). Moving a chat into another user's or an

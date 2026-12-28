@@ -1,0 +1,89 @@
+import { expect, type Page, test } from "@playwright/test";
+
+const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
+
+const sidebar = (page: Page) => page.getByRole("navigation", { name: "Chats" });
+
+/** The admin's limit for guests. It is the whole site's, so these tests run one after another. */
+async function setGuestMessages(page: Page, guestMessages: number) {
+  const login = await page.request.post(`${adminUrl}/api/admin/session`, {
+    headers: { Origin: adminUrl },
+    data: { username: "admin", password: "adminadmin" },
+  });
+  expect(login.ok()).toBe(true);
+  const response = await page.request.patch(`${adminUrl}/api/admin/settings`, {
+    headers: { Origin: adminUrl },
+    data: { guestMessages },
+  });
+  expect(response.ok()).toBe(true);
+}
+
+const send = async (page: Page, text: string) => {
+  await page.getByRole("textbox", { name: "Message" }).fill(text);
+  await page.getByRole("button", { name: "Send" }).click();
+};
+
+test.describe.configure({ mode: "serial" });
+
+test.afterAll(async ({ browser }) => {
+  const page = await browser.newPage();
+  await setGuestMessages(page, 20);
+  await page.close();
+});
+
+test("a visitor chats at once as a guest, with only what a guest can use", async ({ page }) => {
+  await page.goto("/");
+  await expect(page).toHaveURL("/");
+  await expect(sidebar(page).getByText(/You are chatting as a guest/)).toBeVisible();
+  await expect(sidebar(page).getByRole("link", { name: "Agents" })).toBeHidden();
+  await expect(sidebar(page).getByRole("link", { name: "Projects" })).toBeHidden();
+  await expect(sidebar(page).getByRole("button", { name: "Sign out" })).toBeHidden();
+
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await expect(page.getByRole("button", { name: "Attach files" })).toBeHidden();
+  await send(page, "Hello as a guest");
+  await expect(page.getByText("Mock response to: Hello as a guest")).toBeVisible();
+
+  // A page that needs an account asks to sign in, and the way back is the chat.
+  await page.goto("/my-agents");
+  await expect(page).toHaveURL(/\/sign-in\?next=\/my-agents/);
+  await expect(
+    page.getByText("The chats you started as a guest move into your account."),
+  ).toBeVisible();
+  await page.getByRole("link", { name: "Back to the chat" }).click();
+  await expect(page).toHaveURL("/");
+  await expect(sidebar(page).getByRole("list").getByRole("link")).toHaveCount(1);
+});
+
+test("a guest who used all their messages is asked to sign in, and keeps the chat", async ({
+  page,
+}) => {
+  await setGuestMessages(page, 1);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Start New Chat" }).click();
+  await send(page, "First");
+  await expect(page.getByText("Mock response to: First")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+
+  await send(page, "Second");
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText("You have used all the messages of a guest.");
+  await expect(page.getByText("Mock response to: Second")).toBeHidden();
+  const chat = new URL(page.url()).pathname;
+  await alert.getByRole("link", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(`/sign-in?next=${chat}`);
+  await expect(page.getByRole("button", { name: "Continue with GitHub" })).toBeVisible();
+});
+
+// The server's side is in guests.test.ts. Turning guests off here would reach other files' tests.
+test("no guest starts while an admin has turned guests off", async ({ page }) => {
+  await page.route("**/api/auth/sign-in/anonymous", (route) =>
+    route.fulfill({ status: 404, json: { error: "Not found" } }),
+  );
+  await page.route("**/api/sign-in-options", (route) =>
+    route.fulfill({ json: { allowsSignUps: false, turnstileSiteKey: null, guestMessages: 0 } }),
+  );
+  await page.goto("/");
+  await expect(page).toHaveURL("/sign-in");
+  await expect(page.getByRole("link", { name: "Chat without an account" })).toBeHidden();
+});

@@ -104,8 +104,8 @@ test.describe("Chat list", () => {
 });
 
 anonymous("a visitor is sent to sign in, and told when a provider is missing", async ({ page }) => {
-  await page.goto(`/c/${crypto.randomUUID()}`);
-  await expect(page).toHaveURL(/\/sign-in\?next=\/c\//);
+  await page.goto("/account");
+  await expect(page).toHaveURL(/\/sign-in\?next=\/account/);
   await page.getByRole("button", { name: "Continue with GitHub" }).click();
   await expect(page.getByRole("alert")).toHaveText("This sign-in option is not set up here.");
 });
@@ -118,5 +118,6 @@ anonymous("a failed session check says so, and can be tried again", async ({ pag
 
   await page.unroute("**/api/auth/get-session");
   await page.getByRole("button", { name: "Try again" }).click();
-  await expect(page).toHaveURL("/sign-in");
+  // Now the server answers, and the visitor chats as a guest.
+  await expect(page.getByRole("button", { name: "Start New Chat" })).toBeVisible();
 });

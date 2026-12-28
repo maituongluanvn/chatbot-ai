@@ -5,7 +5,7 @@ import { Button, LanguageSelect } from "@chatbot-ai/ui/components";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { fetchSignInOptions } from "../lib/api";
-import { type Provider, signIn } from "../lib/auth";
+import { isGuest, type Provider, signIn } from "../lib/auth";
 import { showTurnstile } from "../lib/turnstile";
 
 const { t, locale } = useI18n();
@@ -52,6 +52,12 @@ watch(locale, async () => {
 });
 onBeforeUnmount(() => check?.remove());
 
+/** Where a guest goes back to without signing in: the chat they came from, else the start. */
+const backTo = computed(() => {
+  const { next } = route.query;
+  return isGuest.value && typeof next === "string" && /^\/c\/[\w-]+$/.test(next) ? next : "/";
+});
+
 const isWaiting = computed(() => Boolean(options.value?.turnstileSiteKey) && token.value === null);
 
 // Better Auth comes back here with ?error=... when a provider refused or the user is banned.
@@ -84,6 +90,7 @@ const start = async (provider: Provider) => {
     <p v-if="route.query.deleted !== undefined" role="status" class="text-ink">
       {{ t("signIn.deleted") }}
     </p>
+    <p v-if="isGuest" class="max-w-sm text-ink-muted">{{ t("signIn.keepsGuestChats") }}</p>
     <div class="flex w-full max-w-xs flex-col gap-3">
       <Button
         v-for="{ id, name } in providers"
@@ -100,6 +107,13 @@ const start = async (provider: Provider) => {
     <p v-else-if="options && !options.allowsSignUps" class="text-ink-muted">
       {{ t("signIn.closed") }}
     </p>
+    <RouterLink
+      v-if="options && options.guestMessages > 0"
+      :to="backTo"
+      class="text-link underline"
+    >
+      {{ isGuest ? t("signIn.backAsGuest") : t("signIn.asGuest") }}
+    </RouterLink>
     <i18n-t keypath="signIn.accept" tag="p" scope="global" class="text-sm text-ink-muted">
       <template #terms>
         <RouterLink to="/terms" class="text-link underline">{{ t("signIn.terms") }}</RouterLink>

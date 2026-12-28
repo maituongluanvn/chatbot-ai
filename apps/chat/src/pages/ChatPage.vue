@@ -1,11 +1,17 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
-import { CHAT_ERRORS, type ChatMessage, isImage, useConversation } from "@chatbot-ai/shared";
+import {
+  CHAT_ERRORS,
+  type ChatMessage,
+  GUEST_LIMIT,
+  isImage,
+  useConversation,
+} from "@chatbot-ai/shared";
 import { Button, Dialog } from "@chatbot-ai/ui/components";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
-import { goToSignIn } from "../lib/auth";
+import { goToSignIn, isGuest } from "../lib/auth";
 import { useAgents } from "../lib/use-agents";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
@@ -53,8 +59,8 @@ const hasImages = computed(() =>
 const composer = useTemplateRef("composer");
 const isDragging = ref(false);
 const onDrag = (event: DragEvent) => {
-  // Dragged text belongs to the text box.
-  if (!event.dataTransfer?.types.includes("Files")) return;
+  // Dragged text belongs to the text box, and files need an account.
+  if (!event.dataTransfer?.types.includes("Files") || isGuest.value) return;
   event.preventDefault();
   isDragging.value = true;
 };
@@ -68,7 +74,10 @@ const onDrop = (event: DragEvent) => {
 
 const isComplete = ref(false);
 // The chat session's own errors are codes. The server's are sentences.
+/** A guest who has sent all they may. Signing in keeps this chat. */
+const needsSignIn = computed(() => error.value === GUEST_LIMIT);
 const errorText = computed(() => {
+  if (needsSignIn.value) return t("chat.guestLimit");
   if (error.value === CHAT_ERRORS.notDelivered) return t("errors.notDelivered");
   if (error.value === CHAT_ERRORS.answerFailed) return t("errors.answerFailed");
   return error.value;
@@ -181,7 +190,17 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
           {{ progress }}<span class="sr-only">{{ isComplete ? t("chat.complete") : "" }}</span>
         </p>
 
-        <div v-if="error" role="alert" class="rounded-card border border-danger p-4">
+        <div v-if="needsSignIn" role="alert" class="rounded-card border border-hairline bg-raised p-4">
+          <p class="font-medium text-ink">{{ errorText }}</p>
+          <p class="mt-1 text-ink-muted">{{ t("chat.guestLimitHelp") }}</p>
+          <RouterLink
+            :to="{ path: '/sign-in', query: { next: `/c/${id}` } }"
+            class="mt-3 inline-flex items-center justify-center rounded-full bg-action px-3 py-1.5 text-sm font-medium text-on-action hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          >
+            {{ t("sidebar.signIn") }}
+          </RouterLink>
+        </div>
+        <div v-else-if="error" role="alert" class="rounded-card border border-danger p-4">
           <p class="text-danger">{{ errorText }}</p>
           <Button v-if="lastQuestion" variant="secondary" size="sm" class="mt-3" @click="tryAgain">
             {{ t("ui.tryAgain") }}

@@ -27,6 +27,10 @@ export const vi: Messages = {
     checkFailed: "Bước kiểm tra bảo mật không đạt. Vui lòng thử lại.",
     notStarted: "Chưa bắt đầu đăng nhập được. Vui lòng thử lại.",
     signOutFailed: "Không đăng xuất được. Vui lòng thử lại.",
+    keepsGuestChats:
+      "Các cuộc trò chuyện bạn đã bắt đầu với tư cách khách sẽ được chuyển vào tài khoản của bạn.",
+    asGuest: "Trò chuyện mà không cần tài khoản",
+    backAsGuest: "Quay lại cuộc trò chuyện",
   },
   account: {
     title: "Tài khoản của bạn",
@@ -97,6 +101,9 @@ export const vi: Messages = {
     renameFailed: "Không đổi tên được. Hãy thử lại.",
     deleteFailed: "Không xóa được. Hãy thử lại.",
     signOutFailed: "Không đăng xuất được. Hãy thử lại.",
+    guestHelp:
+      "Bạn đang trò chuyện với tư cách khách. Hãy đăng nhập để giữ các cuộc trò chuyện và gửi thêm tin nhắn.",
+    signIn: "Đăng nhập",
   },
   dates: {
     today: "Hôm nay",
@@ -265,6 +272,9 @@ export const vi: Messages = {
     removeLaterHelp:
       "Thao tác này thay thế {count} tin nhắn, tính đến cuối cuộc trò chuyện. Bạn không thể hoàn tác.",
     continue: "Tiếp tục",
+    guestLimit: "Bạn đã dùng hết số tin nhắn dành cho khách.",
+    guestLimitHelp:
+      "Hãy đăng nhập để tiếp tục. Cuộc trò chuyện này sẽ được chuyển vào tài khoản của bạn.",
   },
   composer: {
     placeholder: "Nhập tin nhắn...",

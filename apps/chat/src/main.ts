@@ -3,7 +3,7 @@ import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import ChatLayout from "./components/ChatLayout.vue";
-import { getUser } from "./lib/auth";
+import { getUser, startGuest } from "./lib/auth";
 import AccountPage from "./pages/AccountPage.vue";
 import AgentsPage from "./pages/AgentsPage.vue";
 import ChatPage from "./pages/ChatPage.vue";
@@ -38,13 +38,21 @@ const router = createRouter({
   ],
 });
 
+/** Pages that need an account. A guest goes to the sign-in page and comes back after. */
+const needsAccount = (path: string) =>
+  path === "/account" || path === "/my-agents" || path.startsWith("/projects");
+
 // Only decides which page to show. The server checks the session on every request.
 router.beforeEach(async (to) => {
   if (to.path === "/terms" || to.path === "/privacy") return true;
   // Offline or a server error: App.vue says so instead of showing the page.
-  const user = await getUser().catch(() => undefined);
-  if (to.path === "/sign-in") return user ? "/" : true;
-  if (user === null) return { path: "/sign-in", query: to.path === "/" ? {} : { next: to.path } };
+  let user = await getUser().catch(() => undefined);
+  // A guest may sign in from any page, and their chats come along.
+  if (to.path === "/sign-in") return user && !user.isAnonymous ? "/" : true;
+  const signIn = { path: "/sign-in", query: to.path === "/" ? {} : { next: to.path } };
+  // Someone new chats at once, as a guest, unless the server refuses one.
+  if (user === null && !needsAccount(to.path)) user = await startGuest().catch(() => null);
+  if (user === null || (user?.isAnonymous && needsAccount(to.path))) return signIn;
 });
 
 // The language is loaded first, so that the wrong one never shows.

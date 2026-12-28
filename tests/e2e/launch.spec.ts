@@ -13,7 +13,7 @@ const scan = async (page: Page) => {
 
 const useTurnstile = async (page: Page) => {
   await page.route("**/api/sign-in-options", (route) =>
-    route.fulfill({ json: { allowsSignUps: true, turnstileSiteKey: "site" } }),
+    route.fulfill({ json: { allowsSignUps: true, turnstileSiteKey: "site", guestMessages: 0 } }),
   );
   await page.route("https://challenges.cloudflare.com/**", (route) =>
     route.fulfill({
@@ -103,8 +103,7 @@ test("a user downloads their data and deletes their account", async ({ page }) =
   await dialog.getByRole("textbox").fill(email);
   await confirm.click();
   await expect(page.getByText("Your account is deleted.")).toBeVisible();
-  await page.goto("/");
-  await expect(page).toHaveURL(/\/sign-in/);
+  expect((await page.request.get("/api/conversations")).status()).toBe(401);
 });
 
 test("the built app works under its Content-Security-Policy", async ({ page, baseURL }) => {

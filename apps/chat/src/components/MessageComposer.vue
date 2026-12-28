@@ -3,6 +3,7 @@ import { useI18n, useText } from "@chatbot-ai/i18n";
 import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
 import { Textarea } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
+import { isGuest } from "../lib/auth";
 import { useAttachments } from "../lib/use-attachments";
 import AttachmentList from "./AttachmentList.vue";
 import ImageModelNotice from "./ImageModelNotice.vue";
@@ -30,7 +31,9 @@ const focus = () => form.value?.querySelector("textarea")?.focus();
 const { attachments, notice, add, remove, retry, giveBack, clear, ready, isReady } = useAttachments(
   props.conversationId,
 );
-defineExpose({ add });
+/** Files need an account, so a guest's paste or drop adds nothing. */
+const addFiles: typeof add = (files) => (isGuest.value ? undefined : add(files));
+defineExpose({ add: addFiles });
 
 watch(
   () => props.unsent,
@@ -79,7 +82,7 @@ const onPaste = (event: ClipboardEvent) => {
   // Office programs put a picture of the text next to the text itself.
   if (files.length === 0 || types.includes("text/plain")) return;
   event.preventDefault();
-  add(files);
+  addFiles(files);
 };
 
 const onPick = () => {
@@ -130,7 +133,9 @@ const ROUND =
         @paste="onPaste"
       />
       <div class="flex items-center justify-between">
+        <span v-if="isGuest" />
         <button
+          v-else
           type="button"
           class="inline-flex h-9 items-center gap-1.5 rounded-full border border-control px-3 text-sm font-medium text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
           @click="picker?.click()"
