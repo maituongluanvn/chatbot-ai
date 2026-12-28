@@ -8,11 +8,15 @@ type HasDb = Pick<Env, "DB">;
 export const RESERVATION_MS = 15 * 60 * 1000;
 const KEEP_EVENTS_MS = 90 * 24 * 60 * 60 * 1000;
 
+/** What a guest may send before they have to sign in, in total. 0 lets no guest start. */
+export const DEFAULT_GUEST_MESSAGES = 20;
+
 /** The limits that hold until an admin changes them. Days are in UTC. */
 export const usageLimits = (values: SettingValues): UsageLimits => ({
   userDailyMessages: Number(values.user_daily_messages ?? 100),
   userDailyTokens: Number(values.user_daily_tokens ?? 500_000),
   siteDailyCostUsd: Number(values.site_daily_cost_usd ?? 2),
+  guestMessages: Number(values.guest_messages ?? DEFAULT_GUEST_MESSAGES),
 });
 
 export const dayOf = (time: number): string => new Date(time).toISOString().slice(0, 10);
@@ -36,6 +40,11 @@ const used = (daily: string, open: string, scope: string) =>
 
 const OWNER = "user_id = c.user_id";
 const HAS_MESSAGES = `${used("messages", "1", OWNER)} < COALESCE(q.daily_messages, ?4)`;
+// A guest's messages of every day, so that waiting for tomorrow does not help.
+const HAS_GUEST_MESSAGES = `(NOT EXISTS (SELECT 1 FROM user u WHERE u.id = c.user_id AND u.is_anonymous = 1)
+  OR (SELECT COALESCE(SUM(messages), 0) FROM usage_daily d WHERE d.user_id = c.user_id)
+    + (SELECT COUNT(*) FROM usage_events e
+       WHERE e.status = 'reserved' AND e.expires_at > ?3 AND e.user_id = c.user_id) < ?10)`;
 const HAS_TOKENS = `${used("tokens", "input_tokens + output_tokens", OWNER)} + ?6 + ?7
   <= COALESCE(q.daily_tokens, ?5)`;
 const HAS_BUDGET = `${used("cost_micros", "cost_micros", "")} + ?8 <= ?9`;
@@ -50,7 +59,7 @@ export interface Reservation {
   costMicros: number;
 }
 
-export type ReserveResult = "reserved" | "known" | "user-limit" | "site-limit";
+export type ReserveResult = "reserved" | "known" | "guest-limit" | "user-limit" | "site-limit";
 
 /**
  * Checks every limit and reserves the most that an answer may use, in one statement: with a
@@ -73,12 +82,14 @@ export async function reserveUsage(
     tokens.output,
     costMicros,
     Math.round(limits.siteDailyCostUsd * 1_000_000),
+    limits.guestMessages,
   ];
   const { meta } = await DB.prepare(
     `INSERT INTO usage_events (request_id, kind, user_id, conversation_id, model_id, day, status,
        input_tokens, output_tokens, cost_micros, created_at, expires_at)
-     SELECT ?10, 'chat', c.user_id, c.id, ?11, ?2, 'reserved', ?6, ?7, ?8, ?3, ?12
-     ${OF_CONVERSATION} AND ${HAS_MESSAGES} AND ${HAS_TOKENS} AND ${HAS_BUDGET}
+     SELECT ?11, 'chat', c.user_id, c.id, ?12, ?2, 'reserved', ?6, ?7, ?8, ?3, ?13
+     ${OF_CONVERSATION} AND ${HAS_GUEST_MESSAGES} AND ${HAS_MESSAGES} AND ${HAS_TOKENS}
+       AND ${HAS_BUDGET}
      ON CONFLICT (request_id) DO NOTHING`,
   )
     .bind(...values, requestId, modelId, now + RESERVATION_MS)
@@ -89,12 +100,14 @@ export async function reserveUsage(
   const [event, state] = await DB.batch<Record<string, unknown>>([
     DB.prepare("SELECT 1 FROM usage_events WHERE request_id = ?").bind(requestId),
     DB.prepare(
-      `SELECT ${HAS_MESSAGES} AS messages, ${HAS_TOKENS} AS tokens, ${HAS_BUDGET} AS budget
+      `SELECT ${HAS_GUEST_MESSAGES} AS guest, ${HAS_MESSAGES} AS messages, ${HAS_TOKENS} AS tokens
        ${OF_CONVERSATION}`,
     ).bind(...values),
   ]);
   if (event.results.length > 0) return "known";
   const row = state.results[0];
+  // A guest with messages left who meets another limit learns about that one instead.
+  if (row && !row.guest) return "guest-limit";
   return row?.messages && row.tokens ? "site-limit" : "user-limit";
 }
 

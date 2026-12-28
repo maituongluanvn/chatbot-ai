@@ -1,14 +1,17 @@
 import type { Text } from "@chatbot-ai/i18n";
+import { anonymousClient } from "better-auth/client/plugins";
 import { createAuthClient } from "better-auth/vue";
 import { ref } from "vue";
 
-const client = createAuthClient();
+const client = createAuthClient({ plugins: [anonymousClient()] });
 
 export type Provider = "google" | "github";
 
 export interface User {
   name: string;
   email: string;
+  /** Chats without having signed in (#57). The address is a placeholder. */
+  isAnonymous: boolean;
 }
 
 let current: User | null = null;
@@ -16,15 +19,34 @@ let current: User | null = null;
 /** True when the server could not say who is signed in, so no page can work yet. */
 export const isUnavailable = ref(false);
 
+/** Known once the session is. Pages hide what a guest cannot use, and the server refuses it. */
+export const isGuest = ref(false);
+
+const remember = (user: { name: string; email: string; isAnonymous?: boolean | null }) => {
+  current = { name: user.name, email: user.email, isAnonymous: user.isAnonymous === true };
+  isGuest.value = current.isAnonymous;
+  return current;
+};
+
 /** Asks the server until someone is signed in. The server checks every request anyway. */
 export async function getUser(): Promise<User | null> {
   if (!current) {
     const { data, error } = await client.getSession();
     isUnavailable.value = error !== null;
     if (error) throw new Error("Could not check who is signed in.");
-    current = data?.user ?? null;
+    if (data?.user) remember(data.user);
   }
   return current;
+}
+
+/**
+ * A session for someone who has not signed in, so they can chat at once. Null when the server
+ * refuses one: guests are off, or too many started from this address today.
+ */
+export async function startGuest(): Promise<User | null> {
+  const { data, error } = await client.signIn.anonymous();
+  if (error || !data?.user) return null;
+  return remember(data.user);
 }
 
 /** Leaves for the provider's page. Resolves only when that did not work. */

@@ -110,6 +110,7 @@ const ADMIN_DATA: Record<string, object> = {
     userDailyMessages: 100,
     userDailyTokens: 500_000,
     siteDailyCostUsd: 5,
+    guestMessages: 20,
     hasAlertWebhook: false,
     allowsSignUps: false,
   },

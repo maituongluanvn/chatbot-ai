@@ -156,9 +156,28 @@ export async function deleteAccount(
     .bind(userId)
     .first<{ email: string }>();
   if (row?.email.toLowerCase() !== email.trim().toLowerCase()) return null;
+  return removeUser({ DB }, userId);
+}
 
+/** Removes a user at once, in one batch. The caller clears the chats and projects it returns. */
+export async function removeUser(
+  { DB }: Pick<Env, "DB">,
+  userId: string,
+): Promise<{ conversations: string[]; projects: string[] }> {
+  const [chats, folders] = await DB.batch<{ id: string }>(removalOf({ DB }, userId));
+  return {
+    conversations: chats.results.map(({ id }) => id),
+    projects: folders.results.map(({ id }) => id),
+  };
+}
+
+/**
+ * The statements that remove a user, for a batch. The first two return the IDs of the chats
+ * and projects that still have to be cleared.
+ */
+export function removalOf({ DB }: Pick<Env, "DB">, userId: string): D1PreparedStatement[] {
   const run = (sql: string, ...values: unknown[]) => DB.prepare(sql).bind(userId, ...values);
-  const [chats, folders] = await DB.batch<{ id: string }>([
+  return [
     run(
       `UPDATE conversations SET deleted_at = COALESCE(deleted_at, ?2) WHERE user_id = ?1
        RETURNING id`,
@@ -191,9 +210,5 @@ export async function deleteAccount(
     run("DELETE FROM session WHERE user_id = ?1"),
     run("DELETE FROM account WHERE user_id = ?1"),
     run("DELETE FROM user WHERE id = ?1"),
-  ]);
-  return {
-    conversations: chats.results.map(({ id }) => id),
-    projects: folders.results.map(({ id }) => id),
-  };
+  ];
 }

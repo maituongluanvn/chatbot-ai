@@ -309,6 +309,7 @@ const SETTING_KEYS = {
   userDailyMessages: "user_daily_messages",
   userDailyTokens: "user_daily_tokens",
   siteDailyCostUsd: "site_daily_cost_usd",
+  guestMessages: "guest_messages",
   allowsSignUps: "allows_sign_ups",
 } as const satisfies Partial<Record<keyof AdminSettings, keyof SettingValues>>;
 

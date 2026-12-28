@@ -66,10 +66,14 @@ something here does not match what you see, then correct this file.
 ## D1 and Better Auth
 
 - D1 has no interactive transactions. Use `batch()`.
+- D1 refuses a statement bound with more values than its highest `?N` ("Wrong number of parameter bindings"). A shared
+  `bind(a, b)` helper breaks on a statement that uses only `?1`.
 - A query takes at most 100 bound parameters. Split large inserts and `IN` lists.
 - Better Auth checks a ban only when it creates a session, and its admin plugin serves `/api/auth/admin/*` on whichever
   app mounts the handler. `apps/api/src/index.ts` checks the ban on each request and hides those routes (rule 13).
-- Generate the auth schema with `npx auth generate`, not `@better-auth/cli`.
+- Generate the auth schema with `npx auth generate`, not `@better-auth/cli`. It loads `auth.ts` in Node, so `auth.ts`
+  must not import modules that need `cloudflare:*` (the `agents` package does); pass such code in as an option.
+- Better Auth's captcha plugin with `endpoints: ["/sign-in/*"]` also guards `/sign-in/anonymous` (1.7).
 
 ## Local development and Docker
 

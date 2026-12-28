@@ -4,7 +4,7 @@ import { type Conversation, MAX_TITLE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Dialog, Field, Input, Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
-import { getUser, signOut } from "../lib/auth";
+import { getUser, isGuest, signOut } from "../lib/auth";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import { useProjects } from "../lib/use-projects";
 import ShortcutsDialog from "./ShortcutsDialog.vue";
@@ -95,6 +95,9 @@ const attempt = async (change: () => Promise<unknown>, message: string): Promise
   }
 };
 
+/** A guest comes back to where they were, now with an account. */
+const signInHere = () => router.push({ path: "/sign-in", query: { next: route.fullPath } });
+
 const startChat = () =>
   attempt(async () => router.push(`/c/${await create()}`), "sidebar.startFailed");
 
@@ -143,6 +146,7 @@ const confirmDelete = async () => {
       <Button variant="ghost" size="sm" class="w-full border border-control" :disabled="isBusy" @click="startChat">
         {{ t("sidebar.newChat") }}
       </Button>
+      <template v-if="!isGuest">
       <RouterLink
         to="/my-agents"
         class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
@@ -172,6 +176,7 @@ const confirmDelete = async () => {
           </RouterLink>
         </li>
       </ul>
+      </template>
       <Input
         v-model="query"
         type="search"
@@ -213,7 +218,7 @@ const confirmDelete = async () => {
               <span class="truncate">{{ titleOf(conversation) }}</span>
             </RouterLink>
             <button
-              v-for="action in (['rename', 'move', 'delete'] as const)"
+              v-for="action in (isGuest ? (['rename', 'delete'] as const) : (['rename', 'move', 'delete'] as const))"
               :key="action"
               type="button"
               :aria-label="t(`sidebar.${action}Named`, { title: titleOf(conversation) })"
@@ -244,7 +249,13 @@ const confirmDelete = async () => {
       </template>
     </div>
 
-    <div class="flex items-center gap-2 border-t border-hairline px-4 py-3">
+    <div v-if="isGuest" class="space-y-2 border-t border-hairline px-4 py-3">
+      <p class="text-ink-muted">{{ t("sidebar.guestHelp") }}</p>
+      <Button variant="secondary" size="sm" class="w-full" @click="signInHere">
+        {{ t("sidebar.signIn") }}
+      </Button>
+    </div>
+    <div v-else class="flex items-center gap-2 border-t border-hairline px-4 py-3">
       <RouterLink
         to="/account"
         class="min-w-0 flex-1 rounded-lg text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus"

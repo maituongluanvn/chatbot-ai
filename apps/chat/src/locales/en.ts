@@ -25,6 +25,9 @@ export const en = {
     checkFailed: "The security check did not pass. Please try again.",
     notStarted: "Sign-in did not start. Please try again.",
     signOutFailed: "Could not sign out. Please try again.",
+    keepsGuestChats: "The chats you started as a guest move into your account.",
+    asGuest: "Chat without an account",
+    backAsGuest: "Back to the chat",
   },
   account: {
     title: "Your account",
@@ -95,6 +98,8 @@ export const en = {
     renameFailed: "Could not rename the chat. Try again.",
     deleteFailed: "Could not delete the chat. Try again.",
     signOutFailed: "Could not sign out. Try again.",
+    guestHelp: "You are chatting as a guest. Sign in to keep your chats and send more.",
+    signIn: "Sign in",
   },
   dates: {
     today: "Today",
@@ -262,6 +267,8 @@ export const en = {
     removeLaterHelp:
       "This replaces {count} message, up to the end of the chat. You cannot undo this. | This replaces {count} messages, up to the end of the chat. You cannot undo this.",
     continue: "Continue",
+    guestLimit: "You have used all the messages of a guest.",
+    guestLimitHelp: "Sign in to go on. This chat moves into your account.",
   },
   composer: {
     placeholder: "Type a message...",
