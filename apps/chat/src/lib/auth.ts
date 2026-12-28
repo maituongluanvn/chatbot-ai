@@ -40,13 +40,18 @@ export async function getUser(): Promise<User | null> {
 }
 
 /**
- * A session for someone who has not signed in, so they can chat at once. Null when the server
- * refuses one: guests are off, or too many started from this address today.
+ * A session for someone who chose to chat without signing in. Resolves to null when it
+ * started, else to why not: guests are off, or too many started from this address today.
  */
-export async function startGuest(): Promise<User | null> {
+export async function startGuest(): Promise<Text | null> {
   const { data, error } = await client.signIn.anonymous();
-  if (error || !data?.user) return null;
-  return remember(data.user);
+  if (data?.user && !error) {
+    remember(data.user);
+    return null;
+  }
+  if (error?.status === 429) return { key: "signIn.guestTooMany" };
+  if (error?.status === 404) return { key: "signIn.guestOff" };
+  return { key: "signIn.notStarted" };
 }
 
 /** Leaves for the provider's page. Resolves only when that did not work. */

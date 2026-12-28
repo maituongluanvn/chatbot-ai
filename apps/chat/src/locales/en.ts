@@ -26,7 +26,11 @@ export const en = {
     notStarted: "Sign-in did not start. Please try again.",
     signOutFailed: "Could not sign out. Please try again.",
     keepsGuestChats: "The chats you started as a guest move into your account.",
-    asGuest: "Chat without an account",
+    asGuest: "Continue as guest",
+    or: "or",
+    guestHelp: "Up to {count} messages without an account.",
+    guestOff: "Chatting as a guest is turned off at the moment. Please sign in.",
+    guestTooMany: "Too many guests from your network today. Please sign in.",
     backAsGuest: "Back to the chat",
   },
   account: {

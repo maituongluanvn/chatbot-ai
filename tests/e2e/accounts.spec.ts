@@ -118,6 +118,5 @@ anonymous("a failed session check says so, and can be tried again", async ({ pag
 
   await page.unroute("**/api/auth/get-session");
   await page.getByRole("button", { name: "Try again" }).click();
-  // Now the server answers, and the visitor chats as a guest.
-  await expect(page.getByRole("button", { name: "Start New Chat" })).toBeVisible();
+  await expect(page).toHaveURL("/sign-in");
 });

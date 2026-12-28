@@ -6,7 +6,7 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages, chat app), #37 (custom agents, with templates, duplicate and
-  starters), step 1 of #34 (projects) and #57 (guest chat, 20 messages). GitHub issues are the scope now.
+  starters), step 1 of #34 (projects) and #57 and #59 (guest chat, 20 messages). GitHub issues are the scope now.
 - **Next:** #31 step 2 (texts of server errors), #34 step 2 (memory), #43, then #38, one step per pull request.
 - **Blocked:** #41 needs #38 finished, and the public launch.
 
@@ -22,7 +22,8 @@ Passed locally with the mock model, not yet seen on the deployed site:
   `explainProbe` in `connection.ts` names the right value (codes 2001 and 7003 are not in a doc).
 - One person of each admin role signs in and sees only their pages.
 - Titles, edits and reasoning from a real model. The mock wrote all of them so far.
-- A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
+- A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried. Guests
+  reach the deployed site only after Access is removed, `IS_PUBLIC` is `true` and master is deployed.
 
 Other:
 - Only gpt-oss-120b has answered chats. Gemma passed its test but is not enabled, and no image model is. DeepSeek and

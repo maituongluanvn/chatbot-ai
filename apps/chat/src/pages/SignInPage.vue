@@ -3,15 +3,16 @@ import { type Text, useI18n, useText } from "@chatbot-ai/i18n";
 import type { SignInOptions } from "@chatbot-ai/shared";
 import { Button, LanguageSelect } from "@chatbot-ai/ui/components";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
-import { useRoute } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 import { fetchSignInOptions } from "../lib/api";
-import { isGuest, type Provider, signIn } from "../lib/auth";
+import { isGuest, type Provider, signIn, startGuest } from "../lib/auth";
 import { showTurnstile } from "../lib/turnstile";
 
 const { t, locale } = useI18n();
 const say = useText();
 
 const route = useRoute();
+const router = useRouter();
 const providers: { id: Provider; name: string }[] = [
   { id: "google", name: "Google" },
   { id: "github", name: "GitHub" },
@@ -68,12 +69,31 @@ const message = computed(() => {
   return route.query.error ? t("signIn.notFinished") : "";
 });
 
+/** Only a path on this site. "//host" would leave it. */
+const returnTo = () => {
+  const { next } = route.query;
+  return typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : "/";
+};
+
+/** Shown only while the server lets guests start. Someone who is a guest already goes back. */
+const canStartGuest = computed(
+  () => !isGuest.value && options.value !== null && options.value.guestMessages > 0,
+);
+
+const startAsGuest = async () => {
+  isStarting.value = true;
+  failure.value = await startGuest().catch((): Text => ({ key: "signIn.unreachable" }));
+  if (!failure.value) {
+    // A page that needs an account would only send the guest back here.
+    const next = returnTo();
+    await router.push(/^\/c\/[\w-]+$/.test(next) ? next : "/");
+  }
+  isStarting.value = false;
+};
+
 const start = async (provider: Provider) => {
   isStarting.value = true;
-  const { next } = route.query;
-  // Only a path on this site. "//host" would leave it.
-  const returnTo = typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : "/";
-  failure.value = await signIn(provider, returnTo, token.value).catch(
+  failure.value = await signIn(provider, returnTo(), token.value).catch(
     (): Text => ({ key: "signIn.unreachable" }),
   );
   if (!failure.value) return;
@@ -101,18 +121,23 @@ const start = async (provider: Provider) => {
       >
         {{ t("signIn.continueWith", { name }) }}
       </Button>
+      <template v-if="canStartGuest">
+        <p class="text-sm text-ink-muted" aria-hidden="true">{{ t("signIn.or") }}</p>
+        <Button variant="secondary" :disabled="isLoading || isStarting" @click="startAsGuest">
+          {{ t("signIn.asGuest") }}
+        </Button>
+        <p class="-mt-1 text-sm text-ink-muted">
+          {{ t("signIn.guestHelp", { count: options?.guestMessages ?? 0 }) }}
+        </p>
+      </template>
     </div>
     <div ref="box" />
     <p v-if="message" role="alert" class="text-danger">{{ message }}</p>
     <p v-else-if="options && !options.allowsSignUps" class="text-ink-muted">
       {{ t("signIn.closed") }}
     </p>
-    <RouterLink
-      v-if="options && options.guestMessages > 0"
-      :to="backTo"
-      class="text-link underline"
-    >
-      {{ isGuest ? t("signIn.backAsGuest") : t("signIn.asGuest") }}
+    <RouterLink v-if="isGuest" :to="backTo" class="text-link underline">
+      {{ t("signIn.backAsGuest") }}
     </RouterLink>
     <i18n-t keypath="signIn.accept" tag="p" scope="global" class="text-sm text-ink-muted">
       <template #terms>
