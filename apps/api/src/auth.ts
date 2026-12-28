@@ -1,7 +1,7 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { schema } from "@chatbot-ai/db/schema";
 import { betterAuth } from "better-auth";
-import { admin, captcha } from "better-auth/plugins";
+import { admin, anonymous, captcha } from "better-auth/plugins";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
 import type { SettingValues } from "./resolve-model";
@@ -55,11 +55,17 @@ export const signUpProblem = (env: AuthEnv): string | null =>
 export const allowsSignUps = (env: AuthEnv, values: SettingValues): boolean =>
   values.allows_sign_ups === "true" && signUpProblem(env) === null;
 
+interface AuthOptions {
+  canSignUp?: boolean;
+  /** A guest signed in to an account. Takes over what the guest had, then removes it. */
+  onGuestSignIn?: (guestId: string, userId: string) => Promise<void>;
+}
+
 /** Create one per request (rule 4). Without "canSignUp", only existing users can sign in. */
 export function createAuth(
   env: AuthEnv,
   db: DrizzleD1Database<typeof schema>,
-  { canSignUp = false }: { canSignUp?: boolean } = {},
+  { canSignUp = false, onGuestSignIn }: AuthOptions = {},
 ) {
   const provider = (clientId?: string, clientSecret?: string) =>
     clientId && clientSecret ? { clientId, clientSecret, disableSignUp: !canSignUp } : undefined;
@@ -89,13 +95,23 @@ export function createAuth(
     },
     plugins: [
       admin(),
+      // Guests (#57). index.ts decides who may start one, and usage.ts how much they may send.
+      anonymous({
+        generateName: () => "Guest",
+        // onGuestSignIn removes the guest in the same batch that moves its chats. Without it
+        // the guest stays, and the daily job removes it once its session has ended.
+        disableDeleteAnonymousUser: true,
+        onLinkAccount: ({ anonymousUser, newUser }) =>
+          onGuestSignIn?.(anonymousUser.user.id, newUser.user.id),
+      }),
       ...(env.TURNSTILE_SITE_KEY && env.TURNSTILE_SECRET_KEY
         ? [
             captcha({
               provider: "cloudflare-turnstile",
               secretKey: env.TURNSTILE_SECRET_KEY,
-              // The defaults are only for passwords, which this app does not have.
-              endpoints: ["/sign-in/*"],
+              // The defaults are only for passwords, which this app does not have. A guest
+              // starts without a check: index.ts limits how many start from one address.
+              endpoints: ["/sign-in/social"],
               ...(env.ENVIRONMENT !== "local" && {
                 allowedHostnames: [new URL(getAppOrigin(env)).hostname],
               }),

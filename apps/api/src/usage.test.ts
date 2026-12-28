@@ -26,6 +26,7 @@ const LIMITS: UsageLimits = {
   userDailyMessages: 1000,
   userDailyTokens: 1_000_000,
   siteDailyCostUsd: 100,
+  guestMessages: 20,
 };
 const TOKENS = { input: 100, output: 50 };
 
@@ -404,5 +405,6 @@ it("has limits before an admin sets any", () => {
     userDailyMessages: 100,
     userDailyTokens: 500_000,
     siteDailyCostUsd: 2,
+    guestMessages: 20,
   });
 });

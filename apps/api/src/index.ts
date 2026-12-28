@@ -9,6 +9,7 @@ import {
   MAX_AGENTS,
   MAX_PROJECTS,
   type ModelOption,
+  NEEDS_ACCOUNT,
   type SignInOptions,
   UpdateAgentSchema,
   UpdateConversationSchema,
@@ -37,6 +38,7 @@ import {
   updateConversation,
 } from "./conversations";
 import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFile } from "./files";
+import { mayStartGuest, moveGuest, removeIdleGuests } from "./guests";
 import { addSecurityHeaders } from "./headers";
 import { checkModels } from "./health";
 import { log } from "./log";
@@ -54,7 +56,7 @@ import {
 import { clearOldRates, mayCreate, mayExport, mayUpload } from "./rate-limit";
 import { fileLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
-import { cleanUsage } from "./usage";
+import { cleanUsage, usageLimits } from "./usage";
 
 export { AdminApi } from "./admin-api";
 export { ChatAgent } from "./chat-agent";
@@ -62,7 +64,13 @@ export { ProjectStore } from "./project-store";
 
 interface AppEnv {
   Bindings: Env;
-  Variables: { db: DrizzleD1Database<typeof schema>; userId: string; requestId: string };
+  Variables: {
+    db: DrizzleD1Database<typeof schema>;
+    userId: string;
+    /** Chats without signing in (#57). Only requireAccount tells the two apart. */
+    isGuest: boolean;
+    requestId: string;
+  };
 }
 
 const app = new Hono<AppEnv>();
@@ -121,8 +129,20 @@ const requireUser = createMiddleware<AppEnv>(async (c, next) => {
   if (!session) return c.json({ error: "Unauthorized" }, 401);
   if (isBanned(session.user)) return c.json({ error: "Account suspended" }, 403);
   c.set("userId", session.user.id);
+  c.set("isGuest", session.user.isAnonymous === true);
   await next();
 });
+
+/** After requireUser. A guest may chat, and all else needs an account. */
+const requireAccount = createMiddleware<AppEnv>(async (c, next) => {
+  if (c.var.isGuest) return c.json({ error: NEEDS_ACCOUNT }, 403);
+  await next();
+});
+
+/** A guest sees an empty list, so the app needs no other path for them, and changes nothing. */
+const requireAccountToChange = createMiddleware<AppEnv>(async (c, next) =>
+  c.req.method === "GET" ? next() : requireAccount(c, next),
+);
 
 app.get("/api/health", async (c) => {
   const database = await c.env.DB.prepare("SELECT 1")
@@ -146,26 +166,37 @@ const AUTH_ROUTES = new Set([
   "GET /api/auth/callback/google",
   "GET /api/auth/callback/github",
   "POST /api/auth/sign-in/social",
+  "POST /api/auth/sign-in/anonymous",
   "POST /api/auth/sign-out",
 ]);
 
 app.all("/api/auth/*", async (c) => {
-  const { pathname } = new URL(c.req.url);
-  if (!AUTH_ROUTES.has(`${c.req.method} ${pathname}`)) return notFound(c);
+  const route = `${c.req.method} ${new URL(c.req.url).pathname}`;
+  if (!AUTH_ROUTES.has(route)) return notFound(c);
   const { settings } = await loadModels(c.var.db);
-  const canSignUp = allowsSignUps(c.env, settings);
-  return createAuth(c.env, c.var.db, { canSignUp }).handler(c.req.raw);
+  if (route === "POST /api/auth/sign-in/anonymous") {
+    if (usageLimits(settings).guestMessages <= 0) return notFound(c);
+    if (!(await mayStartGuest(c.env, c.req.header("cf-connecting-ip")))) {
+      return c.json({ error: "Too many guests from this address today. Please sign in." }, 429);
+    }
+  }
+  return createAuth(c.env, c.var.db, {
+    canSignUp: allowsSignUps(c.env, settings),
+    onGuestSignIn: (guestId, userId) => moveGuest(c.env, guestId, userId),
+  }).handler(c.req.raw);
 });
 
 app.get("/api/sign-in-options", async (c) => {
+  const { settings } = await loadModels(c.var.db);
   const options: SignInOptions = {
-    allowsSignUps: allowsSignUps(c.env, (await loadModels(c.var.db)).settings),
+    allowsSignUps: allowsSignUps(c.env, settings),
     turnstileSiteKey: hasTurnstile(c.env) ? (c.env.TURNSTILE_SITE_KEY ?? null) : null,
+    guestMessages: Math.max(0, usageLimits(settings).guestMessages),
   };
   return c.json(options);
 });
 
-app.use("/api/account/*", requireUser);
+app.use("/api/account/*", requireUser, requireAccount);
 
 app.get("/api/account/export", async (c) => {
   if (!(await mayExport(c.env, c.var.userId))) {
@@ -263,6 +294,7 @@ app.post("/api/conversations/:id/files", async (c) => {
   const query = UploadQuerySchema.safeParse(c.req.query());
   if (!query.success) return invalid(c);
   const { db, userId } = c.var;
+  if (c.var.isGuest) return c.json({ error: NEEDS_ACCOUNT }, 403);
   const conversationId = c.req.param("id");
   // Before the body is read, so nobody can make the Worker work for a chat that is not theirs.
   if (!(await isOwner(db, userId, conversationId))) return notFound(c);
@@ -292,8 +324,8 @@ app.delete("/api/files/:id", async (c) => {
 });
 
 // Not under /agents/*: that path belongs to the chat's WebSocket.
-app.use("/api/agents", requireUser);
-app.use("/api/agents/*", requireUser);
+app.use("/api/agents", requireUser, requireAccountToChange);
+app.use("/api/agents/*", requireUser, requireAccountToChange);
 
 app.get("/api/agents", async (c) => c.json({ agents: await listAgents(c.var.db, c.var.userId) }));
 
@@ -330,8 +362,8 @@ app.delete("/api/agents/:id", async (c) => {
   return isDeleted ? c.body(null, 204) : notFound(c);
 });
 
-app.use("/api/projects", requireUser);
-app.use("/api/projects/*", requireUser);
+app.use("/api/projects", requireUser, requireAccountToChange);
+app.use("/api/projects/*", requireUser, requireAccountToChange);
 
 app.get("/api/projects", async (c) =>
   c.json({ projects: await listProjects(c.var.db, c.var.userId) }),
@@ -425,6 +457,7 @@ async function runDaily(env: Env, db: AppEnv["Variables"]["db"]): Promise<void> 
     "usage.cleaned": () => cleanUsage(env),
     "rates.cleaned": async () => ({ count: (await clearOldRates(env)).meta.changes }),
     "sessions.cleaned": async () => ({ count: (await clearOldSessions(env)).meta.changes }),
+    "guests.removed": () => removeIdleGuests(db, env),
     "models.checked": () => checkModels(db, env),
   };
   const failed: string[] = [];

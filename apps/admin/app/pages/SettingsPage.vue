@@ -28,7 +28,7 @@ import { say } from "../lib/toast";
 const GROUPS = {
   chat: ["titleModelId", "systemPrompt"],
   files: ["maxFileMb", "maxFilesPerMessage"],
-  limits: ["userDailyMessages", "userDailyTokens", "siteDailyCostUsd"],
+  limits: ["userDailyMessages", "userDailyTokens", "siteDailyCostUsd", "guestMessages"],
   accounts: ["allowsSignUps"],
 } as const;
 type Group = keyof typeof GROUPS;
@@ -51,6 +51,7 @@ const form = reactive<Record<Exclude<Key, "allowsSignUps">, string> & { allowsSi
   userDailyMessages: "",
   userDailyTokens: "",
   siteDailyCostUsd: "",
+  guestMessages: "",
   allowsSignUps: false,
 });
 
@@ -169,6 +170,13 @@ const LIMITS = [
     hint: "An estimate from the prices of the models. New messages wait when it is reached.",
     min: 0,
     step: 0.01,
+  },
+  {
+    key: "guestMessages",
+    label: "Messages for each guest, in total",
+    hint: "People can chat this much without signing in. 0 lets no new guest start.",
+    min: 0,
+    step: 1,
   },
 ] as const;
 </script>

@@ -2,6 +2,7 @@ import { schema } from "@chatbot-ai/db/schema";
 import {
   type ChatMessage,
   type ChatRequestBody,
+  GUEST_LIMIT,
   isImage,
   type MessageMetadata,
   TITLE_FRAME,
@@ -242,6 +243,7 @@ export class ChatAgent extends AIChatAgent<Env> {
       },
       usageLimits(resolved.settings),
     );
+    if (result === "guest-limit") throw new TurnRefusedError(GUEST_LIMIT);
     if (result === "user-limit") throw new TurnRefusedError(USER_LIMIT);
     if (result === "site-limit") {
       this.ctx.waitUntil(this.alertSiteLimit());

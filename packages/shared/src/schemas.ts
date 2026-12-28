@@ -12,6 +12,12 @@ export type HealthResponse = z.infer<typeof HealthResponseSchema>;
 
 export const ErrorSchema = z.object({ error: z.string() });
 
+/** The server's refusal when a guest has sent all they may. The chat app asks them to sign in. */
+export const GUEST_LIMIT = "You have used all the messages of a guest. Sign in to go on.";
+
+/** The server's answer when a guest asks for what needs an account. */
+export const NEEDS_ACCOUNT = "Sign in to use this.";
+
 /** The agent and the project must be the user's own. The server checks that. */
 export const CreateConversationSchema = z
   .object({ agentId: z.uuid().optional(), projectId: z.uuid().optional() })
@@ -258,6 +264,8 @@ export const SignInOptionsSchema = z.object({
   allowsSignUps: z.boolean(),
   /** Null when Turnstile is not set up, as on a local machine. */
   turnstileSiteKey: z.string().nullable(),
+  /** What a guest may send in total without signing in. 0 when guests cannot start. */
+  guestMessages: z.number(),
 });
 
 export type SignInOptions = z.infer<typeof SignInOptionsSchema>;

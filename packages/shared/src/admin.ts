@@ -242,6 +242,8 @@ export const UsageLimitsSchema = z.object({
   userDailyMessages: z.number(),
   userDailyTokens: z.number(),
   siteDailyCostUsd: z.number(),
+  /** What one guest may send in total before signing in. 0 lets no guest start. */
+  guestMessages: z.number(),
 });
 
 export type UsageLimits = z.infer<typeof UsageLimitsSchema>;
@@ -277,6 +279,7 @@ export const UpdateSettingsSchema = z.union([
   z.object({ maxFileMb: z.number().int().min(1).max(20) }).strict(),
   z.object({ maxFilesPerMessage: z.number().int().min(1).max(MAX_FILES) }).strict(),
   z.object({ userDailyMessages: dailyMessages }).strict(),
+  z.object({ guestMessages: z.number().int().min(0).max(1_000) }).strict(),
   z.object({ userDailyTokens: dailyTokens }).strict(),
   z.object({ allowsSignUps: z.boolean() }).strict(),
   z.object({ siteDailyCostUsd: z.number().min(0).max(10_000) }).strict(),

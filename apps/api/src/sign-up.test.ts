@@ -121,7 +121,11 @@ describe("Turnstile", () => {
       {} as ExecutionContext,
     );
     const text = await response.text();
-    expect(JSON.parse(text)).toEqual({ allowsSignUps: false, turnstileSiteKey: "site" });
+    expect(JSON.parse(text)).toEqual({
+      allowsSignUps: false,
+      turnstileSiteKey: "site",
+      guestMessages: 20,
+    });
     expect(text).not.toContain("do-not-show");
   });
 });
