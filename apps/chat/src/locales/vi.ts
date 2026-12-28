@@ -245,6 +245,7 @@ export const vi: Messages = {
     sections: "Dự án",
     chats: "Trò chuyện",
     instructions: "Hướng dẫn",
+    memory: "Bộ nhớ",
     settings: "Cài đặt",
     newChat: "Trò chuyện mới trong dự án",
     noChats: "Dự án này chưa có cuộc trò chuyện nào.",
@@ -268,6 +269,23 @@ export const vi: Messages = {
     moveOut: "Giữ lại, không thuộc dự án nào",
     deleteChats: "Xóa luôn",
     none: "Không thuộc dự án nào",
+    usesMemory: "Ghi nhớ sự việc từ các cuộc trò chuyện",
+    usesMemoryHelp:
+      "Sau mỗi câu trả lời, một mô hình nhỏ lưu một hai sự việc về dự án. Mọi cuộc trò chuyện trong dự án đều nhận được chúng, với mọi mô hình.",
+    usesMemoryOff:
+      "Bộ nhớ đang tắt. Không có gì được lưu, và các sự việc đã lưu không được gửi cho mô hình.",
+    memoryEmpty: "Chưa lưu gì. Hãy trò chuyện trong dự án này, một hai sự việc sẽ hiện ở đây.",
+    memoryLoadFailed: "Không tải được bộ nhớ.",
+    memoryEdit: "Sửa",
+    memorySave: "Lưu",
+    memoryDelete: "Xóa",
+    memoryDeleteTitle: "Xóa sự việc này?",
+    memoryDeleteWarning:
+      "Sự việc này sẽ không được dùng trong các câu trả lời sau. Bạn không thể hoàn tác.",
+    memorySaveFailed: "Không lưu được. Hãy thử lại.",
+    memoryDeleteFailed: "Không xóa được. Hãy thử lại.",
+    memoryUpdated: "Đã cập nhật bộ nhớ",
+    memoryUndo: "Hoàn tác",
   },
   topics: {
     code: "Lập trình",

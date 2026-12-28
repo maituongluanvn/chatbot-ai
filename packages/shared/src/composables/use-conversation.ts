@@ -37,6 +37,7 @@ export function useConversation(
     unsent: computed(() => session.value.unsent.value),
     title: computed(() => session.value.title.value),
     icon: computed(() => session.value.icon.value),
+    memoryUpdates: computed(() => session.value.memoryUpdates.value),
     send: (text: string, files?: FileInfo[]) => session.value.send(text, files),
     edit: (messageId: string, text: string) => session.value.edit(messageId, text),
     regenerate: (messageId: string) => session.value.regenerate(messageId),

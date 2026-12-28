@@ -163,9 +163,13 @@ export const releaseUsage = ({ DB }: HasDb, requestId: string) =>
     .bind(requestId)
     .run();
 
-/** The app's own call for a title. It counts as tokens and cost, but not as a message. */
-export async function recordTitle(
+/**
+ * A call that the app makes itself, such as a title or a memory. It counts as tokens and cost,
+ * but not as a message. The kind is one of ours, never a value from outside.
+ */
+export async function recordAppCall(
   env: HasDb,
+  kind: "title" | "memory",
   { requestId, conversationId, modelId, tokens, costMicros }: Reservation,
   latencyMs: number,
   now = Date.now(),
@@ -174,7 +178,7 @@ export async function recordTitle(
     env.DB.prepare(
       `INSERT INTO usage_events (request_id, kind, user_id, conversation_id, model_id, day, status,
          input_tokens, output_tokens, cost_micros, latency_ms, created_at, expires_at)
-       SELECT ?1, 'title', user_id, id, ?3, ?4, 'completed', ?5, ?6, ?7, ?8, ?9, ?9
+       SELECT ?1, '${kind}', user_id, id, ?3, ?4, 'completed', ?5, ?6, ?7, ?8, ?9, ?9
        FROM conversations WHERE id = ?2
        ON CONFLICT (request_id) DO NOTHING`,
     ).bind(
@@ -191,6 +195,14 @@ export async function recordTitle(
     addToDaily(env, requestId),
   ]);
 }
+
+/** The app's own call for a title. */
+export const recordTitle = (
+  env: HasDb,
+  reservation: Reservation,
+  latencyMs: number,
+  now = Date.now(),
+) => recordAppCall(env, "title", reservation, latencyMs, now);
 
 /** Marks reservations that no turn came back for, and drops old events. The sums stay. */
 export async function cleanUsage({ DB }: HasDb, now = Date.now()): Promise<{ expired: number }> {

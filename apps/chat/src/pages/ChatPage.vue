@@ -7,10 +7,11 @@ import {
   isImage,
   useConversation,
 } from "@chatbot-ai/shared";
-import { Button, Dialog } from "@chatbot-ai/ui/components";
+import { Button, Dialog, Toast } from "@chatbot-ai/ui/components";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
+import { deleteMemory } from "../lib/api";
 import { goToSignIn, isGuest, showsSignIn } from "../lib/auth";
 import { useAgents } from "../lib/use-agents";
 import { useConversations } from "../lib/use-conversations";
@@ -29,6 +30,7 @@ const {
   unsent,
   title,
   icon,
+  memoryUpdates,
   send,
   edit,
   regenerate,
@@ -90,6 +92,27 @@ watch(status, (value, before) => {
   if (before === "thinking" || before === "streaming") loadModels();
 });
 watch(title, (value) => value && applyTitle(props.id, value, icon.value));
+
+/** Facts that the server saved after the last answer. The notice offers to undo them. */
+const savedMemory = ref<{ projectId: string; memories: { id: string; text: string }[] } | null>(
+  null,
+);
+let memoryTimer: ReturnType<typeof setTimeout> | undefined;
+watch(memoryUpdates, (value) => {
+  if (!value) return;
+  savedMemory.value = value;
+  clearTimeout(memoryTimer);
+  memoryTimer = setTimeout(() => (savedMemory.value = null), 8000);
+});
+const undoSavedMemory = async () => {
+  const update = savedMemory.value;
+  if (!update) return;
+  savedMemory.value = null;
+  clearTimeout(memoryTimer);
+  await Promise.all(update.memories.map(({ id }) => deleteMemory(update.projectId, id))).catch(
+    () => {},
+  );
+};
 
 const progress = computed(() => {
   if (!isOnline.value) return t("chat.offline");
@@ -247,5 +270,15 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
         <Button type="button" size="sm" @click="confirm">{{ t("chat.continue") }}</Button>
       </div>
     </Dialog>
+
+    <Toast :message="savedMemory ? t('projects.memoryUpdated') : ''">
+      <button
+        type="button"
+        class="underline underline-offset-2 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-focus"
+        @click="undoSavedMemory"
+      >
+        {{ t("projects.memoryUndo") }}
+      </button>
+    </Toast>
   </div>
 </template>

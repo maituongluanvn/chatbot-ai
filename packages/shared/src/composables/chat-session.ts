@@ -6,6 +6,8 @@ import { computed, ref } from "vue";
 import {
   type ChatMessage,
   type FileInfo,
+  type MEMORY_FRAME,
+  MemoryFrameSchema,
   type TITLE_FRAME,
   TitleFrameSchema,
   type Topic,
@@ -36,7 +38,8 @@ type ServerFrame =
   | { type: `${MessageType.CF_AGENT_STREAM_RESUMING}`; id: string }
   | { type: `${MessageType.CF_AGENT_STREAM_RESUME_NONE}`; probeId?: string }
   | { type: `${MessageType.CF_AGENT_STREAM_PENDING}`; id?: string }
-  | { type: typeof TITLE_FRAME };
+  | { type: typeof TITLE_FRAME }
+  | { type: typeof MEMORY_FRAME };
 
 /**
  * One open conversation: one AgentClient, one WebSocketChatTransport and one Chat.
@@ -58,6 +61,10 @@ export function createChatSession(id: string, host: string) {
   const isReconnecting = ref(false);
   const title = ref<string | null>(null);
   const icon = ref<Topic | null>(null);
+  /** Facts that the server just saved, for the notice with undo. */
+  const memoryUpdates = ref<{ projectId: string; memories: { id: string; text: string }[] } | null>(
+    null,
+  );
 
   let hasOpened = false;
   let syncRun = 0;
@@ -235,6 +242,16 @@ export function createChatSession(id: string, host: string) {
         }
         break;
       }
+      case "chatbot_memory": {
+        const parsed = MemoryFrameSchema.safeParse(frame);
+        if (parsed.success) {
+          memoryUpdates.value = {
+            projectId: parsed.data.projectId,
+            memories: parsed.data.memories,
+          };
+        }
+        break;
+      }
     }
   };
 
@@ -293,6 +310,8 @@ export function createChatSession(id: string, host: string) {
     /** The title that the server gave the conversation while it was open here. */
     title,
     icon,
+    /** Facts that the server saved after the last answer, for the notice with undo. */
+    memoryUpdates,
 
     /** Returns false, and sends nothing, unless the conversation is ready. */
     send(text: string, files: FileInfo[] = []): boolean {

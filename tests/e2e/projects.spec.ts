@@ -9,7 +9,7 @@ const send = async (page: Page, text: string) => {
   await expect(answer(page)).toHaveText(`Mock response to: ${text}`);
 };
 
-test("create a project, set instructions, chat in it, move a chat in and out, and delete it", async ({
+test("create a project, set instructions, chat in it, use its memory, move a chat in and out, and delete it", async ({
   page,
 }) => {
   await page.goto("/");
@@ -38,6 +38,8 @@ test("create a project, set instructions, chat in it, move a chat in and out, an
   await page.getByRole("button", { name: "New chat in project" }).click();
   await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}$/);
   await send(page, "First");
+  // The server saved a fact from the answer, and the chat offers to undo it.
+  await expect(page.getByText("Memory updated")).toBeVisible();
 
   // A chat from outside moves in.
   const firstChat = page.url();
@@ -56,6 +58,25 @@ test("create a project, set instructions, chat in it, move a chat in and out, an
 
   await page.goto(projectUrl);
   await expect(page.getByRole("tabpanel").getByRole("link")).toHaveCount(2);
+
+  // The fact that the answer saved is here, and the user can change it or remove it.
+  await page.getByRole("tab", { name: "Memory" }).click();
+  const panel = page.getByRole("tabpanel");
+  await expect(panel).toContainText("Mock fact from the chat.");
+  await panel.getByRole("button", { name: "Edit" }).click();
+  await page.getByRole("textbox", { name: "Edit" }).fill("Mock fact, edited.");
+  await panel.getByRole("button", { name: "Save" }).click();
+  await expect(panel).toContainText("Mock fact, edited.");
+
+  await page.getByRole("checkbox", { name: "Remember facts from chats" }).uncheck();
+  await expect(page.getByText("Memory is off.")).toBeVisible();
+  await page.getByRole("checkbox", { name: "Remember facts from chats" }).check();
+  await expect(page.getByText("Memory is off.")).toBeHidden();
+
+  await panel.getByRole("button", { name: "Delete" }).click();
+  const removeMemory = page.getByRole("dialog", { name: "Delete this memory?" });
+  await removeMemory.getByRole("button", { name: "Delete" }).click();
+  await expect(panel).toContainText("Nothing is saved yet.");
 
   await page.getByRole("tab", { name: "Settings" }).click();
   await page.getByRole("button", { name: "Archive" }).click();

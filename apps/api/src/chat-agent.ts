@@ -4,6 +4,7 @@ import {
   type ChatRequestBody,
   GUEST_LIMIT,
   isImage,
+  MEMORY_FRAME,
   type MessageMetadata,
   TITLE_FRAME,
 } from "@chatbot-ai/shared/schemas";
@@ -26,6 +27,7 @@ import {
 } from "./file-context";
 import { findFiles, markFiles, toFileInfo } from "./files";
 import { log } from "./log";
+import { MEMORY_BUDGET, memoryInstructions, writeMemories } from "./memory";
 import { describeError, explainFailure, getModel } from "./models";
 import { storeOf } from "./projects";
 import { isWithinRate, maySend } from "./rate-limit";
@@ -43,6 +45,7 @@ import {
   costOf,
   dayOf,
   type Outcome,
+  recordAppCall,
   recordTitle,
   releaseUsage,
   reserveUsage,
@@ -80,7 +83,7 @@ const MAY_ANSWER = `id = ?2 AND deleted_at IS NULL AND EXISTS (
 interface Setup {
   /** The conversation's own model, else its agent's. Null follows the default. */
   modelId: string | null;
-  /** The project's, then the agent's. They come after the admin's prompt. */
+  /** The project's, then its saved facts, then the agent's. After the admin's prompt. */
   instructions?: string;
 }
 
@@ -88,7 +91,7 @@ interface Setup {
 async function setupOf(env: Env, conversationId: string, modelId: string | null): Promise<Setup> {
   const links = await env.DB.prepare(
     `SELECT agents.instructions AS agentInstructions, agents.model_id AS agentModelId,
-       projects.id AS projectId
+       projects.id AS projectId, projects.uses_memory AS usesMemory
      FROM conversations
      LEFT JOIN agents ON agents.id = conversations.agent_id
        AND agents.user_id = conversations.user_id
@@ -101,12 +104,18 @@ async function setupOf(env: Env, conversationId: string, modelId: string | null)
       agentInstructions: string | null;
       agentModelId: string | null;
       projectId: string | null;
+      usesMemory: number | null;
     }>();
   // Its own store holds the text. D1 only says which project it is.
-  const project = links?.projectId ? await storeOf(env, links.projectId).getInstructions() : "";
+  const store = links?.projectId ? storeOf(env, links.projectId) : null;
+  const project = store ? await store.getInstructions() : "";
+  // Newest first, within a fixed budget, so that a long project cannot crowd out the chat.
+  const facts = store && links?.usesMemory ? await store.memoriesForPrompt(MEMORY_BUDGET) : [];
+  const memories = facts.length > 0 ? memoryInstructions(facts) : "";
   return {
     modelId: modelId ?? links?.agentModelId ?? null,
-    instructions: [project, links?.agentInstructions].filter(Boolean).join("\n\n") || undefined,
+    instructions:
+      [project, memories, links?.agentInstructions].filter(Boolean).join("\n\n") || undefined,
   };
 }
 
@@ -606,8 +615,11 @@ export class ChatAgent extends AIChatAgent<Env> {
         error,
       });
     }
-    // Not awaited: the answer is finished, whatever becomes of the title.
-    if (status === "completed") this.ctx.waitUntil(this.nameConversation(requestId));
+    // Not awaited: the answer is finished, whatever becomes of the title or the memory.
+    if (status === "completed") {
+      this.ctx.waitUntil(this.nameConversation(requestId));
+      this.ctx.waitUntil(this.saveMemories(requestId));
+    }
   }
 
   /** Gives an untitled conversation a title. A failure is only logged. */
@@ -654,6 +666,73 @@ export class ChatAgent extends AIChatAgent<Env> {
       });
     } catch (error) {
       this.logger.error("chat.title.failed", { ...fields, error: describeError(error) });
+    }
+  }
+
+  /** Saves what the answer taught about the project. A failure is only logged. */
+  private async saveMemories(requestId: string): Promise<void> {
+    const startedAt = Date.now();
+    const fields = { conversationId: this.name, requestId };
+    try {
+      // Read again: the chat may have left its project, or the project may be deleted.
+      const row = await this.env.DB.prepare(
+        `SELECT projects.id AS projectId FROM conversations
+         JOIN projects ON projects.id = conversations.project_id
+           AND projects.user_id = conversations.user_id
+           AND projects.deleted_at IS NULL
+         WHERE conversations.id = ? AND conversations.deleted_at IS NULL
+           AND projects.uses_memory = 1`,
+      )
+        .bind(this.name)
+        .first<{ projectId: string }>();
+      if (!row) return;
+
+      const model = await resolveTitleModel(this.db);
+      const { connection } = await loadConnection(this.env);
+      const { texts, tokens } = await writeMemories(
+        this.createModel(connection, model),
+        this.messages as ChatMessage[],
+      );
+      // The call cost the same whether or not it found a fact.
+      await recordAppCall(
+        this.env,
+        "memory",
+        {
+          requestId: `${this.usageKey(requestId)}:memory`,
+          conversationId: this.name,
+          modelId: model.id,
+          tokens,
+          costMicros: costOf(model, tokens),
+        },
+        Date.now() - startedAt,
+      );
+      if (texts.length === 0) return;
+
+      const now = Date.now();
+      const memories = texts.map((text, index) => ({
+        id: crypto.randomUUID(),
+        text,
+        sourceConversationId: this.name,
+        createdAt: now + index,
+      }));
+      // False once the project is deleted: nothing may outlive it.
+      if (!(await storeOf(this.env, row.projectId).addMemories(memories))) return;
+      // Every tab shows "Memory updated", and can undo it.
+      this.broadcast(
+        JSON.stringify({
+          type: MEMORY_FRAME,
+          projectId: row.projectId,
+          memories: memories.map(({ id, text }) => ({ id, text })),
+        }),
+      );
+      this.logger.info("chat.memory.ended", {
+        ...fields,
+        count: memories.length,
+        modelId: model.providerModelId,
+        latencyMs: Date.now() - startedAt,
+      });
+    } catch (error) {
+      this.logger.error("chat.memory.failed", { ...fields, error: describeError(error) });
     }
   }
 }

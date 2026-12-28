@@ -2,8 +2,10 @@
 import { LocalError, type Text, useI18n, useText } from "@chatbot-ai/i18n";
 import {
   type Conversation,
+  MAX_MEMORY_LENGTH,
   MAX_PROJECT_INSTRUCTIONS_LENGTH,
   MAX_PROJECT_NAME_LENGTH,
+  type Memory,
   type ProjectDetail,
 } from "@chatbot-ai/shared";
 import {
@@ -18,7 +20,7 @@ import {
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import TopicIcon from "../components/TopicIcon.vue";
-import { fetchProject } from "../lib/api";
+import { deleteMemory, fetchMemories, fetchProject, patchMemory } from "../lib/api";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import { useProjects } from "../lib/use-projects";
 
@@ -31,10 +33,13 @@ const { update, remove } = useProjects();
 
 const project = ref<ProjectDetail | null>(null);
 const chats = ref<Conversation[]>([]);
+const memories = ref<Memory[]>([]);
 const status = ref<"loading" | "ready" | "missing" | "error">("loading");
+const memoryStatus = ref<"loading" | "ready" | "error">("loading");
 
 const load = async () => {
   status.value = "loading";
+  memoryStatus.value = "loading";
   try {
     const [detail, list] = await Promise.all([
       fetchProject(props.id),
@@ -46,14 +51,28 @@ const load = async () => {
     status.value = "ready";
   } catch (error) {
     status.value = error instanceof Error && error.message === "HTTP 404" ? "missing" : "error";
+    return;
   }
+  await loadMemories();
 };
 onMounted(load);
+
+/** Kept apart, so that a failure here does not hide the project and its chats. */
+const loadMemories = async () => {
+  memoryStatus.value = "loading";
+  try {
+    memories.value = await fetchMemories(props.id);
+    memoryStatus.value = "ready";
+  } catch {
+    memoryStatus.value = "error";
+  }
+};
 
 const tab = ref("chats");
 const tabs = computed(() => [
   { value: "chats", label: t("projects.chats") },
   { value: "instructions", label: t("projects.instructions") },
+  { value: "memory", label: t("projects.memory") },
   { value: "settings", label: t("projects.settings") },
 ]);
 
@@ -88,6 +107,42 @@ const saveInstructions = () =>
     project.value = await update(props.id, { instructions: instructions.value });
     instructions.value = project.value.instructions;
     saved.value = true;
+  });
+
+const setMemory = (usesMemory: boolean) =>
+  run("memory", async () => {
+    project.value = await update(props.id, { usesMemory });
+  });
+
+const editingId = ref<string | null>(null);
+const editText = ref("");
+const startEdit = (memory: Memory) => {
+  failure.value = null;
+  editingId.value = memory.id;
+  editText.value = memory.text;
+};
+const saveMemory = (id: string) =>
+  run("memory-save", async () => {
+    const memory = await patchMemory(props.id, id, editText.value);
+    memories.value = memories.value.map((each) => (each.id === id ? memory : each));
+    editingId.value = null;
+  });
+
+const memoryToDelete = ref<Memory | null>(null);
+const confirmDeleteMemory = () =>
+  run("memory-delete", async () => {
+    const memory = memoryToDelete.value;
+    if (!memory) return;
+    try {
+      await deleteMemory(props.id, memory.id);
+      memories.value = memories.value.filter((each) => each.id !== memory.id);
+      if (editingId.value === memory.id) editingId.value = null;
+    } catch {
+      memoryToDelete.value = null;
+      failure.value = { key: "projects.memoryDeleteFailed" };
+      return;
+    }
+    memoryToDelete.value = null;
   });
 
 const isRenaming = ref(false);
@@ -201,6 +256,82 @@ const dateOf = (conversation: Conversation) =>
           </form>
         </section>
 
+        <section
+          v-else-if="tab === 'memory'"
+          id="project-memory"
+          role="tabpanel"
+          aria-labelledby="project-tab-memory"
+          class="space-y-4"
+        >
+          <label class="flex items-start gap-3">
+            <input
+              type="checkbox"
+              class="mt-1 size-4 shrink-0 accent-ink"
+              :checked="project.usesMemory"
+              :disabled="busy !== null"
+              @change="setMemory(($event.target as HTMLInputElement).checked)"
+            />
+            <span class="min-w-0">
+              <span class="block font-medium">{{ t("projects.usesMemory") }}</span>
+              <span class="block text-ink-muted">{{ t("projects.usesMemoryHelp") }}</span>
+            </span>
+          </label>
+          <p v-if="!project.usesMemory" role="status" class="text-ink-muted">
+            {{ t("projects.usesMemoryOff") }}
+          </p>
+
+          <p v-if="memoryStatus === 'loading'" role="status" class="text-ink-muted">
+            {{ t("ui.loading") }}
+          </p>
+          <div v-else-if="memoryStatus === 'error'" role="alert" class="space-y-2">
+            <p class="text-danger">{{ t("projects.memoryLoadFailed") }}</p>
+            <Button variant="ghost" size="sm" @click="loadMemories">{{ t("ui.tryAgain") }}</Button>
+          </div>
+          <p v-else-if="memories.length === 0" class="text-ink-muted">{{ t("projects.memoryEmpty") }}</p>
+          <ul v-else class="divide-y divide-hairline border-y border-hairline">
+            <li v-for="memory in memories" :key="memory.id" class="py-3">
+              <form v-if="editingId === memory.id" class="space-y-2" @submit.prevent="saveMemory(memory.id)">
+                <Textarea
+                  v-model="editText"
+                  :aria-label="t('projects.memoryEdit')"
+                  rows="2"
+                  :maxlength="MAX_MEMORY_LENGTH"
+                  class="resize-y"
+                />
+                <div class="flex justify-end gap-2">
+                  <Button type="button" variant="ghost" size="sm" @click="editingId = null">
+                    {{ t("ui.cancel") }}
+                  </Button>
+                  <Button type="submit" size="sm" :disabled="busy !== null || !editText.trim()">
+                    {{ t("projects.memorySave") }}
+                  </Button>
+                </div>
+              </form>
+              <template v-else>
+                <p class="wrap-anywhere">{{ memory.text }}</p>
+                <div class="mt-2 flex gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :disabled="busy !== null"
+                    @click="startEdit(memory)"
+                  >
+                    {{ t("projects.memoryEdit") }}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    :disabled="busy !== null"
+                    @click="memoryToDelete = memory"
+                  >
+                    {{ t("projects.memoryDelete") }}
+                  </Button>
+                </div>
+              </template>
+            </li>
+          </ul>
+        </section>
+
         <section v-else id="project-settings" role="tabpanel" aria-labelledby="project-tab-settings" class="space-y-6">
           <div>
             <h3 class="mb-1 font-medium">{{ t("projects.rename") }}</h3>
@@ -238,6 +369,18 @@ const dateOf = (conversation: Conversation) =>
         </div>
       </form>
     </Dialog>
+
+    <ConfirmDialog
+      :open="memoryToDelete !== null"
+      :title="t('projects.memoryDeleteTitle')"
+      :confirm-label="t('projects.memoryDelete')"
+      :busy="busy !== null"
+      @close="memoryToDelete = null"
+      @confirm="confirmDeleteMemory"
+    >
+      <p class="wrap-anywhere">{{ t("projects.memoryDeleteWarning") }}</p>
+      <p class="mt-2 wrap-anywhere text-ink-muted">{{ memoryToDelete?.text ?? "" }}</p>
+    </ConfirmDialog>
 
     <ConfirmDialog
       :open="isDeleting"
