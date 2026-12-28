@@ -14,11 +14,11 @@ marked **owner**. Tick a box only after you saw it work. Commands run in `apps/a
 - [ ] `ADMIN_PASSWORD` is long, random and used nowhere else. The server refuses fewer than 16 characters.
 - [ ] `ALERT_WEBHOOK_URL` is set, and "Send a test alert" in Settings arrives.
 - [ ] `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY`: in the Cloudflare dashboard, Turnstile, add a widget for the
-      hostname `chat-staging.mailuan-aus.workers.dev` in "Managed" mode. Without them sign-ups cannot be opened.
+      hostname `chatbot.mailuan.app` in "Managed" mode. Without them sign-ups cannot be opened.
 
 ### Sign-in at Google and GitHub (owner)
 
-- [ ] Redirect URLs are exactly `https://chat-staging.mailuan-aus.workers.dev/api/auth/callback/google` and
+- [ ] Redirect URLs are exactly `https://chatbot.mailuan.app/api/auth/callback/google` and
       `.../api/auth/callback/github`. `http://localhost` belongs in a separate app for development.
 - [ ] Google's consent screen is "In production", not "Testing", which lets in only listed test users. It asks for the
       addresses of the `/privacy` and `/terms` pages.
@@ -49,10 +49,9 @@ marked **owner**. Tick a box only after you saw it work. Commands run in `apps/a
 ## 2. Launch (owner approves, in this order)
 
 1. Sign-ups are closed in the admin site's Settings.
-2. Set `"IS_PUBLIC": "true"` in `apps/api/wrangler.jsonc`, merge it and deploy. Access still guards the site, so nothing
-   is open yet.
-3. In Zero Trust, Access, Applications, delete the application for `chat-staging.mailuan-aus.workers.dev`. **From here the
-   site is public.** Leave any other application alone.
+2. Done in #63: `"IS_PUBLIC": "true"` and the address `chatbot.mailuan.app`, which has no Access application. **The
+   deploy of #63 makes the site public.** The old `workers.dev` address is off; its Access application can be deleted.
+3. Leave the admin site's Access application alone.
 4. Check in a private window: the sign-in page loads, `/api/conversations` answers 401, and
    `https://admin-production.mailuan-aus.workers.dev` still asks for its login and its API answers 401.
 5. Sign in with an account that exists. Send a message, reload, and stop an answer.
@@ -72,4 +71,4 @@ marked **owner**. Tick a box only after you saw it work. Commands run in `apps/a
 
 - Someone who deletes their account and joins again gets a new daily allowance. Turnstile slows this down, and the
   site's daily cost limit caps it.
-- `workers.dev` hostnames have no custom firewall or rate limiting rules. With a domain of your own you can add them.
+- No firewall or rate limiting rules on `chatbot.mailuan.app` yet. The zone allows them (Security, WAF).
