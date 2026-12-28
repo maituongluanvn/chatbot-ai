@@ -29,8 +29,8 @@ async function loadMore() {
   }
 }
 
-async function create(agentId?: string): Promise<string> {
-  const conversation = await postConversation(agentId);
+async function create(options: { agentId?: string; projectId?: string } = {}): Promise<string> {
+  const conversation = await postConversation(options);
   byId.value.set(conversation.id, conversation);
   return conversation.id;
 }
@@ -42,6 +42,27 @@ async function rename(id: string, title: string) {
 /** Null follows the default model. */
 async function setModel(id: string, modelId: string | null) {
   byId.value.set(id, await patchConversation(id, { modelId }));
+}
+
+/** Null moves it out of its project. */
+async function move(id: string, projectId: string | null) {
+  byId.value.set(id, await patchConversation(id, { projectId }));
+}
+
+/** The chats of one project, newest first. Also keeps them in the list. */
+async function inProject(projectId: string): Promise<Conversation[]> {
+  const { conversations } = await fetchConversations(null, "", projectId);
+  for (const conversation of conversations) byId.value.set(conversation.id, conversation);
+  return conversations;
+}
+
+/** After a project is deleted: its chats moved out, or are gone. */
+function forgetProject(projectId: string, chats: "move-out" | "delete") {
+  for (const conversation of [...byId.value.values()]) {
+    if (conversation.projectId !== projectId) continue;
+    if (chats === "delete") byId.value.delete(conversation.id);
+    else byId.value.set(conversation.id, { ...conversation, projectId: null });
+  }
 }
 
 /** The server names a chat after its first answer. */
@@ -91,6 +112,9 @@ export const useConversations = () => ({
   applyTitle,
   rename,
   setModel,
+  move,
+  inProject,
+  forgetProject,
   remove,
   touch,
 });

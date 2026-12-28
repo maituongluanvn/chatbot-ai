@@ -9,6 +9,8 @@ import AgentsPage from "./pages/AgentsPage.vue";
 import ChatPage from "./pages/ChatPage.vue";
 import HomePage from "./pages/HomePage.vue";
 import PrivacyPage from "./pages/PrivacyPage.vue";
+import ProjectPage from "./pages/ProjectPage.vue";
+import ProjectsPage from "./pages/ProjectsPage.vue";
 import SignInPage from "./pages/SignInPage.vue";
 import TermsPage from "./pages/TermsPage.vue";
 import "@chatbot-ai/ui/styles.css";
@@ -28,6 +30,8 @@ const router = createRouter({
         { path: "c/:id", component: ChatPage, props: true },
         // Not /agents: the chat's WebSocket and its proxy use that path.
         { path: "my-agents", component: AgentsPage },
+        { path: "projects", component: ProjectsPage },
+        { path: "projects/:id", component: ProjectPage, props: true },
       ],
     },
     { path: "/:path(.*)*", redirect: "/" },

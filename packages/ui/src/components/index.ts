@@ -10,5 +10,6 @@ export { default as LanguageSelect } from "./LanguageSelect.vue";
 export { default as LoadState } from "./LoadState.vue";
 export { default as PageHeader } from "./PageHeader.vue";
 export { default as Select } from "./Select.vue";
+export { default as Tabs } from "./Tabs.vue";
 export { default as Textarea } from "./Textarea.vue";
 export { default as Toast } from "./Toast.vue";
