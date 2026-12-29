@@ -7,7 +7,13 @@ import {
   type SavedConnection,
   suggestOutputLimit,
 } from "@chatbot-ai/shared/admin";
-import { AdminRuleError, auditLastWrite, type Change, changedMeanwhile } from "./admin-models";
+import {
+  AdminRuleError,
+  auditLastWrite,
+  type Change,
+  changedMeanwhile,
+  modelIdOf,
+} from "./admin-models";
 import { sendAlert } from "./alerts";
 import { AuthSetupError, getSecret } from "./auth";
 import { findInCatalog } from "./catalog";
@@ -182,7 +188,16 @@ export async function getConnection(env: Env): Promise<AdminConnection> {
 export function explainProbe({ failure, status, code }: Probe): string {
   const advice = () => {
     if (code === 2001) return "Check the gateway ID: Cloudflare does not know this gateway.";
-    if (code === 7000 || code === 7003) return "Check the account ID: Cloudflare does not know it.";
+    if (code === 2049 || code === 2052 || code === 2021 || status === 402) {
+      return "Models of other companies need AI Gateway credits. In Cloudflare, load credits and turn on authentication for this gateway, or store the company's own key under Provider Keys.";
+    }
+    if (code === 2009 || code === 2044) {
+      return "Check the provider key that is stored on this gateway in Cloudflare: it is missing or was refused.";
+    }
+    if (code === 7000) return "Check the account ID: Cloudflare does not know it.";
+    if (code === 7003) {
+      return "Check the account ID and the model ID: Cloudflare does not know one of them, or the model refused the request.";
+    }
     if (code === 5035) return "Check the model: this account's plan does not include it.";
     if (code === 3036 || code === 3040 || status === 429) {
       return "The model is busy or the account has reached its limit. Try again later.";
@@ -264,7 +279,7 @@ const nothingSaved = (reason: string) => new AdminRuleError(`Nothing was saved. 
 function findTarget(rows: ModelRow[], providerModelId: string): Target {
   const known = rows.find((row) => row.providerModelId === providerModelId);
   if (known) return known;
-  const id = providerModelId.split("/").at(-1) as string;
+  const id = modelIdOf(providerModelId);
   if (rows.some((row) => row.id === id)) {
     throw nothingSaved(`The list already has another model of the same name, ${id}.`);
   }
@@ -291,10 +306,11 @@ async function readNewModel(
   if (!found) {
     throw nothingSaved(`The model answered, but it is not in Cloudflare's list. ${byHand}`);
   }
+  const { maxOutputTokens, ...values } = found;
   const parsed = CreateModelSchema.safeParse({
-    ...found,
+    ...values,
     label: found.label.slice(0, 60),
-    maxOutputTokens: suggestOutputLimit(found.contextTokens),
+    maxOutputTokens: suggestOutputLimit(found.contextTokens, maxOutputTokens),
     reasoningEffort: null,
   });
   if (!parsed.success) {
@@ -450,7 +466,10 @@ export async function saveConnection(
   );
   const [{ probe }] = tested;
   if (probe.failure !== null) throw nothingSaved(`${target.label}: ${explainProbe(probe)}`);
-  if (!known) target.added = await readNewModel(connection, providerModelId, fetcher);
+  if (!known) {
+    target.added = await readNewModel(connection, providerModelId, fetcher);
+    target.label = target.added.label;
+  }
 
   const [accountId, gatewayId, , tokenLast4] = columns;
   const after = { mode: input.mode, accountId, gatewayId, tokenLast4, providerModelId };

@@ -133,7 +133,7 @@ export const statusOf = (error: unknown): number | undefined => {
 export const explainFailure = (error: unknown): string => {
   const status = statusOf(error);
   if (status === 429) return "The model is busy. Please try again in a few minutes.";
-  if (status !== undefined && (status >= 500 || [401, 403, 404, 410].includes(status))) {
+  if (status !== undefined && (status >= 500 || [401, 402, 403, 404, 410, 451].includes(status))) {
     return "This model is not available now. Choose another model, or try again later.";
   }
   return "The model could not answer. Please try again.";

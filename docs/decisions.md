@@ -16,7 +16,9 @@ unless forgetting it would break something in many kinds of task.
   now. A self-hosted Access application protects it; the Worker's own "Access" tab blocks WebSockets.
 - 2026-12-27: The owner put off the live checks on the deployed site. Do the two-account check before anyone else
   uses the site.
-- 2026-12-27: Only models on Workers AI. Others (such as `openai/...`) need the owner to change CLAUDE.md first.
+- 2026-12-29: Models of other companies (such as `openai/...`) are allowed too, as the owner asked (#79). They go through
+  the same AI Gateway and token, and need its credits or a key stored on the gateway. The app never holds a company's key.
+  Their prices come from Cloudflare's public catalog. Dynamic routes are refused, because their price is unknown.
 - 2026-12-26: Project memory stays in plain files here, not in a memory server, which adds upkeep and no gain.
 
 ## Admin site

@@ -1,7 +1,7 @@
 # Project
 A multi-user AI chat app (similar to Claude or ChatGPT) with an admin site for
-switching models. Everything runs on Cloudflare. Models are open models on
-Workers AI. Every model call goes through Cloudflare AI Gateway.
+switching models. Everything runs on Cloudflare. Models run on
+Workers AI or at another company (such as `openai/...`). Every model call goes through Cloudflare AI Gateway.
 
 # Stack
 - Monorepo: Turborepo 2 with pnpm workspaces

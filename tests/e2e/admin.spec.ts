@@ -285,22 +285,26 @@ test("a connection and its model, saved in one form, answer the next message of 
   await admin.getByLabel("Gateway ID").fill("e2e");
   const modelId = admin.getByLabel("Model ID");
   await expect(modelId).toHaveValue("@cf/openai/gpt-oss-120b");
-  await modelId.fill("@cf/google/gemma-4-26b-a4b-it");
+  await modelId.fill("openai/gpt-6.2-sol");
   await admin.getByLabel("API token", { exact: false }).last().fill("token-of-the-browser-test");
   await admin.getByLabel("Admin password").fill("wrong");
   await save.click();
   await expect(admin.getByRole("alert")).toHaveText("The admin password is wrong.");
   await admin.getByLabel("Admin password").fill("adminadmin");
   await save.click();
-  await expect(admin.getByText("Gemma 4 26B: answered")).toBeVisible();
+  await expect(admin.getByText("GPT-6.2 Sol: answered")).toBeVisible();
   await expect(admin.getByText("Ends in test", { exact: true })).toBeVisible();
 
   await ask(page, "after");
   await expect
     .poll(() => answeredBy(page))
-    .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
+    .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:openai/gpt-6.2-sol"]);
 
   await setDefault(admin, "gpt-oss-120b");
+  const deleted = await admin.request.delete(`${adminUrl}/api/admin/models/openai-gpt-6.2-sol`, {
+    headers: { Origin: adminUrl },
+  });
+  expect(deleted.ok()).toBe(true);
   await openPage(admin, "Connection");
   await admin.getByRole("button", { name: "Remove" }).click();
   const dialog = admin.getByRole("dialog", { name: "Remove the connection?" });

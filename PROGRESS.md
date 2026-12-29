@@ -19,7 +19,7 @@ Passed locally with the mock model, not yet seen on the deployed site:
 - An image and a PDF get an answer, and deleting the chat leaves nothing in R2. `toMarkdown` has no local simulation.
 - An alert from a forced failure reaches a real webhook. Real 410 and 429 answers were only imitated.
 - Closing sign-ups from the admin site. No restore drill yet: there is no staging.
-- A real gateway, token and new model ID on the Connection page (#79, one form): "Workers AI Read" is enough, and `explainProbe` names the right value (codes 2001/7003 are not in a doc).
+- A real gateway, token and model ID (also `openai/...`, which needs credits) on the Connection page (#79): "Workers AI Read" is enough, and `explainProbe` names the right value (codes 2001/7003 are not in a doc).
 - One person of each admin role signs in and sees only their pages.
 - Titles, edits, reasoning and project memory from a real model: the mock has written all of them.
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
@@ -33,7 +33,7 @@ Other:
 
 ## Waiting for the owner
 
-- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, the agent and project texts of
+- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #79 who receives chats, the agent and project texts of
   #37/#34, and the four `agentTemplates`), in both languages.
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.

@@ -111,11 +111,19 @@ const modelFields = {
   outputPrice: price,
 };
 
-const providerModelId = z.string().regex(/^@cf\/[a-z0-9._-]+\/[a-z0-9._-]+$/);
+/**
+ * "@cf/author/name" runs on Workers AI. "author/name" is a model of another company, which AI
+ * Gateway calls. A dynamic route is refused: its model, and so its price, can change unseen.
+ */
+const providerModelId = z
+  .string()
+  .regex(/^(?!dynamic\/)(@cf\/)?[a-z0-9][a-z0-9._-]*\/[a-z0-9._-]+$/);
 
-/** For a model of Cloudflare's list, which states no output limit. */
-export const suggestOutputLimit = (contextTokens: number | null) =>
-  contextTokens ? Math.min(8192, Math.floor(contextTokens / 2)) : 8192;
+export const isWorkersAi = (id: string) => id.startsWith("@cf/");
+
+/** Below the context size, and below what the model can do when Cloudflare states it. */
+export const suggestOutputLimit = (contextTokens: number | null, stated?: number | null) =>
+  Math.min(8192, stated || 8192, contextTokens ? Math.floor(contextTokens / 2) : 8192);
 
 /** A new model starts disabled and untested. */
 export const CreateModelSchema = z

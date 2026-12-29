@@ -23,11 +23,19 @@ describe("SaveConnectionSchema", () => {
     expect(SaveConnectionSchema.safeParse({ ...values, mode: "binding" }).success).toBe(false);
   });
 
+  it("takes a model of Workers AI or of another company", () => {
+    for (const id of ["@cf/zai-org/glm-5.3", "openai/gpt-6.2-sol", "anthropic/claude-opus-5.6"]) {
+      expect(accepts({ providerModelId: id })).toBe(true);
+    }
+  });
+
   it.each([
     { accountId: "abc" },
     { accountId: "https://gateway.ai.cloudflare.com/v1/x" },
     { gatewayId: ".." },
-    { providerModelId: "openai/gpt-5" },
+    { providerModelId: "gpt-6.2-sol" },
+    { providerModelId: "dynamic/route" },
+    { providerModelId: "../openai/gpt" },
     { providerModelId: undefined },
     { password: "" },
   ])("refuses %j", (change) => {
@@ -39,4 +47,5 @@ it("suggests an output limit below the context size", () => {
   expect(suggestOutputLimit(128_000)).toBe(8192);
   expect(suggestOutputLimit(4096)).toBe(2048);
   expect(suggestOutputLimit(null)).toBe(8192);
+  expect(suggestOutputLimit(1_000_000, 4096)).toBe(4096);
 });

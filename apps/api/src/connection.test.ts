@@ -100,7 +100,9 @@ const deployed: Env = {
 beforeEach(async () => {
   vi.clearAllMocks();
   await resetModels();
-  await env.DB.prepare("DELETE FROM models WHERE provider_model_id LIKE '@cf/example/%'").run();
+  await env.DB.prepare(
+    "DELETE FROM models WHERE provider_model_id LIKE '@cf/example/%' OR provider_model_id LIKE 'openai/%'",
+  ).run();
 });
 
 describe("the saved connection", () => {
@@ -320,6 +322,98 @@ describe("the model of the form", () => {
     await expect(saveNew(down)).rejects.toThrow(/Nothing was saved.*Models page/);
     expect(await row()).toMatchObject({ mode: "environment" });
     expect(await find("new")).toBeUndefined();
+  });
+
+  describe("of another company", () => {
+    const SOL = "openai/gpt-6.2-sol";
+    /** One model of Cloudflare's public catalog, cut to the fields that are read. */
+    const published = (change: object = {}) =>
+      vi.fn(async (_url: unknown, _init?: RequestInit) =>
+        Response.json({
+          result: {
+            model_id: SOL,
+            name: "GPT-6.2 Sol",
+            description: "OpenAI's go-to model",
+            task: "Text Generation",
+            tags: ["LLM", "Multimodal"],
+            context_length: 1_050_000,
+            max_output_tokens: 128_000,
+            metadata: { "Input modalities": "Text, image", Tools: "Functions, web search" },
+            model_providers: [
+              {
+                byok_only: false,
+                pricing: {
+                  short_context_input_tokens: 2,
+                  short_context_output_tokens: 10,
+                  long_context_input_tokens: 4,
+                  long_context_output_tokens: 15,
+                },
+              },
+            ],
+            ...change,
+          },
+        }),
+      );
+
+    it("is added with its public prices, and the token goes nowhere else", async () => {
+      const fetcher = published();
+      const { tests } = await saveNew(fetcher, answers, SOL);
+      expect(tests).toEqual([{ label: "GPT-6.2 Sol", failure: null }]);
+      expect(await find("openai-gpt-6.2-sol")).toMatchObject({
+        providerModelId: SOL,
+        contextTokens: 1_050_000,
+        maxOutputTokens: 8192,
+        // A chat sends 32,000 tokens at most, so the long-context price never applies.
+        inputPrice: 2,
+        outputPrice: 10,
+        supportsImages: true,
+        supportsTools: true,
+        enabled: true,
+      });
+      expect(await defaultId()).toBe("openai-gpt-6.2-sol");
+      const [url, init] = fetcher.mock.calls[0];
+      expect(url).toBe(`https://api.cloudflare.com/client/v4/ai/catalog/models/${SOL}`);
+      expect(new Headers(init?.headers).has("Authorization")).toBe(false);
+    });
+
+    it("counts with the highest price of the companies that may serve it", async () => {
+      const priced = (input_tokens: number, output_tokens: number, byok_only = false) => ({
+        byok_only,
+        pricing: { input_tokens, output_tokens },
+      });
+      const model_providers = [priced(1, 5), priced(2, 4), priced(9, 9, true)];
+      await saveNew(published({ model_providers }), answers, SOL);
+      expect(await find("openai-gpt-6.2-sol")).toMatchObject({ inputPrice: 2, outputPrice: 5 });
+    });
+
+    it("is not added without prices, a context size or a text answer", async () => {
+      for (const change of [
+        { model_providers: [] },
+        { model_providers: [{ byok_only: false, pricing: null }] },
+        {
+          model_providers: [
+            { byok_only: false, pricing: { input_tokens: 1, output_tokens: 1 } },
+            { byok_only: false, pricing: {} },
+          ],
+        },
+        { context_length: null },
+        { task: "Text-to-Image" },
+      ]) {
+        await expect(saveNew(published(change), answers, SOL)).rejects.toThrow(
+          /Nothing was saved.*Models page/,
+        );
+      }
+      const unknown = vi.fn(async () => Response.json({ result: null }, { status: 404 }));
+      await expect(saveNew(unknown, answers, SOL)).rejects.toThrow(/not in Cloudflare's list/);
+      expect(await row()).toMatchObject({ mode: "environment" });
+    });
+
+    it("stands next to the model of the same name on Workers AI", async () => {
+      const name = "openai/gpt-oss-120b";
+      await saveNew(published({ model_id: name }), answers, name);
+      expect((await find("gpt-oss-120b"))?.providerModelId).toBe(GPT);
+      expect((await find("openai-gpt-oss-120b"))?.providerModelId).toBe(name);
+    });
   });
 
   it("does not replace another author's model of the same name", async () => {
@@ -575,6 +669,8 @@ describe("the connection routes", () => {
       { mode: "environment" },
       { providerModelId: undefined },
       { providerModelId: "gpt-oss-120b" },
+      { providerModelId: "dynamic/route" },
+      { providerModelId: "https://api.openai.com/v1" },
       { providerModelId: "@cf/openai/../x" },
     ]) {
       expect((await call("PUT", { ...mock, ...change })).status, JSON.stringify(change)).toBe(400);
@@ -599,6 +695,10 @@ it("names the value to check for each kind of failure", () => {
   expect(explain(400, 2001)).toContain("Check the gateway ID");
   expect(explain(404, 7003)).toContain("Check the account ID");
   expect(explain(403, 5035)).toContain("Check the model");
+  expect(explain(402, 2052)).toContain("credits");
+  expect(explain(403, 2049)).toContain("credits");
+  expect(explain(400, 2044)).toContain("provider key");
+  expect(explain(401, 2009)).toContain("provider key");
   expect(explain(429)).toContain("Try again later");
   expect(explain()).toContain("Check the gateway ID");
 });

@@ -95,7 +95,7 @@ const FIELD_NAMES: Record<string, string> = {
   accountId: "Account ID (32 characters, digits and the letters a to f)",
   gatewayId: "Gateway ID (letters, digits, - and _, 64 at most)",
   token: "API token",
-  providerModelId: "Model ID (it must look like @cf/author/name)",
+  providerModelId: "Model ID (it must look like openai/gpt-6.2-sol or @cf/author/name)",
   password: "Admin password",
 };
 
@@ -282,12 +282,14 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
             <li>
               Copy a model ID from
               <a
-                href="https://developers.cloudflare.com/workers-ai/models/"
+                href="https://developers.cloudflare.com/ai/models/"
                 target="_blank"
                 rel="noreferrer"
                 :class="LINK"
-                >the models of Workers AI</a
-              >. It starts with @cf/.
+                >the model list of Cloudflare</a
+              >. Models that start with @cf/ run on Cloudflare. For others, such as
+              openai/gpt-6.2-sol, load AI Gateway credits first, or store your key of that company under
+              Provider Keys of the gateway.
             </li>
             <li>In the settings of the gateway, turn off logs. They would hold every prompt.</li>
           </ol>
@@ -319,11 +321,11 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
         </Field>
         <Field
           label="Model ID"
-          hint="It is tested first, then becomes the default. A new one is added to the Models page."
+          hint="Such as openai/gpt-6.2-sol or @cf/openai/gpt-oss-120b. It is tested first, then becomes the default."
         >
           <Input
             v-model="form.providerModelId"
-            placeholder="@cf/author/name"
+            placeholder="openai/gpt-6.2-sol"
             list="known-models"
             autocomplete="off"
             spellcheck="false"

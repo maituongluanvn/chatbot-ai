@@ -88,7 +88,8 @@ On the admin site, open Connection. "This Cloudflare account" needs a gateway ID
 deployed site. "API token" works everywhere, with an account ID, a gateway ID, a model ID and a token that has one
 permission, Workers AI Read. The page tests that model through the gateway. When it answers, the page saves the values
 and makes the model the default; otherwise nothing changes. A model that is not on the Models page yet is added with the
-context size and prices of Cloudflare's list. A saved connection wins over the `AI_*` values of the deployment, from
+context size and prices of Cloudflare's list. A model of another company, such as `openai/gpt-6.2-sol`, needs AI Gateway
+credits in that account, or the company's own key stored on the gateway (Provider Keys). A saved connection wins over the `AI_*` values of the deployment, from
 the next message on.
 
 The token is stored encrypted in D1. The key is made from `BETTER_AUTH_SECRET`, so there is nothing more to set up.

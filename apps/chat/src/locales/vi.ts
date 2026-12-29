@@ -401,7 +401,7 @@ export const vi: Messages = {
     language: "Ngôn ngữ bạn chọn được lưu trong trình duyệt của bạn.",
     receivers: "Ai nhận được dữ liệu",
     receiversText:
-      "Mọi thứ chạy trên Cloudflare. Để trả lời bạn, tin nhắn và tệp được gửi tới một mô hình AI trên Cloudflare Workers AI. Trang này yêu cầu AI Gateway của Cloudflare không ghi lại chúng. Google hoặc GitHub biết rằng bạn đã đăng nhập ở đây, và Cloudflare Turnstile kiểm tra ở trang đăng nhập rằng bạn không phải là robot.",
+      "Trang này chạy trên Cloudflare. Để trả lời bạn, tin nhắn và tệp được gửi qua AI Gateway của Cloudflare tới một mô hình AI do Cloudflare hoặc một công ty khác vận hành, chẳng hạn OpenAI, Anthropic hoặc Google. Công ty đó xử lý chúng theo điều khoản riêng của họ. Trang này yêu cầu AI Gateway không ghi lại chúng. Google hoặc GitHub biết rằng bạn đã đăng nhập ở đây, và Cloudflare Turnstile kiểm tra ở trang đăng nhập rằng bạn không phải là robot.",
     readers: "Ai đọc được cuộc trò chuyện của bạn",
     readersText:
       "Người dùng khác không đọc được. Trang quản trị hiển thị tên, địa chỉ email và mức sử dụng của bạn, nhưng không hiển thị nội dung trò chuyện. Người vận hành có quyền truy cập kỹ thuật vào kho lưu trữ. Nhật ký hệ thống không chứa nội dung tin nhắn.",

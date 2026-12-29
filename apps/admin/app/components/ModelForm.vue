@@ -91,7 +91,7 @@ const fallbacks = computed(() => [
 ]);
 
 const FIELD_NAMES: Record<string, string> = {
-  providerModelId: "Model ID (it must look like @cf/author/name)",
+  providerModelId: "Model ID (it must look like @cf/author/name or author/name)",
   label: "Name",
   description: "Description",
   contextTokens: "Context size",
@@ -140,7 +140,7 @@ const submit = async () => {
         @update:model-value="choose"
       />
     </Field>
-    <Field v-if="!model" label="Model ID" hint="From the model's page in the Cloudflare docs">
+    <Field v-if="!model" label="Model ID" hint="From the model's page in the Cloudflare docs, such as openai/gpt-6.2-sol">
       <Input v-model="form.providerModelId" placeholder="@cf/author/name" />
     </Field>
     <Field label="Name"><Input v-model="form.label" /></Field>

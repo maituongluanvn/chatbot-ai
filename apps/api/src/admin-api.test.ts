@@ -294,8 +294,18 @@ describe("models", () => {
     const tooLong = { maxOutputTokens: 5_000_000 };
     expect((await callAdmin("/models/gpt-oss-120b", "PATCH", tooLong)).status).toBe(409);
     expect((await callAdmin("/models/nope", "PATCH", { label: "x" })).status).toBe(404);
+    for (const providerModelId of ["gpt-5", "dynamic/route", "https://api.openai.com/v1"]) {
+      const other = { ...newModel, providerModelId };
+      expect((await callAdmin("/models", "POST", other)).status, providerModelId).toBe(400);
+    }
+  });
+
+  it("can be of another company, whose name stays in the ID", async () => {
     const other = { ...newModel, providerModelId: "openai/gpt-5" };
-    expect((await callAdmin("/models", "POST", other)).status).toBe(400);
+    const response = await callAdmin("/models", "POST", other);
+    expect(response.status).toBe(201);
+    expect(await response.json()).toMatchObject({ id: "openai-gpt-5", enabled: false });
+    expect((await callAdmin("/models/openai-gpt-5", "DELETE")).status).toBe(204);
   });
 });
 
