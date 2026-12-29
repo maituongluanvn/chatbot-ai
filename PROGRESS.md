@@ -38,7 +38,7 @@ Other:
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
-- GitHub secrets `CLOUDFLARE_ACCOUNT_ID`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`.
+- GitHub secret `CLOUDFLARE_ACCOUNT_ID`. The Access ones are not needed while the chat site is public.
 - New Google and GitHub client secrets, because the first ones were pasted into a chat.
 
 ## Decisions that are easy to undo by mistake
