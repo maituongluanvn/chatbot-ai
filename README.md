@@ -133,7 +133,9 @@ pnpm run dev        # Start development servers
 ## Deployment
 
 There is one deployed environment, production. Merging does not deploy. To deploy, open the "Tests and
-Deploy" workflow on GitHub and select "Run workflow" on master, or run this from an up-to-date master:
+Deploy" workflow on GitHub and select "Run workflow" on master, or run this from an up-to-date master.
+The workflow needs the repository secrets `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. `CF_ACCESS_CLIENT_ID`
+and `CF_ACCESS_CLIENT_SECRET` are needed only while Cloudflare Access protects the chat site.
 
 ```bash
 pnpm run deploy:production
