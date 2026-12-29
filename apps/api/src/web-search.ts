@@ -55,9 +55,14 @@ const isOpening = (part: Part) => {
 export const searchFee = (parts: Part[]): number =>
   parts.filter((part) => isSearch(part) && !isOpening(part)).length * FEE_MICROS;
 
-/** For the next model, which may not know the tool. The answers themselves stay. */
+/**
+ * For the next model, which may not know the tool. The answers themselves stay, but not one that
+ * was stopped during its search: it would be an empty message.
+ */
 export const withoutSearches = (messages: ChatMessage[]): ChatMessage[] =>
-  messages.map((message) => ({
-    ...message,
-    parts: message.parts.filter((part) => !isSearch(part) && part.type !== "source-url"),
-  }));
+  messages
+    .map((message) => ({
+      ...message,
+      parts: message.parts.filter((part) => !isSearch(part) && part.type !== "source-url"),
+    }))
+    .filter(({ parts }) => parts.some(({ type }) => type !== "step-start"));

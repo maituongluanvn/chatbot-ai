@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { getMockModel, type getModel } from "./models";
 import { callAdmin, resetModels } from "./test-admin";
 import { createConversation, env, openTab, savedMessages, textOf, withAgent } from "./test-chat";
-import { reservedForSearches, searchFee, webSearch } from "./web-search";
+import { reservedForSearches, searchFee, webSearch, withoutSearches } from "./web-search";
 
 const db = drizzle(env.DB, { schema });
 const ID = "openai-gpt-test";
@@ -110,6 +110,21 @@ describe("a chat with a model that can search", () => {
     expect(next?.prompt).toContain("Mock response to: What is the news?");
     expect(next?.prompt).not.toMatch(/tool-call|tool-result|web_search|You can search/);
   });
+});
+
+it("leaves out an answer that was stopped during its search", () => {
+  const text = (id: string, role: "user" | "assistant") =>
+    ({ id, role, parts: [{ type: "text", text: id }] }) as ChatMessage;
+  const stopped = {
+    id: "stopped",
+    role: "assistant",
+    parts: [
+      { type: "step-start" },
+      { type: "tool-web_search", toolCallId: "1", state: "input-available", input: {} },
+    ],
+  } as unknown as ChatMessage;
+  const kept = withoutSearches([text("q1", "user"), stopped, text("q2", "user")]);
+  expect(kept.map(({ id }) => id)).toEqual(["q1", "q2"]);
 });
 
 describe("no search is offered", () => {
