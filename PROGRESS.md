@@ -27,7 +27,7 @@ Passed locally with the mock model, not yet seen on the deployed site:
 Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
   Auto (#43 step 2) has nothing to route between yet. The usage page has only added up mock answers.
-- Production was deployed from a local machine. The GitHub deploy workflow has not been tried.
+- Production was deployed from a local machine. The GitHub deploy workflow has not succeeded yet.
 - On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
 - "a chat with 200 messages scrolls" fails on a Mac with a p90 frame near 117 ms, on master too. Not checked in CI yet.
 
@@ -38,7 +38,7 @@ Other:
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
-- GitHub secrets `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`.
+- GitHub secrets `CLOUDFLARE_ACCOUNT_ID`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`.
 - New Google and GitHub client secrets, because the first ones were pasted into a chat.
 
 ## Decisions that are easy to undo by mistake
