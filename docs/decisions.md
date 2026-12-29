@@ -35,6 +35,9 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-29: The knowledge base (#38) uses Vectorize with Workers AI bge-m3 embeddings through `getModel()`, one
+  namespace per user, not AI Search: AI Search's embedding and reranking calls never reach AI Gateway logs or
+  `usage_events`. Reasons and prices are in `docs/knowledge-search.md`. Waiting for the owner on Workers Paid.
 - 2026-12-28: The usage page reads `usage_daily` only, for the session's own user and never a user ID from the
   request. Days and months are UTC, and a day or month with no row shows zero rather than being left out.
 - 2026-12-28: Visitors chat as guests (#57), with Better Auth's anonymous plugin, so every owner check stays. A guest

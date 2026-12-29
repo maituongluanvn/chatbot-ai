@@ -8,7 +8,7 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
   `chatbot.mailuan.app`), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, then memory).
   GitHub issues are the scope now.
-- **Next:** #38 step 1 (choose the search), then #34 step 3 (documents, needs #38), then #43 step 2 (Auto).
+- **Next:** #38 step 2 (documents, on Vectorize), then #34 step 3 (documents, needs #38), then #43 step 2 (Auto).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
 ## Open tasks
@@ -38,8 +38,8 @@ Other:
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
-- GitHub secrets `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`.
-- New Google and GitHub client secrets, because the first ones were pasted into a chat.
+- GitHub secrets `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`; new Google and GitHub client secrets, since the first ones were pasted into a chat.
+- Workers Paid ($5 a month) for the knowledge base (#38): Vectorize on the Free plan holds about two 4 MB documents.
 
 ## Decisions that are easy to undo by mistake
 
