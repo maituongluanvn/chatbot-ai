@@ -165,6 +165,15 @@ const confirmDelete = async () => {
         </svg>
         {{ t("sidebar.projects") }}
       </RouterLink>
+      <RouterLink
+        to="/knowledge"
+        class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
+      >
+        <svg viewBox="0 0 20 20" class="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M4 4.5h5.5a1.5 1.5 0 0 1 1.5 1.5v10a1.5 1.5 0 0 0-1.5-1.5H4zM16 4.5h-5.5A1.5 1.5 0 0 0 9 6v10a1.5 1.5 0 0 1 1.5-1.5H16z" />
+        </svg>
+        {{ t("sidebar.knowledge") }}
+      </RouterLink>
       <ul v-if="projects.active.value.length > 0" :aria-label="t('sidebar.projects')" class="ml-6">
         <li v-for="project in projects.active.value" :key="project.id">
           <RouterLink

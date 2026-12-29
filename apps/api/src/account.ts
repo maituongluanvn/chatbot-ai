@@ -2,7 +2,9 @@ import {
   account,
   agents,
   conversations,
+  documents,
   files,
+  knowledgeBases,
   projects,
   usageDaily,
   user,
@@ -19,73 +21,102 @@ import type { Env } from "./types";
  * a time while the browser downloads, so a long history does not fill the memory.
  */
 export async function exportAccount(db: Db, env: Env, userId: string): Promise<ReadableStream> {
-  const [[profile], accounts, uploads, usage, assistants, folders, chats] = await db.batch([
-    db
-      .select({ name: user.name, email: user.email, image: user.image, createdAt: user.createdAt })
-      .from(user)
-      .where(eq(user.id, userId)),
-    db
-      .select({ provider: account.providerId, accountId: account.accountId })
-      .from(account)
-      .where(eq(account.userId, userId)),
-    db
-      .select({
-        id: files.id,
-        conversationId: files.conversationId,
-        name: files.name,
-        mime: files.mime,
-        size: files.size,
-        createdAt: files.createdAt,
-      })
-      .from(files)
-      .where(eq(files.userId, userId)),
-    db
-      .select({
-        day: usageDaily.day,
-        model: usageDaily.modelId,
-        messages: usageDaily.messages,
-        tokens: usageDaily.tokens,
-      })
-      .from(usageDaily)
-      .where(eq(usageDaily.userId, userId)),
-    db
-      .select({
-        id: agents.id,
-        name: agents.name,
-        icon: agents.icon,
-        description: agents.description,
-        instructions: agents.instructions,
-        starters: agents.starters,
-        modelId: agents.modelId,
-        createdAt: agents.createdAt,
-        updatedAt: agents.updatedAt,
-      })
-      .from(agents)
-      .where(eq(agents.userId, userId))
-      .orderBy(asc(agents.createdAt)),
-    db
-      .select({
-        id: projects.id,
-        name: projects.name,
-        archivedAt: projects.archivedAt,
-        createdAt: projects.createdAt,
-      })
-      .from(projects)
-      .where(and(eq(projects.userId, userId), isNull(projects.deletedAt)))
-      .orderBy(asc(projects.createdAt)),
-    db
-      .select({
-        id: conversations.id,
-        title: conversations.title,
-        agentId: conversations.agentId,
-        projectId: conversations.projectId,
-        createdAt: conversations.createdAt,
-        updatedAt: conversations.updatedAt,
-      })
-      .from(conversations)
-      .where(and(eq(conversations.userId, userId), isNull(conversations.deletedAt)))
-      .orderBy(asc(conversations.createdAt)),
-  ]);
+  const [[profile], accounts, uploads, usage, assistants, folders, bases, docs, chats] =
+    await db.batch([
+      db
+        .select({
+          name: user.name,
+          email: user.email,
+          image: user.image,
+          createdAt: user.createdAt,
+        })
+        .from(user)
+        .where(eq(user.id, userId)),
+      db
+        .select({ provider: account.providerId, accountId: account.accountId })
+        .from(account)
+        .where(eq(account.userId, userId)),
+      db
+        .select({
+          id: files.id,
+          conversationId: files.conversationId,
+          name: files.name,
+          mime: files.mime,
+          size: files.size,
+          createdAt: files.createdAt,
+        })
+        .from(files)
+        .where(eq(files.userId, userId)),
+      db
+        .select({
+          day: usageDaily.day,
+          model: usageDaily.modelId,
+          messages: usageDaily.messages,
+          tokens: usageDaily.tokens,
+        })
+        .from(usageDaily)
+        .where(eq(usageDaily.userId, userId)),
+      db
+        .select({
+          id: agents.id,
+          name: agents.name,
+          icon: agents.icon,
+          description: agents.description,
+          instructions: agents.instructions,
+          starters: agents.starters,
+          modelId: agents.modelId,
+          createdAt: agents.createdAt,
+          updatedAt: agents.updatedAt,
+        })
+        .from(agents)
+        .where(eq(agents.userId, userId))
+        .orderBy(asc(agents.createdAt)),
+      db
+        .select({
+          id: projects.id,
+          name: projects.name,
+          archivedAt: projects.archivedAt,
+          createdAt: projects.createdAt,
+        })
+        .from(projects)
+        .where(and(eq(projects.userId, userId), isNull(projects.deletedAt)))
+        .orderBy(asc(projects.createdAt)),
+      db
+        .select({
+          id: knowledgeBases.id,
+          name: knowledgeBases.name,
+          createdAt: knowledgeBases.createdAt,
+          updatedAt: knowledgeBases.updatedAt,
+        })
+        .from(knowledgeBases)
+        .where(and(eq(knowledgeBases.userId, userId), isNull(knowledgeBases.deletedAt)))
+        .orderBy(asc(knowledgeBases.createdAt)),
+      db
+        .select({
+          id: documents.id,
+          knowledgeBaseId: documents.knowledgeBaseId,
+          name: documents.name,
+          mime: documents.mime,
+          size: documents.size,
+          status: documents.status,
+          createdAt: documents.createdAt,
+        })
+        .from(documents)
+        .where(and(eq(documents.userId, userId), isNull(documents.deletedAt)))
+        .orderBy(asc(documents.createdAt)),
+      db
+        .select({
+          id: conversations.id,
+          title: conversations.title,
+          agentId: conversations.agentId,
+          projectId: conversations.projectId,
+          createdAt: conversations.createdAt,
+          updatedAt: conversations.updatedAt,
+        })
+        .from(conversations)
+        .where(and(eq(conversations.userId, userId), isNull(conversations.deletedAt)))
+        .orderBy(asc(conversations.createdAt)),
+    ]);
   const head = {
     exportedAt: new Date(),
     profile,
@@ -100,6 +131,11 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
         ...(await storeOf(env, project.id).exportData()),
       })),
     ),
+    // Only the names and the state: the files and their passages are not in D1 (rule 1).
+    knowledgeBases: bases.map((base) => ({
+      ...base,
+      documents: docs.filter((document) => document.knowledgeBaseId === base.id),
+    })),
   };
 
   const encoder = new TextEncoder();
@@ -151,7 +187,7 @@ export async function deleteAccount(
   { DB }: Pick<Env, "DB">,
   userId: string,
   email: string,
-): Promise<{ conversations: string[]; projects: string[] } | null> {
+): Promise<{ conversations: string[]; projects: string[]; knowledgeBases: string[] } | null> {
   const row = await DB.prepare("SELECT email FROM user WHERE id = ?")
     .bind(userId)
     .first<{ email: string }>();
@@ -163,17 +199,18 @@ export async function deleteAccount(
 export async function removeUser(
   { DB }: Pick<Env, "DB">,
   userId: string,
-): Promise<{ conversations: string[]; projects: string[] }> {
-  const [chats, folders] = await DB.batch<{ id: string }>(removalOf({ DB }, userId));
+): Promise<{ conversations: string[]; projects: string[]; knowledgeBases: string[] }> {
+  const [chats, folders, bases] = await DB.batch<{ id: string }>(removalOf({ DB }, userId));
   return {
     conversations: chats.results.map(({ id }) => id),
     projects: folders.results.map(({ id }) => id),
+    knowledgeBases: bases.results.map(({ id }) => id),
   };
 }
 
 /**
- * The statements that remove a user, for a batch. The first two return the IDs of the chats
- * and projects that still have to be cleared.
+ * The statements that remove a user, for a batch. The first three return the IDs of the chats,
+ * projects and knowledge bases that still have to be cleared.
  */
 export function removalOf({ DB }: Pick<Env, "DB">, userId: string): D1PreparedStatement[] {
   const run = (sql: string, ...values: unknown[]) => DB.prepare(sql).bind(userId, ...values);
@@ -185,6 +222,11 @@ export function removalOf({ DB }: Pick<Env, "DB">, userId: string): D1PreparedSt
     ),
     run(
       `UPDATE projects SET deleted_at = COALESCE(deleted_at, ?2) WHERE user_id = ?1
+       RETURNING id`,
+      Date.now(),
+    ),
+    run(
+      `UPDATE knowledge_bases SET deleted_at = COALESCE(deleted_at, ?2) WHERE user_id = ?1
        RETURNING id`,
       Date.now(),
     ),

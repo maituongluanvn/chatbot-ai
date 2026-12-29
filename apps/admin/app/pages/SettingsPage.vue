@@ -28,6 +28,7 @@ import { say } from "../lib/toast";
 const GROUPS = {
   chat: ["titleModelId", "systemPrompt"],
   files: ["maxFileMb", "maxFilesPerMessage"],
+  knowledge: ["knowledgeBases", "documentsPerBase", "maxDocumentMb"],
   limits: ["userDailyMessages", "userDailyTokens", "siteDailyCostUsd", "guestMessages"],
   accounts: ["allowsSignUps"],
 } as const;
@@ -48,6 +49,9 @@ const form = reactive<Record<Exclude<Key, "allowsSignUps">, string> & { allowsSi
   systemPrompt: "",
   maxFileMb: "",
   maxFilesPerMessage: "",
+  knowledgeBases: "",
+  documentsPerBase: "",
+  maxDocumentMb: "",
   userDailyMessages: "",
   userDailyTokens: "",
   siteDailyCostUsd: "",
@@ -217,6 +221,25 @@ const LIMITS = [
         </Field>
         <Field label="Files in a message">
           <Select v-model="form.maxFilesPerMessage" :options="counts" />
+        </Field>
+      </SettingsGroup>
+
+      <SettingsGroup
+        title="Knowledge"
+        :changed="hasChanges('knowledge')"
+        :saving="saving !== null"
+        :readonly="isReadonly"
+        :error="errors.knowledge"
+        @save="save('knowledge')"
+      >
+        <Field label="Knowledge bases for each user">
+          <Input v-model="form.knowledgeBases" type="number" inputmode="numeric" required min="0" step="1" />
+        </Field>
+        <Field label="Documents in a knowledge base">
+          <Input v-model="form.documentsPerBase" type="number" inputmode="numeric" required min="0" step="1" />
+        </Field>
+        <Field label="Largest document" hint="For each file uploaded to a knowledge base.">
+          <Input v-model="form.maxDocumentMb" type="number" inputmode="numeric" required min="1" max="20" step="1" />
         </Field>
       </SettingsGroup>
 

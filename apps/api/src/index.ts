@@ -3,6 +3,7 @@ import {
   ConversationListQuerySchema,
   CreateAgentSchema,
   CreateConversationSchema,
+  CreateKnowledgeBaseSchema,
   CreateProjectSchema,
   DeleteAccountSchema,
   DeleteProjectQuerySchema,
@@ -10,11 +11,13 @@ import {
   MAX_PROJECTS,
   type ModelOption,
   NEEDS_ACCOUNT,
+  RenameKnowledgeBaseSchema,
   type SignInOptions,
   UpdateAgentSchema,
   UpdateConversationSchema,
   UpdateMemorySchema,
   UpdateProjectSchema,
+  UploadDocumentQuerySchema,
   UploadQuerySchema,
 } from "@chatbot-ai/shared/schemas";
 import { routeAgentRequest } from "agents";
@@ -42,6 +45,22 @@ import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFil
 import { mayStartGuest, moveGuest, removeIdleGuests } from "./guests";
 import { addSecurityHeaders } from "./headers";
 import { checkModels } from "./health";
+import {
+  clearKnowledgeBases,
+  createKnowledgeBase,
+  DocumentRefusedError,
+  deleteDocument,
+  deleteKnowledgeBase,
+  getKnowledgeBase,
+  indexDocument,
+  listKnowledgeBases,
+  ownsKnowledgeBase,
+  renameKnowledgeBase,
+  resumeDocuments,
+  retryDocument,
+  retryKnowledgeDeletes,
+  saveDocument,
+} from "./knowledge";
 import { log } from "./log";
 import {
   clearProjects,
@@ -58,7 +77,7 @@ import {
   updateProjectMemory,
 } from "./projects";
 import { clearOldRates, mayCreate, mayExport, mayUpload } from "./rate-limit";
-import { fileLimits, loadModels } from "./resolve-model";
+import { fileLimits, knowledgeLimits, loadModels } from "./resolve-model";
 import { type Env, version } from "./types";
 import { cleanUsage, usageLimits } from "./usage";
 import { getUserUsage } from "./user-usage";
@@ -228,6 +247,7 @@ app.delete("/api/account", async (c) => {
     Promise.all([
       clearConversations(c.var.db, c.env, deleted.conversations),
       clearProjects(c.var.db, c.env, deleted.projects),
+      clearKnowledgeBases(c.var.db, c.env, deleted.knowledgeBases),
     ]),
   );
   return c.body(null, 204);
@@ -460,6 +480,109 @@ app.delete("/api/projects/:id", async (c) => {
   return c.body(null, 204);
 });
 
+app.use("/api/knowledge-bases", requireUser, requireAccountToChange);
+app.use("/api/knowledge-bases/*", requireUser, requireAccountToChange);
+
+app.get("/api/knowledge-bases", async (c) => {
+  const { db } = c.var;
+  const { settings } = await loadModels(db);
+  return c.json({
+    knowledgeBases: await listKnowledgeBases(db, c.var.userId),
+    limits: knowledgeLimits(settings),
+  });
+});
+
+app.post("/api/knowledge-bases", async (c) => {
+  const body = CreateKnowledgeBaseSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const { db } = c.var;
+  const limits = knowledgeLimits((await loadModels(db)).settings);
+  const result = await createKnowledgeBase(db, c.var.userId, body.data.name, limits);
+  if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
+  if (result === "limit") {
+    return c.json(
+      { error: `You can have ${limits.knowledgeBases} knowledge bases at most. Delete one first.` },
+      409,
+    );
+  }
+  return c.json(result, 201);
+});
+
+// The owner is checked in D1, so another user gets 404 and not a word about it.
+app.get("/api/knowledge-bases/:id", async (c) => {
+  const base = await getKnowledgeBase(c.var.db, c.var.userId, c.req.param("id"));
+  return base ? c.json(base) : notFound(c);
+});
+
+app.patch("/api/knowledge-bases/:id", async (c) => {
+  const body = RenameKnowledgeBaseSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  const base = await renameKnowledgeBase(c.var.db, c.var.userId, c.req.param("id"), body.data.name);
+  return base ? c.json(base) : notFound(c);
+});
+
+app.delete("/api/knowledge-bases/:id", async (c) => {
+  try {
+    const deleted = await deleteKnowledgeBase(c.var.db, c.env, c.var.userId, c.req.param("id"));
+    return deleted ? c.body(null, 204) : notFound(c);
+  } catch (error) {
+    // Already gone for the user. The scheduled job clears what is left.
+    log.error("knowledge.delete.failed", {
+      requestId: c.var.requestId,
+      knowledgeBaseId: c.req.param("id"),
+      error: error instanceof Error ? error.name : typeof error,
+    });
+    return c.body(null, 204);
+  }
+});
+
+app.post("/api/knowledge-bases/:id/documents", async (c) => {
+  const query = UploadDocumentQuerySchema.safeParse(c.req.query());
+  if (!query.success) return invalid(c);
+  const { db, userId } = c.var;
+  const baseId = c.req.param("id");
+  // Before the body is read, so nobody can make the Worker work for a base that is not theirs.
+  if (!(await ownsKnowledgeBase(db, userId, baseId))) return notFound(c);
+  if (!(await mayUpload(c.env, userId))) {
+    return c.json({ error: "Too many files. Please try again later." }, 429);
+  }
+  try {
+    const document = await saveDocument(db, c.env, userId, baseId, query.data.name, c.req.raw.body);
+    if (!document) return notFound(c);
+    // Indexing reads the file, embeds it and writes vectors: never inside the upload request.
+    c.executionCtx.waitUntil(indexDocument(db, c.env, document.id));
+    return c.json(document, 201);
+  } catch (error) {
+    if (error instanceof DocumentRefusedError) {
+      return c.json({ error: error.message }, error.status);
+    }
+    throw error;
+  }
+});
+
+app.post("/api/knowledge-bases/:id/documents/:documentId/retry", async (c) => {
+  const document = await retryDocument(
+    c.var.db,
+    c.var.userId,
+    c.req.param("id"),
+    c.req.param("documentId"),
+  );
+  if (!document) return notFound(c);
+  c.executionCtx.waitUntil(indexDocument(c.var.db, c.env, document.id));
+  return c.json(document);
+});
+
+app.delete("/api/knowledge-bases/:id/documents/:documentId", async (c) => {
+  const removed = await deleteDocument(
+    c.var.db,
+    c.env,
+    c.var.userId,
+    c.req.param("id"),
+    c.req.param("documentId"),
+  );
+  return removed ? c.body(null, 204) : notFound(c);
+});
+
 app.get("/api/models", requireUser, async (c) => {
   const { rows, settings } = await loadModels(c.var.db);
   const options: ModelOption[] = rows
@@ -521,13 +644,16 @@ export default {
     const db = drizzle(env.DB, { schema });
     if (cron === DAILY) return runDaily(env, db);
     // Each runs even when the other fails.
-    const [chats, projects] = await Promise.allSettled([
+    const [chats, projects, bases, resumed] = await Promise.allSettled([
       retryDeletes(db, env),
       retryProjectDeletes(db, env),
+      retryKnowledgeDeletes(db, env),
+      resumeDocuments(db, env),
     ]);
     for (const [event, outcome] of [
       ["conversation.delete.retried", chats],
       ["project.delete.retried", projects],
+      ["knowledge.delete.retried", bases],
     ] as const) {
       if (outcome.status === "rejected") {
         log.error("job.failed", {
@@ -537,6 +663,14 @@ export default {
       } else if (outcome.value.finished || outcome.value.failed) {
         log.info(event, outcome.value);
       }
+    }
+    if (resumed.status === "fulfilled" && resumed.value > 0) {
+      log.info("knowledge.documents.resumed", { count: resumed.value });
+    } else if (resumed.status === "rejected") {
+      log.error("job.failed", {
+        job: "knowledge.documents.resumed",
+        error: resumed.reason instanceof Error ? resumed.reason.name : "",
+      });
     }
   },
 } satisfies ExportedHandler<Env>;

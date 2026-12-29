@@ -1,4 +1,5 @@
 import type { UsageLimits } from "@chatbot-ai/shared/admin";
+import { EMBEDDING_MODEL_ID } from "./models";
 import type { ModelRow, SettingValues } from "./resolve-model";
 import type { Env } from "./types";
 
@@ -203,6 +204,39 @@ export const recordTitle = (
   latencyMs: number,
   now = Date.now(),
 ) => recordAppCall(env, "title", reservation, latencyMs, now);
+
+/** bge-m3 charges $0.0118 for a million input tokens, so the same number in millionths. */
+export const embeddingCost = (tokens: number): number => Math.ceil(tokens * 0.0118);
+
+/**
+ * An embedding call for the knowledge base. It has no conversation, and it counts as tokens and
+ * cost but not as a message.
+ */
+export async function recordEmbedding(
+  env: HasDb,
+  { requestId, userId, tokens }: { requestId: string; userId: string; tokens: number },
+  latencyMs: number,
+  now = Date.now(),
+): Promise<void> {
+  await env.DB.batch([
+    env.DB.prepare(
+      `INSERT INTO usage_events (request_id, kind, user_id, conversation_id, model_id, day, status,
+         input_tokens, output_tokens, cost_micros, latency_ms, created_at, expires_at)
+       VALUES (?1, 'embedding', ?2, '', ?3, ?4, 'completed', ?5, 0, ?6, ?7, ?8, ?8)
+       ON CONFLICT (request_id) DO NOTHING`,
+    ).bind(
+      requestId,
+      userId,
+      EMBEDDING_MODEL_ID,
+      dayOf(now),
+      tokens,
+      embeddingCost(tokens),
+      latencyMs,
+      now,
+    ),
+    addToDaily(env, requestId),
+  ]);
+}
 
 /** Marks reservations that no turn came back for, and drops old events. The sums stay. */
 export async function cleanUsage({ DB }: HasDb, now = Date.now()): Promise<{ expired: number }> {

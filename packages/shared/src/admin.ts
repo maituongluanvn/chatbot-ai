@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { MAX_FILES } from "./schemas";
+import { KnowledgeLimitsSchema, MAX_FILES } from "./schemas";
 
 /** What AdminApi and the admin app send each other. */
 
@@ -256,6 +256,7 @@ const dailyTokens = z.number().int().min(MIN_DAILY_TOKENS).max(1_000_000_000);
 
 export const AdminSettingsSchema = z.object({
   ...UsageLimitsSchema.shape,
+  ...KnowledgeLimitsSchema.shape,
   /** Whether the server has a webhook for alerts. Its address is a secret. */
   hasAlertWebhook: z.boolean(),
   /** Off until an admin turns it on. Existing users can always sign in. */
@@ -279,6 +280,9 @@ export const UpdateSettingsSchema = z.union([
   z.object({ maxFileMb: z.number().int().min(1).max(20) }).strict(),
   z.object({ maxFilesPerMessage: z.number().int().min(1).max(MAX_FILES) }).strict(),
   z.object({ userDailyMessages: dailyMessages }).strict(),
+  z.object({ knowledgeBases: z.number().int().min(0).max(100) }).strict(),
+  z.object({ documentsPerBase: z.number().int().min(0).max(10_000) }).strict(),
+  z.object({ maxDocumentMb: z.number().int().min(1).max(20) }).strict(),
   z.object({ guestMessages: z.number().int().min(0).max(1_000) }).strict(),
   z.object({ userDailyTokens: dailyTokens }).strict(),
   z.object({ allowsSignUps: z.boolean() }).strict(),

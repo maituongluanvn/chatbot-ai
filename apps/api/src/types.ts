@@ -10,6 +10,8 @@ export interface Env {
   ChatAgent: DurableObjectNamespace<ChatAgent>;
   /** One per project: its instructions. Reached only after the owner check in D1. */
   ProjectStore: DurableObjectNamespace<ProjectStore>;
+  /** The knowledge base's vectors. Missing locally, where the mock index takes its place. */
+  VECTORIZE?: VectorizeIndex;
   AI?: Ai;
   ENVIRONMENT?: string;
   AI_GATEWAY_ID?: string;

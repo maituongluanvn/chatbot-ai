@@ -28,6 +28,8 @@ export const conversations = sqliteTable(
     agentId: text("agent_id"),
     /** A projects.id of the same user. Null for a chat outside any project. */
     projectId: text("project_id"),
+    /** A knowledge_bases.id of the same user. Null for a chat that asks no documents. */
+    knowledgeBaseId: text("knowledge_base_id"),
     createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
     /** Set while a delete is unfinished. The row goes once the agent's storage is clear. */
@@ -86,6 +88,59 @@ export const agents = sqliteTable(
     updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
   },
   (table) => [index("idx_agents_user").on(table.userId, table.updatedAt)],
+);
+
+/**
+ * A knowledge base: a named set of documents that a chat can answer from. Only metadata here; the
+ * documents' text and passages live in R2 and the index (rule 1).
+ */
+export const knowledgeBases = sqliteTable(
+  "knowledge_bases",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+    /** Set while a delete is unfinished. The row goes once its files and vectors are gone. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("idx_knowledge_bases_user").on(table.userId, table.updatedAt),
+    index("idx_knowledge_bases_deleted")
+      .on(table.deletedAt)
+      .where(sql`${table.deletedAt} IS NOT NULL`),
+  ],
+);
+
+/** One document of a knowledge base. Its bytes are in R2, its passages in R2 and the index. */
+export const documents = sqliteTable(
+  "documents",
+  {
+    id: text("id").primaryKey(),
+    knowledgeBaseId: text("knowledge_base_id").notNull(),
+    userId: text("user_id").notNull(),
+    name: text("name").notNull(),
+    /** Found in the content, never taken from the browser. */
+    mime: text("mime").notNull(),
+    size: integer("size").notNull(),
+    r2Key: text("r2_key").notNull().unique(),
+    /** waiting, indexing, ready or failed. */
+    status: text("status", { enum: ["waiting", "indexing", "ready", "failed"] }).notNull(),
+    /** What went wrong for the user. Never the document's text. */
+    error: text("error"),
+    /** How many passages the index holds for it. */
+    chunks: integer("chunks").notNull().default(0),
+    sourceUrl: text("source_url"),
+    createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+    /** Set while a delete is unfinished. The row goes once its objects and vectors are gone. */
+    deletedAt: integer("deleted_at", { mode: "timestamp_ms" }),
+  },
+  (table) => [
+    index("idx_documents_base").on(table.knowledgeBaseId),
+    index("idx_documents_user").on(table.userId),
+    index("idx_documents_deleted").on(table.deletedAt).where(sql`${table.deletedAt} IS NOT NULL`),
+  ],
 );
 
 /** Files that users attach. The bytes are in R2. */
@@ -148,6 +203,9 @@ export const settings = sqliteTable("settings", {
       "user_daily_tokens",
       "site_daily_cost_usd",
       "allows_sign_ups",
+      "knowledge_bases_per_user",
+      "documents_per_base",
+      "max_document_mb",
       "guest_messages",
     ],
   }).primaryKey(),
@@ -256,6 +314,8 @@ export const schema = {
   conversations,
   agents,
   projects,
+  knowledgeBases,
+  documents,
   files,
   models,
   settings,

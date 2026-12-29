@@ -73,6 +73,12 @@
           "bucket_name": "chatbot-ai"
         }
       ],
+      "vectorize": [
+        {
+          "binding": "VECTORIZE",
+          "index_name": "chatbot-knowledge"
+        }
+      ],
       "ai": {
         "binding": "AI"
       },

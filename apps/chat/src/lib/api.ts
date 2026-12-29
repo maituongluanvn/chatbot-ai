@@ -8,10 +8,18 @@ import {
   ConversationPageSchema,
   ConversationSchema,
   type CreateAgent,
+  DocumentSchema,
   ErrorSchema,
   type FileInfo,
   FileInfoSchema,
   type FileLimits,
+  type KnowledgeBase,
+  type KnowledgeBaseDetail,
+  KnowledgeBaseDetailSchema,
+  type KnowledgeBaseList,
+  KnowledgeBaseListSchema,
+  KnowledgeBaseSchema,
+  type KnowledgeDocument,
   type Memory,
   MemoryListSchema,
   MemorySchema,
@@ -190,6 +198,58 @@ export async function deleteConversation(id: string): Promise<void> {
   const response = await call(`/conversations/${id}`, { method: "DELETE" });
   // Another tab may have deleted it already.
   if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+}
+
+export async function fetchKnowledgeBases(): Promise<KnowledgeBaseList> {
+  return KnowledgeBaseListSchema.parse(await read(await call("/knowledge-bases")));
+}
+
+export async function fetchKnowledgeBase(id: string): Promise<KnowledgeBaseDetail> {
+  return KnowledgeBaseDetailSchema.parse(await read(await call(`/knowledge-bases/${id}`)));
+}
+
+/** Throws a LocalError, which can say why the server refused. */
+export async function postKnowledgeBase(name: string): Promise<KnowledgeBase> {
+  const init = { method: "POST", body: JSON.stringify({ name }) };
+  return KnowledgeBaseSchema.parse(
+    await (await expectOk(await call("/knowledge-bases", init).catch(offline))).json(),
+  );
+}
+
+export async function patchKnowledgeBase(id: string, name: string): Promise<KnowledgeBase> {
+  const init = { method: "PATCH", body: JSON.stringify({ name }) };
+  return KnowledgeBaseSchema.parse(
+    await (await expectOk(await call(`/knowledge-bases/${id}`, init).catch(offline))).json(),
+  );
+}
+
+export async function deleteKnowledgeBase(id: string): Promise<void> {
+  await expectOk(await call(`/knowledge-bases/${id}`, { method: "DELETE" }).catch(offline));
+}
+
+/** A document is sent as it is, so the server can check its type by its content. */
+export async function uploadDocument(baseId: string, file: File): Promise<KnowledgeDocument> {
+  const response = await fetch(
+    `/api/knowledge-bases/${baseId}/documents?name=${encodeURIComponent(file.name)}`,
+    { method: "POST", body: file },
+  ).catch(offline);
+  if (response.status === 401) goToSignIn();
+  return DocumentSchema.parse(await (await expectOk(response)).json());
+}
+
+export async function retryDocument(baseId: string, id: string): Promise<KnowledgeDocument> {
+  const response = await expectOk(
+    await call(`/knowledge-bases/${baseId}/documents/${id}/retry`, { method: "POST" }).catch(
+      offline,
+    ),
+  );
+  return DocumentSchema.parse(await response.json());
+}
+
+export async function deleteDocument(baseId: string, id: string): Promise<void> {
+  await expectOk(
+    await call(`/knowledge-bases/${baseId}/documents/${id}`, { method: "DELETE" }).catch(offline),
+  );
 }
 
 export async function fetchProjects(): Promise<Project[]> {

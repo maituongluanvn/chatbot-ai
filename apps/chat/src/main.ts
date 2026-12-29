@@ -9,6 +9,8 @@ import AccountPage from "./pages/AccountPage.vue";
 import AgentsPage from "./pages/AgentsPage.vue";
 import ChatPage from "./pages/ChatPage.vue";
 import HomePage from "./pages/HomePage.vue";
+import KnowledgeDetailPage from "./pages/KnowledgeDetailPage.vue";
+import KnowledgePage from "./pages/KnowledgePage.vue";
 import PrivacyPage from "./pages/PrivacyPage.vue";
 import ProjectPage from "./pages/ProjectPage.vue";
 import ProjectsPage from "./pages/ProjectsPage.vue";
@@ -31,6 +33,8 @@ const router = createRouter({
         { path: "c/:id", component: ChatPage, props: true },
         // Not /agents: the chat's WebSocket and its proxy use that path.
         { path: "my-agents", component: AgentsPage },
+        { path: "knowledge", component: KnowledgePage },
+        { path: "knowledge/:id", component: KnowledgeDetailPage, props: true },
         { path: "projects", component: ProjectsPage },
         { path: "projects/:id", component: ProjectPage, props: true },
       ],
@@ -41,7 +45,10 @@ const router = createRouter({
 
 /** Pages that need an account. A guest goes to the sign-in page and comes back after. */
 const needsAccount = (path: string) =>
-  path === "/account" || path === "/my-agents" || path.startsWith("/projects");
+  path === "/account" ||
+  path === "/my-agents" ||
+  path.startsWith("/projects") ||
+  path.startsWith("/knowledge");
 
 /** Asked once. If it cannot load, the sign-in page shows, which says so itself. */
 const signInOptions = fetchSignInOptions().then(

@@ -50,7 +50,7 @@ const isKept = (db: Db, conversationId: string) =>
   );
 
 /** Stops reading at the limit, whatever length the browser announced. */
-async function readUpTo(
+export async function readUpTo(
   body: ReadableStream<Uint8Array>,
   limit: number,
 ): Promise<Uint8Array | null> {
@@ -90,7 +90,7 @@ async function extractPdfText(env: Env, name: string, bytes: Uint8Array): Promis
 }
 
 // Control characters could fake a line of the prompt or of a header.
-const cleanName = (name: string): string =>
+export const cleanName = (name: string): string =>
   name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}/\\]/gu, "_").slice(-MAX_FILE_NAME_LENGTH);
 
 /** Returns null when the conversation is gone. */

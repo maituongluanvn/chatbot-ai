@@ -1,5 +1,6 @@
 import { removalOf, removeUser } from "./account";
 import { clearConversations } from "./conversations";
+import { clearKnowledgeBases } from "./knowledge";
 import { clearProjects } from "./projects";
 import { isWithinRate } from "./rate-limit";
 import type { Db } from "./resolve-model";
@@ -95,6 +96,7 @@ export async function removeIdleGuests(
     const removed = await removeUser(env, id);
     await clearConversations(db, env, removed.conversations);
     await clearProjects(db, env, removed.projects);
+    await clearKnowledgeBases(db, env, removed.knowledgeBases);
   }
   return { count: results.length };
 }

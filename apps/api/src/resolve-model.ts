@@ -1,5 +1,5 @@
 import { models, type schema, settings } from "@chatbot-ai/db/schema";
-import type { FileLimits } from "@chatbot-ai/shared/schemas";
+import type { FileLimits, KnowledgeLimits } from "@chatbot-ai/shared/schemas";
 import { asc, eq } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { DEFAULT_MODEL_ID, ModelSetupError } from "./models";
@@ -24,6 +24,13 @@ export async function loadModels(db: Db) {
 export const fileLimits = (values: SettingValues): FileLimits => ({
   maxFileMb: Number(values.max_file_mb ?? 10),
   maxFilesPerMessage: Number(values.max_files_per_message ?? 5),
+});
+
+/** The limits for knowledge bases, with the defaults that hold until an admin changes them. */
+export const knowledgeLimits = (values: SettingValues): KnowledgeLimits => ({
+  knowledgeBases: Number(values.knowledge_bases_per_user ?? 5),
+  documentsPerBase: Number(values.documents_per_base ?? 100),
+  maxDocumentMb: Number(values.max_document_mb ?? 4),
 });
 
 export const findModel = async (db: Db, id: string): Promise<ModelRow | undefined> =>

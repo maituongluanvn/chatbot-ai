@@ -35,6 +35,13 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-29: A knowledge document is indexed after the upload answers (`waitUntil`), and the 15-minute job picks up
+  any document left waiting or indexing. A failure keeps a sentence for the user, never any text. Embeddings go
+  through the gateway of `getModel()` and record usage as kind `embedding`; `usage_daily` counts their tokens, not
+  messages.
+- 2026-12-29: The knowledge index is Vectorize `chatbot-knowledge`, 1024 dimensions, cosine, one namespace per user,
+  with passages in R2 under `knowledge/passages/`. Locally, without the binding, the mock index scores the words of
+  those passages, so an empty `.env` still searches.
 - 2026-12-28: The usage page reads `usage_daily` only, for the session's own user and never a user ID from the
   request. Days and months are UTC, and a day or month with no row shows zero rather than being left out.
 - 2026-12-28: Visitors chat as guests (#57), with Better Auth's anonymous plugin, so every owner check stays. A guest

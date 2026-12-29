@@ -1,4 +1,5 @@
 import type {
+  EmbeddingModelV4,
   LanguageModelV4,
   LanguageModelV4CallOptions,
   LanguageModelV4StreamPart,
@@ -142,20 +143,54 @@ export const explainFailure = (error: unknown): string => {
 /** Cloudflare must keep no copy of a prompt or an answer, and a chat is never cached. */
 export const PRIVATE_CALL = { collectLog: false, skipCache: true } as const;
 
+/** The model that turns a document's passages into vectors. Fixed, not an admin's choice. */
+export const EMBEDDING_MODEL_ID = "@cf/baai/bge-m3";
+/** bge-m3 returns 1,024 numbers for each passage. */
+export const EMBEDDING_DIMENSIONS = 1_024;
+
+/**
+ * A mock that turns words into dimensions, so two texts that share words point the same way.
+ * The tests need a search that finds the passage that mentions the question's words.
+ */
+const mockVector = (text: string): number[] => {
+  const vector = new Array<number>(EMBEDDING_DIMENSIONS).fill(0);
+  for (const word of text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []) {
+    let hash = 0x811c9dc5;
+    for (let index = 0; index < word.length; index++) {
+      hash = Math.imul(hash ^ word.charCodeAt(index), 0x01000193) >>> 0;
+    }
+    vector[hash % EMBEDDING_DIMENSIONS] += 1;
+  }
+  const norm = Math.hypot(...vector) || 1;
+  return vector.map((value) => value / norm);
+};
+
+/** The embedding model for a local Worker without credentials. */
+export const getMockEmbeddingModel = (): EmbeddingModelV4 => ({
+  specificationVersion: "v4",
+  provider: "mock",
+  modelId: `mock:${EMBEDDING_MODEL_ID}`,
+  maxEmbeddingsPerCall: 100,
+  supportsParallelCalls: true,
+  async doEmbed({ values }) {
+    return {
+      embeddings: values.map(mockVector),
+      // About four characters to a token, which is close enough for the mock's usage record.
+      usage: { tokens: values.reduce((sum, text) => sum + Math.ceil(text.length / 4), 0) },
+      warnings: [],
+    };
+  },
+});
+
 /** What a model call goes through. connection.ts decides which one. */
 export type ModelConnection =
   | { kind: "mock" }
   | { kind: "binding"; binding: Ai; gatewayId: string }
   | { kind: "token"; accountId: string; gatewayId: string; apiToken: string };
 
-/** The fallbacks are tried in order, only while there is no output yet. */
-export function getModel(
-  connection: ModelConnection,
-  model: ModelChoice,
-  fallbacks: ModelChoice[] = [],
-): LanguageModelV4 {
-  if (connection.kind === "mock") return getMockModel(model.providerModelId);
-  const ai = createAI(
+/** The gateway connection as createAI takes it. Only getModel and getEmbeddingModel call it. */
+const providerOf = (connection: Exclude<ModelConnection, { kind: "mock" }>) =>
+  createAI(
     connection.kind === "binding"
       ? { binding: connection.binding, id: connection.gatewayId, ...PRIVATE_CALL }
       : {
@@ -165,6 +200,15 @@ export function getModel(
           ...PRIVATE_CALL,
         },
   );
+
+/** The fallbacks are tried in order, only while there is no output yet. */
+export function getModel(
+  connection: ModelConnection,
+  model: ModelChoice,
+  fallbacks: ModelChoice[] = [],
+): LanguageModelV4 {
+  if (connection.kind === "mock") return getMockModel(model.providerModelId);
+  const ai = providerOf(connection);
 
   // The IDs come from the models table, so the compiler cannot know them.
   const create = ({ providerModelId, reasoningEffort }: ModelChoice, legs?: LanguageModelV4[]) =>
@@ -179,6 +223,12 @@ export function getModel(
     model,
     fallbacks.map((fallback) => create(fallback)),
   );
+}
+
+/** The model that embeds passages and questions. It goes through the same gateway. */
+export function getEmbeddingModel(connection: ModelConnection): EmbeddingModelV4 {
+  if (connection.kind === "mock") return getMockEmbeddingModel();
+  return providerOf(connection).embedding(EMBEDDING_MODEL_ID);
 }
 
 /** The connection of the deployment. Only a local Worker without credentials gets the mock. */

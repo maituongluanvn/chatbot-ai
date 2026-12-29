@@ -307,6 +307,83 @@ export const FileInfoSchema = z.object({
 
 export type FileInfo = z.infer<typeof FileInfoSchema>;
 
+/** What a knowledge base takes: the chat files' text types, plus Word and Excel. */
+export const DOCUMENT_TYPES = [
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+] as const;
+
+export type DocumentType = (typeof DOCUMENT_TYPES)[number];
+
+/** Limits that hold until an admin changes them. */
+export const KnowledgeLimitsSchema = z.object({
+  knowledgeBases: z.number(),
+  documentsPerBase: z.number(),
+  maxDocumentMb: z.number(),
+});
+
+export type KnowledgeLimits = z.infer<typeof KnowledgeLimitsSchema>;
+
+export const MAX_KNOWLEDGE_BASE_NAME = 80;
+
+export const DocumentStatusSchema = z.enum(["waiting", "indexing", "ready", "failed"]);
+export type DocumentStatus = z.infer<typeof DocumentStatusSchema>;
+
+/** One document of a knowledge base. Never its text (rule 7). */
+export const DocumentSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  mime: z.enum(DOCUMENT_TYPES),
+  size: z.number(),
+  status: DocumentStatusSchema,
+  /** What went wrong for the user, in the app's words. Null unless failed. */
+  error: z.string().nullable(),
+  chunks: z.number(),
+  createdAt: z.number(),
+});
+
+export type KnowledgeDocument = z.infer<typeof DocumentSchema>;
+
+export const KnowledgeBaseSchema = z.object({
+  id: z.uuid(),
+  name: z.string(),
+  createdAt: z.number(),
+  updatedAt: z.number(),
+  documentCount: z.number(),
+});
+
+export type KnowledgeBase = z.infer<typeof KnowledgeBaseSchema>;
+
+export const KnowledgeBaseDetailSchema = KnowledgeBaseSchema.extend({
+  documents: z.array(DocumentSchema),
+});
+
+export type KnowledgeBaseDetail = z.infer<typeof KnowledgeBaseDetailSchema>;
+
+export const KnowledgeBaseListSchema = z.object({
+  knowledgeBases: z.array(KnowledgeBaseSchema),
+  limits: KnowledgeLimitsSchema,
+});
+
+export type KnowledgeBaseList = z.infer<typeof KnowledgeBaseListSchema>;
+
+export const CreateKnowledgeBaseSchema = z
+  .object({ name: z.string().trim().min(1).max(MAX_KNOWLEDGE_BASE_NAME) })
+  .strict();
+
+export type CreateKnowledgeBase = z.infer<typeof CreateKnowledgeBaseSchema>;
+
+export const RenameKnowledgeBaseSchema = CreateKnowledgeBaseSchema;
+export type RenameKnowledgeBase = z.infer<typeof RenameKnowledgeBaseSchema>;
+
+export const UploadDocumentQuerySchema = z
+  .object({ name: z.string().min(1).max(MAX_FILE_NAME_LENGTH) })
+  .strict();
+
 /** What the sign-in page needs before anyone is signed in. */
 export const SignInOptionsSchema = z.object({
   allowsSignUps: z.boolean(),
