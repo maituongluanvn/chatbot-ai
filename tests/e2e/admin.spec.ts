@@ -300,6 +300,13 @@ test("a connection and its model, saved in one form, answer the next message of 
     .poll(() => answeredBy(page))
     .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:openai/gpt-6.2-sol"]);
 
+  // A model of OpenAI can search the web. Its sources are still there after a reload.
+  await ask(page, "the news");
+  const source = page.getByRole("list", { name: "Sources" }).getByRole("link");
+  await expect(source).toHaveAttribute("href", "https://example.com/news");
+  await page.reload();
+  await expect(source).toHaveText("Mock news page");
+
   await setDefault(admin, "gpt-oss-120b");
   const deleted = await admin.request.delete(`${adminUrl}/api/admin/models/openai-gpt-6.2-sol`, {
     headers: { Origin: adminUrl },

@@ -16,6 +16,10 @@ unless forgetting it would break something in many kinds of task.
   now. A self-hosted Access application protects it; the Worker's own "Access" tab blocks WebSockets.
 - 2026-12-27: The owner put off the live checks on the deployed site. Do the two-account check before anyone else
   uses the site.
+- 2026-12-29: Models of OpenAI search the web themselves (#81, `web-search.ts`), with the tool `web_search_preview` that
+  Cloudflare shows for them on `/ai/v1/responses`. The model decides when; `web_searches` (3, 0 is off) is the most for one
+  answer. The fee is reserved before the answer and counted from the searches in it. Searches and sources stay in the
+  message but are taken out before the next model call, because another model does not know the tool.
 - 2026-12-29: Models of other companies (such as `openai/...`) are allowed too, as the owner asked (#79). They go through
   the same AI Gateway and token, and need its credits or a key stored on the gateway. The app never holds a company's key.
   With an API token, `openai/...` goes to `/ai/v1/responses` through `@ai-sdk/openai` (`openai-model.ts`), as in

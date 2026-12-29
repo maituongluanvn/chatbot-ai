@@ -20,6 +20,24 @@ const join = (type: "text" | "reasoning") =>
 const text = computed(() => join("text"));
 const reasoning = computed(() => join("reasoning").trim());
 
+/** The last part while a web search runs, before its result and the answer. */
+const isSearching = computed(() => {
+  const last = props.message.parts.at(-1);
+  return props.isWriting && last?.type === "tool-web_search" && last.state !== "output-available";
+});
+/** The pages that the answer cites, each once. Only web addresses become links. */
+const sources = computed(() => {
+  const pages = new Map<string, { url: string; title: string; host: string }>();
+  for (const part of props.message.parts) {
+    if (part.type !== "source-url" || !/^https?:\/\//i.test(part.url)) continue;
+    const address = URL.parse(part.url);
+    if (!address || pages.has(address.href)) continue;
+    const host = address.hostname.replace(/^www\./, "");
+    pages.set(address.href, { url: address.href, title: part.title?.trim() || host, host });
+  }
+  return [...pages.values()];
+});
+
 const files = computed(() =>
   props.message.parts.flatMap((part) => (part.type === "data-file" ? [part.data] : [])),
 );
@@ -90,7 +108,25 @@ const ACTION =
           </summary>
           <p class="mt-2 border-l-2 border-hairline pl-4 text-ink-muted whitespace-pre-wrap wrap-anywhere">{{ reasoning }}</p>
         </details>
+        <p v-if="isSearching" role="status" class="mb-3 text-sm text-ink-muted">
+          {{ t("message.searching") }}
+        </p>
         <MarkdownText data-text :text="text" class="text-ink" />
+        <section v-if="sources.length > 0 && !isWriting" class="mt-3 text-sm">
+          <h3 :id="`${message.id}-sources`" class="text-ink-muted">{{ t("message.sources") }}</h3>
+          <ul :aria-labelledby="`${message.id}-sources`" class="mt-1 space-y-1">
+            <li v-for="{ url, title, host } in sources" :key="url" class="wrap-anywhere">
+              <a
+                :href="url"
+                target="_blank"
+                rel="noopener noreferrer nofollow"
+                class="text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+                >{{ title }}</a
+              >
+              <span v-if="title !== host" class="ml-2 text-ink-muted">{{ host }}</span>
+            </li>
+          </ul>
+        </section>
         <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
           {{ t("message.unavailableModel", { model: message.metadata.unavailableModel }) }}
         </p>

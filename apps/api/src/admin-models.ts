@@ -24,6 +24,7 @@ import {
 } from "./resolve-model";
 import type { Env } from "./types";
 import { usageLimits } from "./usage";
+import { webSearchesOf } from "./web-search";
 
 /** A change that the rules do not allow. The message is written for the admin. */
 export class AdminRuleError extends Error {
@@ -302,6 +303,7 @@ export async function getSettings(
     systemPrompt: settings.system_prompt ?? "",
     ...fileLimits(settings),
     ...usageLimits(settings),
+    webSearches: webSearchesOf(settings),
     hasAlertWebhook: Boolean(env.ALERT_WEBHOOK_URL),
     allowsSignUps: settings.allows_sign_ups === "true",
   };
@@ -317,6 +319,7 @@ const SETTING_KEYS = {
   userDailyTokens: "user_daily_tokens",
   siteDailyCostUsd: "site_daily_cost_usd",
   guestMessages: "guest_messages",
+  webSearches: "web_searches",
   allowsSignUps: "allows_sign_ups",
 } as const satisfies Partial<Record<keyof AdminSettings, keyof SettingValues>>;
 

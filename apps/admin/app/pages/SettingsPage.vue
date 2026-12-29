@@ -3,6 +3,7 @@ import {
   type AdminModel,
   type AdminSettings,
   MAX_SYSTEM_PROMPT_LENGTH,
+  MAX_WEB_SEARCHES,
   MIN_DAILY_TOKENS,
   type UpdateSettings,
 } from "@chatbot-ai/shared/admin";
@@ -28,7 +29,13 @@ import { say } from "../lib/toast";
 const GROUPS = {
   chat: ["titleModelId", "systemPrompt"],
   files: ["maxFileMb", "maxFilesPerMessage"],
-  limits: ["userDailyMessages", "userDailyTokens", "siteDailyCostUsd", "guestMessages"],
+  limits: [
+    "userDailyMessages",
+    "userDailyTokens",
+    "siteDailyCostUsd",
+    "guestMessages",
+    "webSearches",
+  ],
   accounts: ["allowsSignUps"],
 } as const;
 type Group = keyof typeof GROUPS;
@@ -52,6 +59,7 @@ const form = reactive<Record<Exclude<Key, "allowsSignUps">, string> & { allowsSi
   userDailyTokens: "",
   siteDailyCostUsd: "",
   guestMessages: "",
+  webSearches: "",
   allowsSignUps: false,
 });
 
@@ -175,6 +183,13 @@ const LIMITS = [
     key: "guestMessages",
     label: "Messages for each guest, in total",
     hint: "People can chat this much without signing in. 0 lets no new guest start.",
+    min: 0,
+    step: 1,
+  },
+  {
+    key: "webSearches",
+    label: "Web searches in one answer",
+    hint: `Up to ${MAX_WEB_SEARCHES}. Only models of OpenAI that use tools can search, with an API token connection. Each costs about 1 cent, plus the pages it reads. 0 turns the search off.`,
     min: 0,
     step: 1,
   },

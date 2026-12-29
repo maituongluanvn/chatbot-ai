@@ -149,6 +149,7 @@ export const settings = sqliteTable("settings", {
       "site_daily_cost_usd",
       "allows_sign_ups",
       "guest_messages",
+      "web_searches",
     ],
   }).primaryKey(),
   value: text("value").notNull(),
