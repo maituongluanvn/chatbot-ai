@@ -31,7 +31,7 @@ const sources = computed(() => {
   for (const part of props.message.parts) {
     if (part.type !== "source-url" || !/^https?:\/\//i.test(part.url)) continue;
     const address = URL.parse(part.url);
-    if (!address) continue;
+    if (!address || pages.has(address.href)) continue;
     const host = address.hostname.replace(/^www\./, "");
     pages.set(address.href, { url: address.href, title: part.title?.trim() || host, host });
   }
@@ -123,7 +123,7 @@ const ACTION =
                 class="text-link underline focus-visible:outline-2 focus-visible:outline-focus"
                 >{{ title }}</a
               >
-              <span v-if="title !== host" class="text-ink-muted"> {{ host }}</span>
+              <span v-if="title !== host" class="ml-2 text-ink-muted">{{ host }}</span>
             </li>
           </ul>
         </section>
