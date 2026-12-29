@@ -195,8 +195,8 @@ describe("getModel with the values of the deployment", () => {
     });
     vi.stubGlobal("fetch", fetched);
     try {
-      const sol = { providerModelId: "openai/gpt-6.2-sol", reasoningEffort: null };
-      const model = create({ ENVIRONMENT: "local", ...credentials }, sol);
+      const claude = { providerModelId: "anthropic/claude-opus-5.6", reasoningEffort: null };
+      const model = create({ ENVIRONMENT: "local", ...credentials }, claude);
       expect(await streamText({ model, prompt: "Hello", maxRetries: 0 }).text).toBe("Hi");
     } finally {
       vi.unstubAllGlobals();
@@ -209,7 +209,7 @@ describe("getModel with the values of the deployment", () => {
     expect(request.headers.get("cf-aig-gateway-id")).toBe("gateway");
     expect(request.headers.get("cf-aig-collect-log")).toBe("false");
     expect(request.headers.get("cf-aig-skip-cache")).toBe("true");
-    expect(await request.text()).toContain("openai/gpt-6.2-sol");
+    expect(await request.text()).toContain("anthropic/claude-opus-5.6");
   });
 
   it("names the credentials that are missing", () => {

@@ -366,6 +366,8 @@ describe("the model of the form", () => {
         // A chat sends 32,000 tokens at most, so the long-context price never applies.
         inputPrice: 2,
         outputPrice: 10,
+        // As in Cloudflare's own example for this model.
+        reasoningEffort: "medium",
         supportsImages: true,
         supportsTools: true,
         enabled: true,

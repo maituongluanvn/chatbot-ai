@@ -18,7 +18,9 @@ unless forgetting it would break something in many kinds of task.
   uses the site.
 - 2026-12-29: Models of other companies (such as `openai/...`) are allowed too, as the owner asked (#79). They go through
   the same AI Gateway and token, and need its credits or a key stored on the gateway. The app never holds a company's key.
-  Their prices come from Cloudflare's public catalog. Dynamic routes are refused, because their price is unknown.
+  With an API token, `openai/...` goes to `/ai/v1/responses` through `@ai-sdk/openai` (`openai-model.ts`), as in
+  Cloudflare's own examples and with `store: false`; `createAI` cannot use that address, nor fall back to such a model,
+  so `chainModels` does. Everything else stays with `createAI`. Prices come from Cloudflare's public catalog. Dynamic routes are refused, because their price is unknown.
 - 2026-12-26: Project memory stays in plain files here, not in a memory server, which adds upkeep and no gain.
 
 ## Admin site

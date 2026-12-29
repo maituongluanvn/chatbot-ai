@@ -18,6 +18,7 @@ import { sendAlert } from "./alerts";
 import { AuthSetupError, getSecret } from "./auth";
 import { findInCatalog } from "./catalog";
 import { environmentConnection, getModel, type ModelConnection, ModelSetupError } from "./models";
+import { isOpenAi } from "./openai-model";
 import { type Probe, probeModel } from "./probe-model";
 import { isWithinRate } from "./rate-limit";
 import { type Db, followFallbacks, loadModels, type ModelRow } from "./resolve-model";
@@ -276,7 +277,11 @@ interface Tested {
 const nothingSaved = (reason: string) => new AdminRuleError(`Nothing was saved. ${reason}`);
 
 /** The model in our list, or one that is still to be added and has no values yet. */
-function findTarget(rows: ModelRow[], providerModelId: string): Target {
+function findTarget(
+  rows: ModelRow[],
+  providerModelId: string,
+  connection: ModelConnection,
+): Target {
   const known = rows.find((row) => row.providerModelId === providerModelId);
   if (known) return known;
   const id = modelIdOf(providerModelId);
@@ -287,7 +292,9 @@ function findTarget(rows: ModelRow[], providerModelId: string): Target {
     id,
     label: id,
     providerModelId,
-    reasoningEffort: null,
+    // As in Cloudflare's own examples. createOpenAiModel leaves it out for a model that cannot reason;
+    // the binding goes through createAI, which would send it.
+    reasoningEffort: isOpenAi(providerModelId) && connection.kind !== "binding" ? "medium" : null,
     maxOutputTokens: suggestOutputLimit(null),
     enabled: false,
   };
@@ -296,7 +303,7 @@ function findTarget(rows: ModelRow[], providerModelId: string): Target {
 /** Never guesses a context size or a price: the daily cost limit counts with them. */
 async function readNewModel(
   connection: ModelConnection,
-  providerModelId: string,
+  { providerModelId, reasoningEffort }: Target,
   fetcher: typeof fetch,
 ): Promise<CreateModel> {
   const byHand = "Add the model on the Models page first, then save this form again.";
@@ -311,7 +318,7 @@ async function readNewModel(
     ...values,
     label: found.label.slice(0, 60),
     maxOutputTokens: suggestOutputLimit(found.contextTokens, maxOutputTokens),
-    reasoningEffort: null,
+    reasoningEffort,
   });
   if (!parsed.success) {
     throw nothingSaved(
@@ -455,7 +462,7 @@ export async function saveConnection(
 
   const { rows, settings } = await loadModels(db);
   const { providerModelId } = input;
-  const target = findTarget(rows, providerModelId);
+  const target = findTarget(rows, providerModelId, connection);
   const known = rows.find(({ id }) => id === target.id);
   const fallback = known && followFallbacks(rows, known).find(({ enabled }) => enabled);
   const tested = await Promise.all(
@@ -467,7 +474,7 @@ export async function saveConnection(
   const [{ probe }] = tested;
   if (probe.failure !== null) throw nothingSaved(`${target.label}: ${explainProbe(probe)}`);
   if (!known) {
-    target.added = await readNewModel(connection, providerModelId, fetcher);
+    target.added = await readNewModel(connection, target, fetcher);
     target.label = target.added.label;
   }
 
