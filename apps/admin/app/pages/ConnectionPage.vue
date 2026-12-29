@@ -44,9 +44,10 @@ function show(next: AdminConnection) {
   connection.value = next;
   const saved = next.source === "saved" ? next : null;
   Object.assign(form, {
-    mode: saved?.mode ?? (next.hasBinding ? "binding" : "token"),
+    // Shows every field at first. The other choice hides the account ID and the token.
+    mode: saved?.mode ?? "token",
     accountId: saved?.accountId ?? "",
-    gatewayId: next.gatewayId ?? "",
+    gatewayId: saved?.gatewayId ?? "",
     token: "",
     password: "",
   });
@@ -216,6 +217,13 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
         <fieldset class="space-y-2" :disabled="isSaving">
           <legend class="mb-2 font-medium text-ink">Change the connection</legend>
           <label class="flex items-start gap-3 text-ink">
+            <input v-model="form.mode" type="radio" value="token" class="mt-1 size-4" />
+            <span>
+              API token
+              <span class="block text-sm text-ink-muted">For a gateway in any Cloudflare account.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-3 text-ink">
             <input
               v-model="form.mode"
               type="radio"
@@ -232,13 +240,6 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
                     : "Not available: a server on your computer has no account of its own."
                 }}
               </span>
-            </span>
-          </label>
-          <label class="flex items-start gap-3 text-ink">
-            <input v-model="form.mode" type="radio" value="token" class="mt-1 size-4" />
-            <span>
-              API token
-              <span class="block text-sm text-ink-muted">For a gateway in another account.</span>
             </span>
           </label>
         </fieldset>

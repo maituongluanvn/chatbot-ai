@@ -244,6 +244,28 @@ test("leaving the settings with unsaved changes asks first", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Audit", level: 1 })).toBeVisible();
 });
 
+test("the connection form of a deployed site shows every field at first", async ({ page }) => {
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.route("**/api/admin/connection", async (route) => {
+    const response = await route.fetch();
+    const deployed = { source: "environment", mode: "binding", gatewayId: "own", hasBinding: true };
+    await route.fulfill({ response, json: { ...(await response.json()), ...deployed } });
+  });
+  await openPage(page, "Connection");
+  // From the start of the label, because the text of the two choices names these fields too.
+  const gatewayId = page.getByLabel(/^Gateway ID/);
+  await expect(gatewayId).toHaveValue("");
+  await expect(page.getByLabel(/^Account ID/)).toBeEditable();
+  await expect(page.locator("input[type=password]")).toHaveCount(2);
+  await expect(page.getByLabel(/^Model ID/)).toBeEditable();
+
+  await page.getByRole("radio", { name: "This Cloudflare account" }).check();
+  await expect(page.getByLabel(/^Account ID/)).toBeHidden();
+  await expect(page.locator("input[type=password]")).toHaveCount(1);
+  await expect(gatewayId).toBeEditable();
+});
+
 test("a connection and its model, saved in one form, answer the next message of an open chat", async ({
   page,
   context,
