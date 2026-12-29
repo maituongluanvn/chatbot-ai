@@ -6,9 +6,9 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, then memory).
-  GitHub issues are the scope now.
-- **Next:** #38 step 1 (choose the search), then #34 step 3 (documents, needs #38), then #43 step 2 (Auto).
+  `chatbot.mailuan.app`), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, memory). GitHub issues are the scope.
+- **Next:** #38 step 1 (choose the search), #34 step 3 (documents, needs #38), #43 step 2 (Auto). New from the
+  owner: #70 (theme setting), #71 (files, for guests too), #72 (a limit per model).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
 ## Open tasks

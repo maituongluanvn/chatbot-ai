@@ -33,8 +33,8 @@ Components never contain a hex value.
 # Type
 - Montserrat 400 for headlines ("font-display"), 28px on phones and 40px above. Size carries
   them, never weight.
-- DM Sans 400 and 500 for everything else. No 600 or 700 anywhere.
-- DM Sans has no Vietnamese letters. Be Vietnam Pro supplies those.
+- Be Vietnam Pro 400 and 500 for everything else. No 600 or 700 anywhere.
+- A font must have every Vietnamese letter. One that lacks some mixes two fonts inside a word.
 - All fonts are self-hosted. The Content-Security-Policy blocks font sites.
 - Answers and forms 16px / 1.6. Sidebar, tables and small buttons 14px.
 - Inputs are never below 16px, so iOS does not zoom the page.
