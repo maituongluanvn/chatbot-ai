@@ -52,6 +52,7 @@ import {
   deleteDocument,
   deleteKnowledgeBase,
   getKnowledgeBase,
+  getPassage,
   indexDocument,
   listKnowledgeBases,
   ownsKnowledgeBase,
@@ -558,6 +559,23 @@ app.post("/api/knowledge-bases/:id/documents", async (c) => {
     }
     throw error;
   }
+});
+
+// One passage, for the answer that cited it. Another user gets 404 like everywhere else.
+app.get("/api/knowledge-bases/:id/documents/:documentId/passages/:position", async (c) => {
+  const position = Number(c.req.param("position"));
+  if (!Number.isInteger(position) || position < 0) return invalid(c);
+  const passage = await getPassage(
+    c.var.db,
+    c.env,
+    c.var.userId,
+    c.req.param("id"),
+    c.req.param("documentId"),
+    position,
+  );
+  if (!passage) return notFound(c);
+  c.header("Cache-Control", "no-store");
+  return c.json(passage);
 });
 
 app.post("/api/knowledge-bases/:id/documents/:documentId/retry", async (c) => {

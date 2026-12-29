@@ -25,6 +25,8 @@ import {
   MemorySchema,
   type ModelOption,
   ModelOptionsSchema,
+  type Passage,
+  PassageSchema,
   type Project,
   type ProjectDetail,
   ProjectDetailSchema,
@@ -202,6 +204,19 @@ export async function deleteConversation(id: string): Promise<void> {
 
 export async function fetchKnowledgeBases(): Promise<KnowledgeBaseList> {
   return KnowledgeBaseListSchema.parse(await read(await call("/knowledge-bases")));
+}
+
+/** One passage of a document, for the source under an answer. */
+export async function fetchPassage(
+  baseId: string,
+  documentId: string,
+  position: number,
+): Promise<Passage> {
+  return PassageSchema.parse(
+    await read(
+      await call(`/knowledge-bases/${baseId}/documents/${documentId}/passages/${position}`),
+    ),
+  );
 }
 
 export async function fetchKnowledgeBase(id: string): Promise<KnowledgeBaseDetail> {

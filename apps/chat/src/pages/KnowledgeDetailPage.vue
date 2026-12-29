@@ -243,7 +243,11 @@ const loadStatus = computed(() => status.value);
             <p v-if="base.documents.length === 0" class="text-sm text-ink-muted">
               {{ t("knowledge.noDocuments") }}
             </p>
-            <ul v-else class="divide-y divide-hairline border-y border-hairline">
+            <ul
+              v-else
+              class="divide-y divide-hairline border-y border-hairline"
+              :aria-label="t('knowledge.documents')"
+            >
               <li
                 v-for="document in base.documents"
                 :key="document.id"

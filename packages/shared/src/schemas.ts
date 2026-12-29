@@ -36,6 +36,8 @@ export const UpdateConversationSchema = z
     title: z.string().trim().min(1).max(MAX_TITLE_LENGTH).optional(),
     modelId: z.string().min(1).max(100).nullable().optional(),
     projectId: z.uuid().nullable().optional(),
+    /** Null asks no documents. The server checks that the knowledge base is the user's. */
+    knowledgeBaseId: z.uuid().nullable().optional(),
   })
   .strict()
   .refine((body) => Object.values(body).some((value) => value !== undefined));
@@ -72,6 +74,8 @@ export const ConversationSchema = z.object({
   agentId: z.string().nullable(),
   /** Null for a chat outside any project. */
   projectId: z.string().nullable(),
+  /** The knowledge base this chat answers from, or null. It may since have been deleted. */
+  knowledgeBaseId: z.string().nullable(),
   createdAt: z.number(),
   updatedAt: z.number(),
 });
@@ -384,6 +388,16 @@ export const UploadDocumentQuerySchema = z
   .object({ name: z.string().min(1).max(MAX_FILE_NAME_LENGTH) })
   .strict();
 
+/** One passage, for the owner of its document. */
+export const PassageSchema = z.object({
+  documentId: z.uuid(),
+  name: z.string(),
+  position: z.number().int().min(0),
+  text: z.string(),
+});
+
+export type Passage = z.infer<typeof PassageSchema>;
+
 /** What the sign-in page needs before anyone is signed in. */
 export const SignInOptionsSchema = z.object({
   allowsSignUps: z.boolean(),
@@ -464,9 +478,25 @@ export const MemoryFrameSchema = z.object({
 });
 
 /** Saved with each assistant message. */
+/** One passage of a knowledge base that a turn retrieved and numbered. */
+export const SourceSchema = z.object({
+  /** The number the model was given, and cites as [n]. */
+  number: z.number().int().min(1),
+  documentId: z.uuid(),
+  name: z.string(),
+  /** Which passage of the document, from zero. */
+  position: z.number().int().min(0),
+});
+
+export type Source = z.infer<typeof SourceSchema>;
+
 export const MessageMetadataSchema = z.object({
   /** The provider's ID of the model that answered, after any fallback. */
   modelId: z.string().optional(),
+  /** The passages the answer was given, numbered as it cites them. Empty when none matched. */
+  sources: z.array(SourceSchema).optional(),
+  /** The knowledge base the sources came from, for loading one passage. */
+  knowledgeBaseId: z.uuid().optional(),
   /** The label of the chosen model, when it was turned off and the default answered. */
   unavailableModel: z.string().optional(),
   /** The names of files of which the model got only the first part. */

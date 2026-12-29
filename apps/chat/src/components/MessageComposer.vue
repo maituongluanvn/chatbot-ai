@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { useI18n, useText } from "@chatbot-ai/i18n";
-import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
-import { Textarea } from "@chatbot-ai/ui/components";
+import { type FileInfo, isImage, type KnowledgeBase, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
+import { Select, Textarea } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
+import { fetchKnowledgeBases } from "../lib/api";
 import { isGuest } from "../lib/auth";
 import { useAttachments } from "../lib/use-attachments";
 import AttachmentList from "./AttachmentList.vue";
@@ -20,8 +21,13 @@ const props = defineProps<{
   /** A message that the server did not take. */
   unsent: { text: string; files: FileInfo[] } | null;
   send: (text: string, files: FileInfo[]) => boolean;
+  /** The knowledge base this chat answers from, or null. */
+  knowledgeBaseId: string | null;
+  /** Grows when a refused change must snap the picker back. */
+  knowledgeBaseAttempt: number;
+  knowledgeBaseFailed: boolean;
 }>();
-const emit = defineEmits<{ stop: [] }>();
+const emit = defineEmits<{ stop: []; "knowledge-base": [id: string | null] }>();
 
 const text = ref("");
 const form = useTemplateRef<HTMLFormElement>("form");
@@ -34,6 +40,36 @@ const { attachments, notice, add, remove, retry, giveBack, clear, ready, isReady
 /** Files need an account, so a guest's paste or drop adds nothing. */
 const addFiles: typeof add = (files) => (isGuest.value ? undefined : add(files));
 defineExpose({ add: addFiles });
+
+/** The knowledge bases the picker offers. A failure hides the picker. */
+const bases = ref<KnowledgeBase[]>([]);
+onMounted(async () => {
+  if (isGuest.value) return;
+  try {
+    bases.value = (await fetchKnowledgeBases()).knowledgeBases;
+  } catch {
+    bases.value = [];
+  }
+});
+
+const baseOptions = computed(() => {
+  const gone = props.knowledgeBaseId && !bases.value.some(({ id }) => id === props.knowledgeBaseId);
+  return [
+    { value: "", label: t("knowledge.pickerNone") },
+    ...bases.value.map(({ id, name }) => ({ value: id, label: name })),
+    ...(gone
+      ? [
+          {
+            value: props.knowledgeBaseId as string,
+            label: t("knowledge.pickerGone"),
+            disabled: true,
+          },
+        ]
+      : []),
+  ];
+});
+
+const pickBase = (value: string) => emit("knowledge-base", value || null);
 
 watch(
   () => props.unsent,
@@ -107,6 +143,9 @@ const ROUND =
       @change="canReadImages = $event"
     />
     <p v-if="notice" role="alert" class="mb-2 text-sm text-danger">{{ say(notice) }}</p>
+    <p v-if="knowledgeBaseFailed" role="alert" class="mb-2 text-sm text-danger">
+      {{ t("knowledge.pickFailed") }}
+    </p>
     <AttachmentList :attachments="attachments" @remove="remove" @retry="retry" />
     <div
       class="glass rounded-composer border border-control p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus"
@@ -132,19 +171,30 @@ const ROUND =
         @keydown.enter="onEnter"
         @paste="onPaste"
       />
-      <div class="flex items-center justify-between">
+      <div class="flex items-center justify-between gap-2">
         <span v-if="isGuest" />
-        <button
-          v-else
-          type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-control px-3 text-sm font-medium text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          @click="picker?.click()"
-        >
-          <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-            <path d="M10 4v12M4 10h12" />
-          </svg>
-          {{ t("composer.attach") }}
-        </button>
+        <div v-else class="flex min-w-0 items-center gap-2">
+          <button
+            type="button"
+            class="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-control px-3 text-sm font-medium text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+            @click="picker?.click()"
+          >
+            <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
+              <path d="M10 4v12M4 10h12" />
+            </svg>
+            {{ t("composer.attach") }}
+          </button>
+          <Select
+            v-if="bases.length > 0"
+            :key="knowledgeBaseAttempt"
+            :aria-label="t('knowledge.picker')"
+            class="h-9 max-w-44 py-1.5 text-sm"
+            :model-value="knowledgeBaseId ?? ''"
+            :options="baseOptions"
+            :disabled="isAnswering"
+            @update:model-value="pickBase"
+          />
+        </div>
         <button
           v-if="isAnswering"
           type="button"

@@ -443,6 +443,7 @@ describe("the index", () => {
     const index = indexOf(env, db);
     const hits = await index.search({
       userId: "alice",
+      knowledgeBaseId: base.id,
       query: "How long do refunds take?",
       topK: 5,
     });
@@ -452,13 +453,31 @@ describe("the index", () => {
 
     const forVic = await index.search({
       userId: "vic",
+      knowledgeBaseId: other.id,
       query: "How long do refunds take?",
       topK: 5,
     });
     expect(forVic.every(({ documentId }) => documentId === theirs.id)).toBe(true);
     expect(forVic.some(({ documentId }) => documentId === notes.id)).toBe(false);
     // A user with no documents finds nothing, whatever they ask.
-    expect(await index.search({ userId: "nobody", query: "refunds", topK: 5 })).toEqual([]);
+    expect(
+      await index.search({
+        userId: "nobody",
+        knowledgeBaseId: base.id,
+        query: "refunds",
+        topK: 5,
+      }),
+    ).toEqual([]);
+    // Another of alice's own knowledge bases never sees this document.
+    const elsewhere = await createBase("alice", "Other");
+    expect(
+      await index.search({
+        userId: "alice",
+        knowledgeBaseId: elsewhere.id,
+        query: "How long do refunds take?",
+        topK: 5,
+      }),
+    ).toEqual([]);
   });
 
   it("keeps the passages of a document in R2, split into pieces", async () => {

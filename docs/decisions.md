@@ -35,6 +35,10 @@ unless forgetting it would break something in many kinds of task.
 
 ## Chat, files and accounts
 
+- 2026-12-29: A chat asks its knowledge base with the newest question, up to 6 passages inside the document budget,
+  numbered in `<source>` tags. The numbers come from the server's own retrieval, never from the answer text, so a
+  made-up [n] is never a source. `MessageMetadata` holds the sources and the base's ID, and a passage loads through
+  the owner-checked route under its knowledge base.
 - 2026-12-29: A knowledge document is indexed after the upload answers (`waitUntil`), and the 15-minute job picks up
   any document left waiting or indexing. A failure keeps a sentence for the user, never any text. Embeddings go
   through the gateway of `getModel()` and record usage as kind `embedding`; `usage_daily` counts their tokens, not

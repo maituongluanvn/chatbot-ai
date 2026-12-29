@@ -1,8 +1,14 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
-import { type ChatMessage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
-import { Button, Textarea } from "@chatbot-ai/ui/components";
+import {
+  type ChatMessage,
+  MAX_MESSAGE_LENGTH,
+  type Passage,
+  type Source,
+} from "@chatbot-ai/shared";
+import { Button, Dialog, Textarea } from "@chatbot-ai/ui/components";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
+import { fetchPassage } from "../lib/api";
 import { useCopy } from "../lib/copy-text";
 import MarkdownText from "./MarkdownText.vue";
 import MessageFiles from "./MessageFiles.vue";
@@ -23,6 +29,36 @@ const reasoning = computed(() => join("reasoning").trim());
 const files = computed(() =>
   props.message.parts.flatMap((part) => (part.type === "data-file" ? [part.data] : [])),
 );
+
+/** The passages the answer was given, as the server numbered them. Never one the model made up. */
+const sources = computed(() => props.message.metadata?.sources ?? []);
+const isSourceOpen = ref(false);
+const passage = ref<Passage | null>(null);
+const sourceName = ref("");
+const isSourceLoading = ref(false);
+const hasSourceFailed = ref(false);
+
+const openSource = async (source: Source) => {
+  const baseId = props.message.metadata?.knowledgeBaseId;
+  if (!baseId) return;
+  sourceName.value = source.name;
+  passage.value = null;
+  hasSourceFailed.value = false;
+  isSourceLoading.value = true;
+  isSourceOpen.value = true;
+  try {
+    passage.value = await fetchPassage(baseId, source.documentId, source.position);
+  } catch {
+    hasSourceFailed.value = true;
+  } finally {
+    isSourceLoading.value = false;
+  }
+};
+
+const closeSource = () => {
+  isSourceOpen.value = false;
+  passage.value = null;
+};
 
 const draft = ref<string | null>(null);
 const editor = useTemplateRef<HTMLFormElement>("editor");
@@ -97,6 +133,20 @@ const ACTION =
         <p v-if="message.metadata?.cutFiles?.length" class="mt-2 text-sm text-ink-muted">
           {{ t("message.cutFiles", { files: message.metadata.cutFiles.join(", ") }) }}
         </p>
+        <div v-if="sources.length > 0" class="mt-3">
+          <p class="text-sm text-ink-muted">{{ t("knowledge.sources") }}</p>
+          <ol class="mt-1 flex flex-wrap gap-1.5" :aria-label="t('knowledge.sources')">
+            <li v-for="source in sources" :key="source.number">
+              <button
+                type="button"
+                class="rounded-full border border-control px-2.5 py-1 text-sm text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+                @click="openSource(source)"
+              >
+                [{{ source.number }}] {{ source.name }}
+              </button>
+            </li>
+          </ol>
+        </div>
       </template>
 
       <div v-if="!isWriting" class="-mx-2 mt-1 flex">
@@ -124,6 +174,18 @@ const ACTION =
         </button>
       </div>
     </template>
+
+    <Dialog
+      :open="isSourceOpen"
+      :title="t('knowledge.passageTitle', { name: sourceName })"
+      @close="closeSource"
+    >
+      <p v-if="isSourceLoading" class="text-ink-muted">{{ t("knowledge.passageLoading") }}</p>
+      <p v-else-if="hasSourceFailed" role="alert" class="text-danger">
+        {{ t("knowledge.passageFailed") }}
+      </p>
+      <p v-else-if="passage" class="whitespace-pre-wrap wrap-anywhere text-ink">{{ passage.text }}</p>
+    </Dialog>
   </article>
 </template>
 

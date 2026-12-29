@@ -10,7 +10,8 @@ const document = (name: string, content: string, mimeType = "text/markdown") => 
 const upload = (page: Page, ...files: ReturnType<typeof document>[]) =>
   page.getByLabel("Upload a document").setInputFiles(files);
 
-const documents = (page: Page) => page.getByRole("listitem");
+const documents = (page: Page) =>
+  page.getByRole("list", { name: "Documents" }).getByRole("listitem");
 
 test("a knowledge base takes documents, indexes them, renames and deletes", async ({ page }) => {
   await page.goto("/knowledge");

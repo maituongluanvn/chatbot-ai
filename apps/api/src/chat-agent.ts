@@ -11,7 +11,7 @@ import {
 import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
 import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
 import type { Connection } from "agents";
-import { streamText } from "ai";
+import { type ModelMessage, streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
 import { sendAlert } from "./alerts";
 import { readClientFrame, toRequestFrame } from "./client-frames";
@@ -26,6 +26,7 @@ import {
   toModelMessages,
 } from "./file-context";
 import { findFiles, markFiles, toFileInfo } from "./files";
+import { KNOWLEDGE_INSTRUCTIONS, knowledgeContext, NO_PASSAGES } from "./knowledge-context";
 import { log } from "./log";
 import { MEMORY_BUDGET, memoryInstructions, writeMemories } from "./memory";
 import { describeError, explainFailure, getModel } from "./models";
@@ -79,24 +80,29 @@ const MAY_ANSWER = `id = ?2 AND deleted_at IS NULL AND EXISTS (
   SELECT 1 FROM session WHERE session.user_id = conversations.user_id AND expires_at > ?1
 )`;
 
-/** What a conversation's project and agent add to a turn. */
+/** What a conversation's project, agent and knowledge base add to a turn. */
 interface Setup {
   /** The conversation's own model, else its agent's. Null follows the default. */
   modelId: string | null;
   /** The project's, then its saved facts, then the agent's. After the admin's prompt. */
   instructions?: string;
+  /** The knowledge base the chat asks, when it still exists and is the user's. */
+  knowledgeBaseId?: string | null;
 }
 
 /** The chat's own model wins over its agent's. A deleted project or agent adds nothing. */
 async function setupOf(env: Env, conversationId: string, modelId: string | null): Promise<Setup> {
   const links = await env.DB.prepare(
     `SELECT agents.instructions AS agentInstructions, agents.model_id AS agentModelId,
-       projects.id AS projectId, projects.uses_memory AS usesMemory
+       projects.id AS projectId, projects.uses_memory AS usesMemory,
+       knowledge_bases.id AS knowledgeBaseId
      FROM conversations
      LEFT JOIN agents ON agents.id = conversations.agent_id
        AND agents.user_id = conversations.user_id
      LEFT JOIN projects ON projects.id = conversations.project_id
        AND projects.user_id = conversations.user_id AND projects.deleted_at IS NULL
+     LEFT JOIN knowledge_bases ON knowledge_bases.id = conversations.knowledge_base_id
+       AND knowledge_bases.user_id = conversations.user_id AND knowledge_bases.deleted_at IS NULL
      WHERE conversations.id = ?`,
   )
     .bind(conversationId)
@@ -105,6 +111,7 @@ async function setupOf(env: Env, conversationId: string, modelId: string | null)
       agentModelId: string | null;
       projectId: string | null;
       usesMemory: number | null;
+      knowledgeBaseId: string | null;
     }>();
   // Its own store holds the text. D1 only says which project it is.
   const store = links?.projectId ? storeOf(env, links.projectId) : null;
@@ -114,6 +121,7 @@ async function setupOf(env: Env, conversationId: string, modelId: string | null)
   const memories = facts.length > 0 ? memoryInstructions(facts) : "";
   return {
     modelId: modelId ?? links?.agentModelId ?? null,
+    knowledgeBaseId: links?.knowledgeBaseId ?? null,
     instructions:
       [project, memories, links?.agentInstructions].filter(Boolean).join("\n\n") || undefined,
   };
@@ -121,6 +129,30 @@ async function setupOf(env: Env, conversationId: string, modelId: string | null)
 
 const tokensOf = (text: string) =>
   Math.ceil(new TextEncoder().encode(text).length / BYTES_PER_TOKEN);
+
+/** The text of the newest question, which asks the knowledge base. */
+const questionOf = (messages: ChatMessage[]): string =>
+  (messages.findLast(({ role }) => role === "user")?.parts ?? [])
+    .flatMap((part) => (part.type === "text" ? [part.text] : []))
+    .join(" ");
+
+/** Adds the numbered passages to the newest question, as its own text part. */
+function withPassages(messages: ModelMessage[], text: string): ModelMessage[] {
+  if (!text) return messages;
+  const last = messages.findLastIndex(({ role }) => role === "user");
+  if (last < 0) return messages;
+  const message = messages[last];
+  if (message.role !== "user") return messages;
+  const content =
+    typeof message.content === "string"
+      ? [{ type: "text" as const, text: message.content }]
+      : message.content;
+  return [
+    ...messages.slice(0, last),
+    { ...message, content: [...content, { type: "text" as const, text }] },
+    ...messages.slice(last + 1),
+  ];
+}
 
 /** One answer, from the moment its message is accepted. */
 interface Turn {
@@ -152,10 +184,11 @@ function estimate(messages: ChatMessage[], resolved: ResolvedModel, setup: Setup
   const budget = budgetOf(resolved);
   const files = filesOf(messages);
   const images = files.filter(({ mime }) => isImage(mime)).length;
+  const hasDocuments = files.length > images || Boolean(setup.knowledgeBaseId);
   const input =
     Math.ceil(bytesOf([resolved.systemPrompt, setup.instructions, messages]) / BYTES_PER_TOKEN) +
     images * IMAGE_TOKENS +
-    (files.length > images ? budget.documents : 0);
+    (hasDocuments ? budget.documents : 0);
   return { input: Math.min(budget.input, input), output: budget.output };
 }
 
@@ -449,10 +482,10 @@ export class ChatAgent extends AIChatAgent<Env> {
       // Read on every turn: a socket stays open after its user is banned, after
       // the conversation is deleted and after its model changes.
       const conversation = await this.env.DB.prepare(
-        `UPDATE conversations SET updated_at = ?1 WHERE ${MAY_ANSWER} RETURNING model_id`,
+        `UPDATE conversations SET updated_at = ?1 WHERE ${MAY_ANSWER} RETURNING model_id, user_id`,
       )
         .bind(startedAt, this.name)
-        .first<{ model_id: string | null }>();
+        .first<{ model_id: string | null; user_id: string }>();
       if (!conversation) throw new TurnRefusedError(NOT_ALLOWED);
       // Also read on every turn, so that an edit of the agent applies to the next message.
       const setup = await setupOf(this.env, this.name, conversation.model_id);
@@ -480,11 +513,22 @@ export class ChatAgent extends AIChatAgent<Env> {
       );
       const cutFiles = input.cutFiles.length > 0 ? input.cutFiles : undefined;
 
+      // The newest question asks the knowledge base, inside the document budget.
+      const knowledge = setup.knowledgeBaseId
+        ? await knowledgeContext(db, this.env, {
+            userId: conversation.user_id,
+            knowledgeBaseId: setup.knowledgeBaseId,
+            question: questionOf(messages),
+            maxTokens: budget.documents,
+          })
+        : null;
+
       // The admin's prompt first, then the project's and the agent's instructions.
       const instructions = [
         systemPrompt,
         setup.instructions,
         input.hasDocuments && FILE_INSTRUCTIONS,
+        knowledge && (knowledge.sources.length > 0 ? KNOWLEDGE_INSTRUCTIONS : NO_PASSAGES),
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -494,7 +538,10 @@ export class ChatAgent extends AIChatAgent<Env> {
         model: languageModel,
         instructions: instructions || undefined,
         // The instructions count toward the input budget too.
-        messages: trimContext(input.messages, Math.max(1, budget.input - tokensOf(instructions))),
+        messages: trimContext(
+          withPassages(input.messages, knowledge?.text ?? ""),
+          Math.max(1, budget.input - tokensOf(instructions)),
+        ),
         abortSignal: options?.abortSignal,
         // Without a limit, Workers AI cuts an answer off after 256 tokens, reasoning included.
         maxOutputTokens: budget.output,
@@ -507,7 +554,15 @@ export class ChatAgent extends AIChatAgent<Env> {
       return result.toUIMessageStreamResponse<ChatMessage>({
         messageMetadata: ({ part }): MessageMetadata | undefined => {
           if (part.type === "start") {
-            return { modelId: answeredBy, unavailableModel, cutFiles };
+            return {
+              modelId: answeredBy,
+              unavailableModel,
+              cutFiles,
+              ...(knowledge && {
+                sources: knowledge.sources,
+                knowledgeBaseId: setup.knowledgeBaseId ?? undefined,
+              }),
+            };
           }
           if (part.type === "finish-step") {
             const actual = part.providerMetadata?.cloudflare?.model;

@@ -36,7 +36,19 @@ const {
   regenerate,
   stop,
 } = useConversation(() => props.id);
-const { touch, applyTitle, find } = useConversations();
+const { touch, applyTitle, find, setKnowledgeBase } = useConversations();
+const conversation = computed(() => find(props.id));
+const baseAttempt = ref(0);
+const baseFailed = ref(false);
+const pickBase = async (knowledgeBaseId: string | null) => {
+  baseFailed.value = false;
+  try {
+    await setKnowledgeBase(props.id, knowledgeBaseId);
+  } catch {
+    baseFailed.value = true;
+    baseAttempt.value += 1;
+  }
+};
 const agents = useAgents();
 void agents.ensure();
 /** Starters of the chat's agent, while it still exists. */
@@ -253,8 +265,12 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
           :is-answering="isAnswering"
           :can-send="canSend"
           :unsent="unsent"
+          :knowledge-base-id="conversation?.knowledgeBaseId ?? null"
+          :knowledge-base-attempt="baseAttempt"
+          :knowledge-base-failed="baseFailed"
           :send="(text, files) => sent(send(text, files))"
           @stop="stop"
+          @knowledge-base="pickBase"
         />
       </div>
     </footer>

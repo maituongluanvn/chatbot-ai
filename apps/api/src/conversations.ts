@@ -1,4 +1,11 @@
-import { conversations, files, models, projects, type schema } from "@chatbot-ai/db/schema";
+import {
+  conversations,
+  files,
+  knowledgeBases,
+  models,
+  projects,
+  type schema,
+} from "@chatbot-ai/db/schema";
 import {
   type Conversation,
   type ConversationPage,
@@ -26,6 +33,7 @@ const toConversation = ({
   modelId,
   agentId,
   projectId,
+  knowledgeBaseId,
   createdAt,
   updatedAt,
 }: Row): Conversation => ({
@@ -35,6 +43,7 @@ const toConversation = ({
   modelId: modelId === DEFAULT_MODEL_ID ? null : modelId,
   agentId,
   projectId,
+  knowledgeBaseId,
   createdAt: createdAt.getTime(),
   updatedAt: updatedAt.getTime(),
 });
@@ -101,6 +110,7 @@ export async function createConversation(
         modelId: null,
         agentId,
         projectId,
+        knowledgeBaseId: null,
         createdAt: now,
         updatedAt: now,
       }
@@ -166,7 +176,7 @@ export async function updateConversation(
   db: Db,
   userId: string,
   id: string,
-  { title, modelId, projectId }: UpdateConversation,
+  { title, modelId, projectId, knowledgeBaseId }: UpdateConversation,
 ): Promise<Conversation | null> {
   const isEnabled =
     typeof modelId === "string"
@@ -179,10 +189,25 @@ export async function updateConversation(
       : undefined;
   const isProject =
     typeof projectId === "string" ? isOpenProject(db, userId, projectId) : undefined;
+  const isKnowledgeBase =
+    typeof knowledgeBaseId === "string"
+      ? exists(
+          db
+            .select({ id: knowledgeBases.id })
+            .from(knowledgeBases)
+            .where(
+              and(
+                eq(knowledgeBases.id, knowledgeBaseId),
+                eq(knowledgeBases.userId, userId),
+                isNull(knowledgeBases.deletedAt),
+              ),
+            ),
+        )
+      : undefined;
   const row = await db
     .update(conversations)
-    .set({ title, modelId, projectId })
-    .where(and(ownedBy(userId, id), isEnabled, isProject))
+    .set({ title, modelId, projectId, knowledgeBaseId })
+    .where(and(ownedBy(userId, id), isEnabled, isProject, isKnowledgeBase))
     .returning()
     .get();
   return row ? toConversation(row) : null;

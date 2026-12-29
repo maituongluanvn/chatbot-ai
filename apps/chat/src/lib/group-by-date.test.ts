@@ -8,6 +8,7 @@ const at = (id: string, ...date: [number, number, number, number, number]) => ({
   modelId: null,
   agentId: null,
   projectId: null,
+  knowledgeBaseId: null,
   createdAt: 0,
   updatedAt: new Date(...date).getTime(),
 });

@@ -6,9 +6,9 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), step 1 of #43 (usage page), steps 1-2 of #34 (projects, memory) and steps 1-2 of #38
-  (search choice, knowledge bases and documents). GitHub issues are the scope now.
-- **Next:** #38 step 3 (answers with sources), then #34 step 3 (documents, needs #38), then #43 step 2 (Auto).
+  `chatbot.mailuan.app`), step 1 of #43 (usage page), steps 1-2 of #34 (projects, memory) and steps 1-3 of #38
+  (search choice, knowledge bases, answers with sources). GitHub issues are the scope now.
+- **Next:** #38 step 4 (websites), then #34 step 3 (documents, needs #38), then #43 step 2 (Auto).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
 ## Open tasks
@@ -26,7 +26,7 @@ Passed locally with the mock model, not yet seen on the deployed site:
 
 Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
-  Auto (#43 step 2) has nothing to route between yet. The usage page and the knowledge base have only used the mock.
+  Auto (#43 step 2) has nothing to route between yet. Usage and knowledge answers have only used the mock.
 - Production was deployed from a local machine. The GitHub deploy workflow has not been tried.
 - On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
 - "a chat with 200 messages scrolls" fails on a Mac with a p90 frame near 117 ms, on master too. Not checked in CI yet.

@@ -49,6 +49,11 @@ async function move(id: string, projectId: string | null) {
   byId.value.set(id, await patchConversation(id, { projectId }));
 }
 
+/** Null asks no documents. */
+async function setKnowledgeBase(id: string, knowledgeBaseId: string | null) {
+  byId.value.set(id, await patchConversation(id, { knowledgeBaseId }));
+}
+
 /** The chats of one project, newest first. Also keeps them in the list. */
 async function inProject(projectId: string): Promise<Conversation[]> {
   const { conversations } = await fetchConversations(null, "", projectId);
@@ -113,6 +118,7 @@ export const useConversations = () => ({
   rename,
   setModel,
   move,
+  setKnowledgeBase,
   inProject,
   forgetProject,
   remove,

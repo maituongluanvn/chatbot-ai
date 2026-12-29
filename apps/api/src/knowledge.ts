@@ -5,6 +5,7 @@ import type {
   KnowledgeBaseDetail,
   KnowledgeDocument,
   KnowledgeLimits,
+  Passage,
 } from "@chatbot-ai/shared/schemas";
 import { embedMany } from "ai";
 import { and, asc, desc, eq, inArray, isNull, lt, sql } from "drizzle-orm";
@@ -278,6 +279,7 @@ export interface KnowledgeHit {
 
 interface IndexInput {
   userId: string;
+  knowledgeBaseId: string;
   documentId: string;
   passages: string[];
 }
@@ -286,8 +288,13 @@ interface IndexInput {
 export interface KnowledgeIndex {
   /** Stores a document's passages. Returns how many vectors it wrote and the tokens it used. */
   index(input: IndexInput): Promise<{ chunks: number; tokens: number }>;
-  /** The closest passages of this user's documents, best first. */
-  search(input: { userId: string; query: string; topK: number }): Promise<KnowledgeHit[]>;
+  /** The closest passages of one of this user's knowledge bases, best first. */
+  search(input: {
+    userId: string;
+    knowledgeBaseId: string;
+    query: string;
+    topK: number;
+  }): Promise<KnowledgeHit[]>;
   /** Removes one document's vectors. */
   remove(input: { userId: string; documentId: string; chunks: number }): Promise<void>;
 }
@@ -295,7 +302,7 @@ export interface KnowledgeIndex {
 /** Vectorize, one namespace per user, with bge-m3 embeddings through the gateway. */
 function vectorizeIndex(env: Env, index: VectorizeIndex): KnowledgeIndex {
   return {
-    async index({ userId, documentId, passages }) {
+    async index({ userId, knowledgeBaseId, documentId, passages }) {
       const { connection } = await loadConnection(env);
       const model = getEmbeddingModel(connection);
       const started = Date.now();
@@ -311,7 +318,7 @@ function vectorizeIndex(env: Env, index: VectorizeIndex): KnowledgeIndex {
             id: vectorIdOf(documentId, position),
             values,
             namespace: userId,
-            metadata: { documentId, position },
+            metadata: { documentId, position, knowledgeBaseId },
           });
         });
       }
@@ -325,7 +332,7 @@ function vectorizeIndex(env: Env, index: VectorizeIndex): KnowledgeIndex {
       );
       return { chunks: passages.length, tokens };
     },
-    async search({ userId, query, topK }) {
+    async search({ userId, knowledgeBaseId, query, topK }) {
       const { connection } = await loadConnection(env);
       const model = getEmbeddingModel(connection);
       const result = await embedMany({ model, values: [query] });
@@ -333,6 +340,7 @@ function vectorizeIndex(env: Env, index: VectorizeIndex): KnowledgeIndex {
         topK,
         namespace: userId,
         returnMetadata: "all",
+        filter: { knowledgeBaseId },
       });
       return matches.matches.flatMap(({ score, metadata }) => {
         const documentId = metadata?.documentId;
@@ -362,7 +370,7 @@ function mockIndex(env: Env): KnowledgeIndex {
     async index({ passages }) {
       return { chunks: passages.length, tokens: Math.ceil(passages.join("").length / 4) };
     },
-    async search({ userId, query, topK }) {
+    async search({ userId, knowledgeBaseId, query, topK }) {
       const wanted = wordsOf(query);
       if (wanted.size === 0) return [];
       const listed = await env.BUCKET.list({ prefix: PASSAGE_PREFIX });
@@ -370,8 +378,12 @@ function mockIndex(env: Env): KnowledgeIndex {
       for (const { key } of listed.objects) {
         const object = await env.BUCKET.get(key);
         if (!object) continue;
-        const stored = (await object.json()) as { userId: string; passages: string[] };
-        if (stored.userId !== userId) continue;
+        const stored = (await object.json()) as {
+          userId: string;
+          knowledgeBaseId: string;
+          passages: string[];
+        };
+        if (stored.userId !== userId || stored.knowledgeBaseId !== knowledgeBaseId) continue;
         const documentId = key.slice(PASSAGE_PREFIX.length, -".json".length);
         stored.passages.forEach((passage, position) => {
           const words = wordsOf(passage);
@@ -421,9 +433,13 @@ export async function indexDocument(db: Db, env: Env, id: string): Promise<void>
       throw new DocumentRefusedError("No text could be read from this file.", 422);
 
     // The passages come first: a search that finds a vector must find its text.
-    await env.BUCKET.put(passagesKeyOf(id), JSON.stringify({ userId: row.userId, passages }));
+    await env.BUCKET.put(
+      passagesKeyOf(id),
+      JSON.stringify({ userId: row.userId, knowledgeBaseId: row.knowledgeBaseId, passages }),
+    );
     const { chunks, tokens } = await indexOf(env, db).index({
       userId: row.userId,
+      knowledgeBaseId: row.knowledgeBaseId,
       documentId: id,
       passages,
     });
@@ -585,4 +601,97 @@ export async function clearKnowledgeBases(db: Db, env: Env, ids: string[]): Prom
       });
     }
   }
+}
+
+/** A passage that the search found, with its text. */
+export interface RetrievedPassage {
+  documentId: string;
+  name: string;
+  position: number;
+  text: string;
+  score: number;
+}
+
+/**
+ * The passages of one knowledge base that best match a question. Only documents that are still
+ * there, still ready and still in the base are returned; a deleted document drops out at once.
+ */
+export async function searchPassages(
+  db: Db,
+  env: Env,
+  {
+    userId,
+    knowledgeBaseId,
+    query,
+    topK,
+  }: { userId: string; knowledgeBaseId: string; query: string; topK: number },
+): Promise<RetrievedPassage[]> {
+  const hits = await indexOf(env, db).search({ userId, knowledgeBaseId, query, topK });
+  if (hits.length === 0) return [];
+  const rows = await db
+    .select({ id: documents.id, name: documents.name })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.knowledgeBaseId, knowledgeBaseId),
+        eq(documents.userId, userId),
+        eq(documents.status, "ready"),
+        isNull(documents.deletedAt),
+      ),
+    );
+  const nameOf = new Map(rows.map((row) => [row.id, row.name]));
+  const passagesOfDocument = new Map<string, string[]>();
+  const found: RetrievedPassage[] = [];
+  for (const hit of hits) {
+    const name = nameOf.get(hit.documentId);
+    if (!name) continue;
+    if (!passagesOfDocument.has(hit.documentId)) {
+      const object = await env.BUCKET.get(passagesKeyOf(hit.documentId));
+      const stored = object ? ((await object.json()) as { passages?: string[] }) : null;
+      passagesOfDocument.set(hit.documentId, stored?.passages ?? []);
+    }
+    const text = passagesOfDocument.get(hit.documentId)?.[hit.position];
+    if (typeof text === "string") {
+      found.push({
+        documentId: hit.documentId,
+        name,
+        position: hit.position,
+        text,
+        score: hit.score,
+      });
+    }
+  }
+  return found;
+}
+
+/**
+ * One passage, for the owner of its document, and only through its knowledge base. Null for
+ * anyone else, for a document of another base, and when it is gone.
+ */
+export async function getPassage(
+  db: Db,
+  env: Env,
+  userId: string,
+  baseId: string,
+  documentId: string,
+  position: number,
+): Promise<Passage | null> {
+  const row = await db
+    .select({ id: documents.id, name: documents.name })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.id, documentId),
+        eq(documents.knowledgeBaseId, baseId),
+        eq(documents.userId, userId),
+        isNull(documents.deletedAt),
+      ),
+    )
+    .get();
+  if (!row) return null;
+  const object = await env.BUCKET.get(passagesKeyOf(documentId));
+  const stored = object ? ((await object.json()) as { passages?: string[] }) : null;
+  const text = stored?.passages?.[position];
+  if (typeof text !== "string") return null;
+  return { documentId, name: row.name, position, text };
 }
