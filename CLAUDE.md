@@ -1,7 +1,7 @@
 # Project
 A multi-user AI chat app (similar to Claude or ChatGPT) with an admin site for
-switching models. Everything runs on Cloudflare. Models are open models on
-Workers AI. Every model call goes through Cloudflare AI Gateway.
+switching models. Everything runs on Cloudflare. Models run on
+Workers AI or at another company (such as `openai/...`). Every model call goes through Cloudflare AI Gateway.
 
 # Stack
 - Monorepo: Turborepo 2 with pnpm workspaces
@@ -11,7 +11,8 @@ Workers AI. Every model call goes through Cloudflare AI Gateway.
 - Chat server: agents + @cloudflare/ai-chat (AIChatAgent), AI SDK 7
 - Chat client: Chat from @ai-sdk/vue, AgentClient from "agents/client",
   WebSocketChatTransport from "agents/chat/transport"
-- Models: createAI from "agents/models/ai-sdk", always with a gateway ID
+- Models: createAI from "agents/models/ai-sdk", and @ai-sdk/openai for `openai/...` with an API token, always with a
+  gateway ID
 - Data: D1 with Drizzle, Durable Object SQLite, R2
 - Auth: Better Auth with the Drizzle adapter (provider "sqlite") and admin plugin
 - Tests: Vitest 5 with @cloudflare/vitest-plugin, Playwright

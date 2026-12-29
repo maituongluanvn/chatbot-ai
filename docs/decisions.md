@@ -16,7 +16,11 @@ unless forgetting it would break something in many kinds of task.
   now. A self-hosted Access application protects it; the Worker's own "Access" tab blocks WebSockets.
 - 2026-12-27: The owner put off the live checks on the deployed site. Do the two-account check before anyone else
   uses the site.
-- 2026-12-27: Only models on Workers AI. Others (such as `openai/...`) need the owner to change CLAUDE.md first.
+- 2026-12-29: Models of other companies (such as `openai/...`) are allowed too, as the owner asked (#79). They go through
+  the same AI Gateway and token, and need its credits or a key stored on the gateway. The app never holds a company's key.
+  With an API token, `openai/...` goes to `/ai/v1/responses` through `@ai-sdk/openai` (`openai-model.ts`), as in
+  Cloudflare's own examples and with `store: false`; `createAI` cannot use that address, nor fall back to such a model,
+  so `chainModels` does. Everything else stays with `createAI`. Prices come from Cloudflare's public catalog. Dynamic routes are refused, because their price is unknown.
 - 2026-12-26: Project memory stays in plain files here, not in a memory server, which adds upkeep and no gain.
 
 ## Admin site
@@ -28,6 +32,9 @@ unless forgetting it would break something in many kinds of task.
   has no CPU time for a slow one). People never choose one.
 - 2026-12-28: The admin site takes the AI Gateway token (#26), encrypted with AES-GCM. The token goes in and never comes
   out: only its last 4 characters. Changing or removing the connection asks for the admin password again and alerts.
+- 2026-12-29: The Connection form also takes the model (#79). It is tested instead of the old default, which the new
+  account may not have, and connection, model and default are saved in one batch. A new model needs the context size and
+  prices of Cloudflare's list, never a guess, because the daily cost limit counts with them.
 - 2026-12-28: Account ID 32 zeros reaches the mock on a local Worker only, so browser tests can connect without a model.
 - 2026-12-27: The admin site has a login page instead of Access: `admin` / `adminadmin` locally, only a strong
   password when deployed. The chat site keeps Access.

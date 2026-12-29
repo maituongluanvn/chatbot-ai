@@ -1,9 +1,8 @@
 <script setup lang="ts">
 import {
   type AdminConnection,
-  gatewayUrl,
+  type AdminModel,
   MOCK_ACCOUNT_ID,
-  parseGatewayUrl,
   SaveConnectionSchema,
   type SavedConnection,
 } from "@chatbot-ai/shared/admin";
@@ -18,17 +17,26 @@ import {
   PageHeader,
 } from "@chatbot-ai/ui/components";
 import { computed, onMounted, reactive, ref } from "vue";
-import { fetchConnection, messageOf, removeConnection, saveConnection } from "../lib/api";
+import {
+  fetchConnection,
+  fetchModels,
+  messageOf,
+  removeConnection,
+  saveConnection,
+} from "../lib/api";
 import { say } from "../lib/toast";
 
 const connection = ref<AdminConnection | null>(null);
+const models = ref<AdminModel[]>([]);
+const defaultModel = computed(() => models.value.find(({ isDefault }) => isDefault));
 const status = ref<"loading" | "ready" | "error">("loading");
 const loadError = ref<string | null>(null);
 const form = reactive({
   mode: "token" as "binding" | "token",
-  url: "",
+  accountId: "",
   gatewayId: "",
   token: "",
+  providerModelId: "",
   password: "",
 });
 
@@ -36,9 +44,10 @@ function show(next: AdminConnection) {
   connection.value = next;
   const saved = next.source === "saved" ? next : null;
   Object.assign(form, {
-    mode: saved?.mode ?? (next.hasBinding ? "binding" : "token"),
-    url: saved?.accountId && saved.gatewayId ? gatewayUrl(saved.accountId, saved.gatewayId) : "",
-    gatewayId: next.gatewayId ?? "",
+    // Shows every field at first. The other choice hides the account ID and the token.
+    mode: saved?.mode ?? "token",
+    accountId: saved?.accountId ?? "",
+    gatewayId: saved?.gatewayId ?? "",
     token: "",
     password: "",
   });
@@ -47,7 +56,10 @@ function show(next: AdminConnection) {
 async function load() {
   status.value = "loading";
   try {
-    show(await fetchConnection());
+    const [current, list] = await Promise.all([fetchConnection(), fetchModels()]);
+    models.value = list;
+    form.providerModelId = defaultModel.value?.providerModelId ?? "";
+    show(current);
     status.value = "ready";
   } catch (cause) {
     loadError.value = messageOf(cause);
@@ -61,11 +73,12 @@ const SOURCES = {
   environment: "From the values of the deployment",
   mock: "Not connected. A mock model answers on this computer.",
 };
+const accountId = computed(() => form.accountId.trim().toLowerCase());
 const keepsToken = computed(
   () =>
     connection.value?.tokenLast4 != null &&
     !connection.value.problem &&
-    connection.value.accountId === parseGatewayUrl(form.url)?.accountId,
+    connection.value.accountId === accountId.value,
 );
 const tokenHint = computed(() =>
   keepsToken.value
@@ -76,12 +89,13 @@ const tokenHint = computed(() =>
 const localHint = import.meta.env.DEV
   ? `On this computer, the account ID ${MOCK_ACCOUNT_ID} with any token reaches the mock model.`
   : "";
-const urlHint = `It looks like ${gatewayUrl("<account ID>", "<gateway ID>")}. ${localHint}`;
+const accountHint = `32 letters and digits. ${localHint}`;
 
-const URL_NAME = "Gateway URL (the address of a gateway in Cloudflare AI Gateway)";
 const FIELD_NAMES: Record<string, string> = {
+  accountId: "Account ID (32 characters, digits and the letters a to f)",
   gatewayId: "Gateway ID (letters, digits, - and _, 64 at most)",
   token: "API token",
+  providerModelId: "Model ID (it must look like openai/gpt-6.2-sol or @cf/author/name)",
   password: "Admin password",
 };
 
@@ -92,21 +106,18 @@ const tests = ref<SavedConnection["tests"]>([]);
 async function submit() {
   error.value = null;
   tests.value = [];
-  const address = form.mode === "token" ? parseGatewayUrl(form.url) : null;
-  if (form.mode === "token" && !address) {
-    error.value = `Check this field: ${URL_NAME}.`;
-    return;
-  }
   const token = form.token.trim();
-  if (form.mode === "token" && !token && !keepsToken.value) {
-    error.value = `Check this field: ${FIELD_NAMES.token}.`;
-    return;
-  }
-  const { password } = form;
+  const { mode, password } = form;
+  const shared = {
+    mode,
+    gatewayId: form.gatewayId.trim(),
+    providerModelId: form.providerModelId.trim(),
+    password,
+  };
   const parsed = SaveConnectionSchema.safeParse(
-    address
-      ? { mode: "token", ...address, ...(token && { token }), password }
-      : { mode: "binding", gatewayId: form.gatewayId.trim(), password },
+    mode === "token"
+      ? { ...shared, accountId: accountId.value, ...((token || !keepsToken.value) && { token }) }
+      : shared,
   );
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0]);
@@ -118,7 +129,9 @@ async function submit() {
     const saved = await saveConnection(parsed.data);
     show(saved.connection);
     tests.value = saved.tests;
-    say("Saved. The next message uses this connection.");
+    say(`Saved. ${saved.tests[0]?.label} is the default now and answers the next message.`);
+    // Only for the names on this page, so a failure here must not look like a failed save.
+    models.value = await fetchModels().catch(() => models.value);
   } catch (cause) {
     error.value = messageOf(cause);
     form.password = "";
@@ -156,7 +169,7 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
 <template>
   <PageHeader
     title="Connection"
-    description="The Cloudflare AI Gateway that every model call goes through."
+    description="The Cloudflare AI Gateway that every model call goes through, and the model that answers."
   />
   <LoadState :status="status" :error="loadError" @retry="load">
     <div v-if="connection" class="max-w-2xl space-y-6">
@@ -179,6 +192,10 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
             <dt class="text-ink-muted">Token</dt>
             <dd class="text-ink">Ends in {{ connection.tokenLast4 }}</dd>
           </div>
+          <div v-if="defaultModel">
+            <dt class="text-ink-muted">Default model</dt>
+            <dd class="text-ink wrap-anywhere">{{ defaultModel.label }}</dd>
+          </div>
           <div v-if="connection.updatedAt">
             <dt class="text-ink-muted">Changed</dt>
             <dd class="text-ink">{{ new Date(connection.updatedAt).toLocaleString() }}</dd>
@@ -200,6 +217,13 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
         <fieldset class="space-y-2" :disabled="isSaving">
           <legend class="mb-2 font-medium text-ink">Change the connection</legend>
           <label class="flex items-start gap-3 text-ink">
+            <input v-model="form.mode" type="radio" value="token" class="mt-1 size-4" />
+            <span>
+              API token
+              <span class="block text-sm text-ink-muted">For a gateway in any Cloudflare account.</span>
+            </span>
+          </label>
+          <label class="flex items-start gap-3 text-ink">
             <input
               v-model="form.mode"
               type="radio"
@@ -212,17 +236,10 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
               <span class="block text-sm text-ink-muted">
                 {{
                   connection.hasBinding
-                    ? "Only a gateway ID. No token is needed."
+                    ? "A gateway ID and a model ID. No token is needed."
                     : "Not available: a server on your computer has no account of its own."
                 }}
               </span>
-            </span>
-          </label>
-          <label class="flex items-start gap-3 text-ink">
-            <input v-model="form.mode" type="radio" value="token" class="mt-1 size-4" />
-            <span>
-              API token
-              <span class="block text-sm text-ink-muted">For a gateway in another account.</span>
             </span>
           </label>
         </fieldset>
@@ -244,7 +261,10 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
                 >AI Gateway in Cloudflare</a
               >
               and create a gateway.
-              {{ form.mode === "token" ? "Copy its API endpoint URL." : "Its ID is the gateway ID." }}
+              Its name is the gateway ID.
+              <template v-if="form.mode === 'token'">
+                The account ID is in the address of that page, right after dash.cloudflare.com/.
+              </template>
             </li>
             <template v-if="form.mode === 'token'">
               <li>
@@ -259,6 +279,18 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
                 with one permission, Workers AI Read, for this account only.
               </li>
             </template>
+            <li>
+              Copy a model ID from
+              <a
+                href="https://developers.cloudflare.com/ai/models/"
+                target="_blank"
+                rel="noreferrer"
+                :class="LINK"
+                >the model list of Cloudflare</a
+              >. Models that start with @cf/ run on Cloudflare. For others, such as
+              openai/gpt-6.2-sol, load AI Gateway credits first, or store your key of that company under
+              Provider Keys of the gateway.
+            </li>
             <li>In the settings of the gateway, turn off logs. They would hold every prompt.</li>
           </ol>
         </details>
@@ -267,17 +299,16 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
           <p v-if="!connection.canSaveToken" class="text-sm text-danger">
             The server cannot keep a token: BETTER_AUTH_SECRET is missing.
           </p>
-          <Field label="Gateway URL" :hint="urlHint">
+          <Field label="Account ID" :hint="accountHint">
             <Input
-              v-model="form.url"
-              type="url"
+              v-model="form.accountId"
               autocomplete="off"
               spellcheck="false"
               :disabled="isSaving"
             />
           </Field>
         </template>
-        <Field v-if="form.mode === 'binding'" label="Gateway ID">
+        <Field label="Gateway ID">
           <Input
             v-model="form.gatewayId"
             autocomplete="off"
@@ -288,6 +319,24 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
         <Field v-if="form.mode === 'token'" label="API token" :hint="tokenHint">
           <Input v-model="form.token" type="password" autocomplete="off" :disabled="isSaving" />
         </Field>
+        <Field
+          label="Model ID"
+          hint="Such as openai/gpt-6.2-sol or @cf/openai/gpt-oss-120b. It is tested first, then becomes the default."
+        >
+          <Input
+            v-model="form.providerModelId"
+            placeholder="openai/gpt-6.2-sol"
+            list="known-models"
+            autocomplete="off"
+            spellcheck="false"
+            :disabled="isSaving"
+          />
+        </Field>
+        <datalist id="known-models">
+          <option v-for="model in models" :key="model.id" :value="model.providerModelId">
+            {{ model.label }}
+          </option>
+        </datalist>
         <Field
           label="Admin password"
           hint="Asked again, because the gateway receives every message of every user."

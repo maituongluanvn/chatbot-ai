@@ -1,13 +1,24 @@
 import {
   type AdminConnection,
+  type CreateModel,
+  CreateModelSchema,
   MOCK_ACCOUNT_ID,
   type SaveConnection,
   type SavedConnection,
+  suggestOutputLimit,
 } from "@chatbot-ai/shared/admin";
-import { AdminRuleError, auditLastWrite, type Change, changedMeanwhile } from "./admin-models";
+import {
+  AdminRuleError,
+  auditLastWrite,
+  type Change,
+  changedMeanwhile,
+  modelIdOf,
+} from "./admin-models";
 import { sendAlert } from "./alerts";
 import { AuthSetupError, getSecret } from "./auth";
+import { findInCatalog } from "./catalog";
 import { environmentConnection, getModel, type ModelConnection, ModelSetupError } from "./models";
+import { isOpenAi } from "./openai-model";
 import { type Probe, probeModel } from "./probe-model";
 import { isWithinRate } from "./rate-limit";
 import { type Db, followFallbacks, loadModels, type ModelRow } from "./resolve-model";
@@ -178,7 +189,16 @@ export async function getConnection(env: Env): Promise<AdminConnection> {
 export function explainProbe({ failure, status, code }: Probe): string {
   const advice = () => {
     if (code === 2001) return "Check the gateway ID: Cloudflare does not know this gateway.";
-    if (code === 7000 || code === 7003) return "Check the account ID: Cloudflare does not know it.";
+    if (code === 2049 || code === 2052 || code === 2021 || status === 402) {
+      return "Models of other companies need AI Gateway credits. In Cloudflare, load credits and turn on authentication for this gateway, or store the company's own key under Provider Keys.";
+    }
+    if (code === 2009 || code === 2044) {
+      return "Check the provider key that is stored on this gateway in Cloudflare: it is missing or was refused.";
+    }
+    if (code === 7000) return "Check the account ID: Cloudflare does not know it.";
+    if (code === 7003) {
+      return "Check the account ID and the model ID: Cloudflare does not know one of them, or the model refused the request.";
+    }
     if (code === 5035) return "Check the model: this account's plan does not include it.";
     if (code === 3036 || code === 3040 || status === 429) {
       return "The model is busy or the account has reached its limit. Try again later.";
@@ -238,9 +258,133 @@ const describeRow = ({ mode, account_id, gateway_id, token_last4 }: Row) => ({
   tokenLast4: token_last4,
 });
 
+/** The model of the form. "added" holds its values when it is not in the list yet. */
+interface Target {
+  id: string;
+  label: string;
+  providerModelId: string;
+  reasoningEffort: ModelRow["reasoningEffort"];
+  maxOutputTokens: number;
+  enabled: boolean;
+  added?: CreateModel;
+}
+
+interface Tested {
+  model: Pick<Target, "id" | "label" | "reasoningEffort">;
+  probe: Probe;
+}
+
+const nothingSaved = (reason: string) => new AdminRuleError(`Nothing was saved. ${reason}`);
+
+/** The model in our list, or one that is still to be added and has no values yet. */
+function findTarget(
+  rows: ModelRow[],
+  providerModelId: string,
+  connection: ModelConnection,
+): Target {
+  const known = rows.find((row) => row.providerModelId === providerModelId);
+  if (known) return known;
+  const id = modelIdOf(providerModelId);
+  if (rows.some((row) => row.id === id)) {
+    throw nothingSaved(`The list already has another model of the same name, ${id}.`);
+  }
+  return {
+    id,
+    label: id,
+    providerModelId,
+    // As in Cloudflare's own examples. createOpenAiModel leaves it out for a model that cannot reason;
+    // the binding goes through createAI, which would send it.
+    reasoningEffort: isOpenAi(providerModelId) && connection.kind !== "binding" ? "medium" : null,
+    maxOutputTokens: suggestOutputLimit(null),
+    enabled: false,
+  };
+}
+
+/** Never guesses a context size or a price: the daily cost limit counts with them. */
+async function readNewModel(
+  connection: ModelConnection,
+  { providerModelId, reasoningEffort }: Target,
+  fetcher: typeof fetch,
+): Promise<CreateModel> {
+  const byHand = "Add the model on the Models page first, then save this form again.";
+  const found = await findInCatalog(connection, providerModelId, fetcher).catch(() => {
+    throw nothingSaved(`The model answered, but Cloudflare did not send its list. ${byHand}`);
+  });
+  if (!found) {
+    throw nothingSaved(`The model answered, but it is not in Cloudflare's list. ${byHand}`);
+  }
+  const { maxOutputTokens, ...values } = found;
+  const parsed = CreateModelSchema.safeParse({
+    ...values,
+    label: found.label.slice(0, 60),
+    maxOutputTokens: suggestOutputLimit(found.contextTokens, maxOutputTokens),
+    reasoningEffort,
+  });
+  if (!parsed.success) {
+    throw nothingSaved(
+      `The model answered, but Cloudflare's list does not state its context size and prices. ${byHand}`,
+    );
+  }
+  return parsed.data;
+}
+
+/** The statements that add the model of the form, enable it and make it the default. */
+function defaultStatements(
+  DB: D1Database,
+  actor: string,
+  target: Target,
+  previousId: string | undefined,
+  version: number,
+  guard: { sql: string; values: (string | number | null)[] },
+) {
+  const { id, added } = target;
+  const audit = (action: string, on: string, before?: unknown, after?: unknown) =>
+    auditLastWrite(DB, { actor, action, target: on, before, after });
+  const add = added && [
+    // Without ON CONFLICT: when someone else just added it, the whole batch is undone.
+    DB.prepare(
+      `INSERT INTO models (id, provider_model_id, label, description, supports_tools,
+         supports_images, context_tokens, max_output_tokens, reasoning_effort, input_price,
+         output_price, enabled)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1 WHERE (SELECT version FROM ai_connection) = ?`,
+    ).bind(
+      id,
+      added.providerModelId,
+      added.label,
+      added.description,
+      Number(added.supportsTools),
+      Number(added.supportsImages),
+      added.contextTokens,
+      added.maxOutputTokens,
+      added.reasoningEffort,
+      added.inputPrice,
+      added.outputPrice,
+      version,
+    ),
+    audit("model.add", id, undefined, added),
+  ];
+  return {
+    add: add ?? [],
+    use: [
+      DB.prepare(
+        `UPDATE models SET enabled = 1 WHERE id = ? AND enabled = 0 AND ${guard.sql}`,
+      ).bind(id, ...guard.values),
+      audit("model.enable", id, { enabled: false }, { enabled: true }),
+      DB.prepare(
+        `INSERT INTO settings (key, value, updated_by, updated_at)
+         SELECT 'default_model_id', ?, ?, ? WHERE ${guard.sql}
+         ON CONFLICT (key) DO UPDATE SET value = excluded.value,
+           updated_by = excluded.updated_by, updated_at = excluded.updated_at
+         WHERE settings.value <> excluded.value`,
+      ).bind(id, actor, Date.now(), ...guard.values),
+      audit("setting.edit", "default_model_id", previousId, id),
+    ],
+  };
+}
+
 /**
- * Writes the connection, unless someone else changed it since `row` was read. Every model
- * needs a new test, because the old ones ran somewhere else.
+ * Writes the connection, and with it the model of the form, unless someone else changed one of
+ * them since they were read. Every model needs a new test, because the old ones ran somewhere else.
  */
 async function writeConnection(
   { DB }: Env,
@@ -248,39 +392,62 @@ async function writeConnection(
   mode: Row["mode"],
   columns: (string | null)[],
   change: Omit<Change, "target" | "before">,
-  tested: { model: ModelRow; probe: Probe }[] = [],
+  next?: { target: Target; previousId: string | undefined; tested: Tested[] },
 ): Promise<void> {
   // The version changes last, so each statement before it holds the same condition.
   const isCurrent = "(SELECT version FROM ai_connection) = ?";
+  const guard = next
+    ? {
+        sql: `${isCurrent} AND EXISTS (SELECT 1 FROM models AS chosen WHERE chosen.id = ?
+           AND chosen.provider_model_id = ? AND chosen.reasoning_effort IS ?)`,
+        values: [
+          row.version,
+          next.target.id,
+          next.target.providerModelId,
+          next.target.reasoningEffort,
+        ],
+      }
+    : { sql: isCurrent, values: [row.version] };
+  const model =
+    next && defaultStatements(DB, change.actor, next.target, next.previousId, row.version, guard);
+
   const results = await DB.batch([
+    ...(model?.add ?? []),
     DB.prepare(
       `UPDATE models SET health = 'untested', failures = 0, last_error = NULL,
-         last_tested_at = NULL, last_latency_ms = NULL WHERE ${isCurrent}`,
-    ).bind(row.version),
-    ...tested.map(({ model, probe }) =>
+         last_tested_at = NULL, last_latency_ms = NULL WHERE ${guard.sql}`,
+    ).bind(...guard.values),
+    ...(next?.tested ?? []).map(({ model: { id, reasoningEffort }, probe }) =>
       DB.prepare(
         `UPDATE models SET health = ?, last_error = ?, last_tested_at = ?, last_latency_ms = ?
-         WHERE id = ? AND reasoning_effort IS ? AND ${isCurrent}`,
+         WHERE id = ? AND reasoning_effort IS ? AND ${guard.sql}`,
       ).bind(
         probe.failure === null ? "ok" : "failed",
         probe.failure,
         probe.startedAt,
         probe.latencyMs,
-        model.id,
-        model.reasoningEffort,
-        row.version,
+        id,
+        reasoningEffort,
+        ...guard.values,
       ),
     ),
+    ...(model?.use ?? []),
     DB.prepare(
       `UPDATE ai_connection SET mode = ?, account_id = ?, gateway_id = ?, token_encrypted = ?,
-         token_last4 = ?, version = version + 1, updated_at = ? WHERE version = ?`,
-    ).bind(mode, ...columns, Date.now(), row.version),
+         token_last4 = ?, version = version + 1, updated_at = ? WHERE ${guard.sql}`,
+    ).bind(mode, ...columns, Date.now(), ...guard.values),
     auditLastWrite(DB, { ...change, target: "ai_connection", before: describeRow(row) }),
-  ]);
+  ]).catch((error: unknown) => {
+    if (String(error).includes("UNIQUE constraint failed")) throw changedMeanwhile();
+    throw error;
+  });
   if (results.at(-2)?.meta.changes !== 1) throw changedMeanwhile();
 }
 
-/** Tests the new values first, and saves them only when the default model answers. */
+/**
+ * Tests the model of the form through the new values. Only when it answers, saves them and makes
+ * it the default, all in one batch.
+ */
 export async function saveConnection(
   db: Db,
   env: Env,
@@ -288,34 +455,38 @@ export async function saveConnection(
   input: SaveConnection,
   createModel: typeof getModel = getModel,
   alert: typeof sendAlert = sendAlert,
+  fetcher: typeof fetch = (url, init) => fetch(url, init),
 ): Promise<SavedConnection> {
   const row = await readRow(env);
   const { connection, columns } = await readInput(env, row, input);
 
   const { rows, settings } = await loadModels(db);
-  const first = rows.find(({ id }) => id === settings.default_model_id);
-  if (!first) throw new AdminRuleError("The default model is missing.");
-  const fallback = followFallbacks(rows, first).find(({ enabled }) => enabled);
+  const { providerModelId } = input;
+  const target = findTarget(rows, providerModelId, connection);
+  const known = rows.find(({ id }) => id === target.id);
+  const fallback = known && followFallbacks(rows, known).find(({ enabled }) => enabled);
   const tested = await Promise.all(
-    [first, ...(fallback ? [fallback] : [])].map(async (model) => ({
+    [target, ...(fallback ? [fallback] : [])].map(async (model) => ({
       model,
       probe: await probeModel(connection, model, createModel),
     })),
   );
   const [{ probe }] = tested;
-  if (probe.failure !== null) {
-    throw new AdminRuleError(`Nothing was saved. ${first.label}: ${explainProbe(probe)}`);
+  if (probe.failure !== null) throw nothingSaved(`${target.label}: ${explainProbe(probe)}`);
+  if (!known) {
+    target.added = await readNewModel(connection, target, fetcher);
+    target.label = target.added.label;
   }
 
   const [accountId, gatewayId, , tokenLast4] = columns;
-  const after = { mode: input.mode, accountId, gatewayId, tokenLast4 };
+  const after = { mode: input.mode, accountId, gatewayId, tokenLast4, providerModelId };
   await writeConnection(
     env,
     row,
     input.mode,
     columns,
     { actor, action: "connection.save", after },
-    tested,
+    { target, previousId: settings.default_model_id, tested },
   );
   await alert(env, "The AI Gateway connection was changed on the admin site.");
   return {

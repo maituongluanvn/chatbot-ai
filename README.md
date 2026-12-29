@@ -84,17 +84,19 @@ Viewer. The site shows their password once, so copy it then. What each role can 
 
 ### Connecting an AI Gateway
 
-On the admin site, open Connection. "This Cloudflare account" needs only a gateway ID and works on the deployed site.
-"API token" works everywhere, with the gateway URL
-(`https://gateway.ai.cloudflare.com/v1/ACCOUNT_ID/GATEWAY_ID`) and a token that has one permission, Workers AI Read.
-The page tests the values with the default model and saves them only when it answers. A saved connection wins over the
-`AI_*` values of the deployment, from the next message on.
+On the admin site, open Connection. "This Cloudflare account" needs a gateway ID and a model ID, and works on the
+deployed site. "API token" works everywhere, with an account ID, a gateway ID, a model ID and a token that has one
+permission, Workers AI Read. The page tests that model through the gateway. When it answers, the page saves the values
+and makes the model the default; otherwise nothing changes. A model that is not on the Models page yet is added with the
+context size and prices of Cloudflare's list. A model of another company, such as `openai/gpt-6.2-sol`, needs AI Gateway
+credits in that account, or the company's own key stored on the gateway (Provider Keys). With an API
+token, the site calls `openai/...` models at `https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1/responses`.
+A saved connection wins over the `AI_*` values of the deployment, from the next message on.
 
 The token is stored encrypted in D1. The key is made from `BETTER_AUTH_SECRET`, so there is nothing more to set up.
 
-To try the page without an account, enter
-`https://gateway.ai.cloudflare.com/v1/00000000000000000000000000000000/test` and any token of 20 characters or more on a
-local site. It reaches the mock model.
+To try the page without an account, enter the account ID `00000000000000000000000000000000`, any gateway ID and any token
+of 20 characters or more on a local site. It reaches the mock model.
 
 ### Alerts and limits
 

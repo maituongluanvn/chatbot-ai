@@ -6,6 +6,8 @@ import type {
 } from "@ai-sdk/provider";
 import { CloudflareAIError, createAI } from "agents/models/ai-sdk";
 import { APICallError, RetryError } from "ai";
+import { z } from "zod";
+import { chainModels, createOpenAiModel, isOpenAi } from "./openai-model";
 import type { Env } from "./types";
 
 type ModelEnv = Pick<
@@ -114,10 +116,25 @@ export const describeError = (error: unknown): string => {
   return [error.name, status, code && `code ${code}`].filter(Boolean).join(" ");
 };
 
+const ErrorBodySchema = z.object({
+  errors: z.array(z.object({ code: z.number() })).min(1),
+});
+
+/** The code in an answer of Cloudflare's API to a package that does not know its format. */
+function codeInBody(body: string | undefined): number | undefined {
+  try {
+    return ErrorBodySchema.safeParse(JSON.parse(body ?? "")).data?.errors[0].code;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Cloudflare's own error code. The AI binding and the REST API name the field differently. */
 export const codeOf = (error: unknown): number | undefined => {
   if (RetryError.isInstance(error)) return codeOf(error.lastError);
-  if (!(error instanceof CloudflareAIError)) return undefined;
+  if (!(error instanceof CloudflareAIError)) {
+    return APICallError.isInstance(error) ? codeInBody(error.responseBody) : undefined;
+  }
   const data = error.data as { internalCode?: unknown; code?: unknown } | undefined;
   const code = data?.internalCode ?? data?.code;
   return typeof code === "number" ? code : undefined;
@@ -133,7 +150,7 @@ export const statusOf = (error: unknown): number | undefined => {
 export const explainFailure = (error: unknown): string => {
   const status = statusOf(error);
   if (status === 429) return "The model is busy. Please try again in a few minutes.";
-  if (status !== undefined && (status >= 500 || [401, 403, 404, 410].includes(status))) {
+  if (status !== undefined && (status >= 500 || [401, 402, 403, 404, 410, 451].includes(status))) {
     return "This model is not available now. Choose another model, or try again later.";
   }
   return "The model could not answer. Please try again.";
@@ -174,6 +191,14 @@ export function getModel(
       }),
       ...(legs?.length && { fallback: legs }),
     });
+  if (
+    connection.kind === "token" &&
+    [model, ...fallbacks].some(({ providerModelId }) => isOpenAi(providerModelId))
+  ) {
+    const createAny = (choice: ModelChoice) =>
+      isOpenAi(choice.providerModelId) ? createOpenAiModel(connection, choice) : create(choice);
+    return chainModels([createAny(model), ...fallbacks.map(createAny)]);
+  }
   // A model object, unlike an ID, keeps its own reasoning effort as a fallback.
   return create(
     model,

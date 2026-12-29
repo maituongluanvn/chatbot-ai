@@ -111,10 +111,24 @@ const modelFields = {
   outputPrice: price,
 };
 
+/**
+ * "@cf/author/name" runs on Workers AI. "author/name" is a model of another company, which AI
+ * Gateway calls. A dynamic route is refused: its model, and so its price, can change unseen.
+ */
+const providerModelId = z
+  .string()
+  .regex(/^(?!dynamic\/)(@cf\/)?[a-z0-9][a-z0-9._-]*\/[a-z0-9._-]+$/);
+
+export const isWorkersAi = (id: string) => id.startsWith("@cf/");
+
+/** Below the context size, and below what the model can do when Cloudflare states it. */
+export const suggestOutputLimit = (contextTokens: number | null, stated?: number | null) =>
+  Math.min(8192, stated || 8192, contextTokens ? Math.floor(contextTokens / 2) : 8192);
+
 /** A new model starts disabled and untested. */
 export const CreateModelSchema = z
   .object({
-    providerModelId: z.string().regex(/^@cf\/[a-z0-9._-]+\/[a-z0-9._-]+$/),
+    providerModelId,
     ...modelFields,
   })
   .strict();
@@ -162,38 +176,21 @@ export const ConnectionFieldsSchema = z.object({
   token: z.string().regex(/^[A-Za-z0-9_-]{20,200}$/),
 });
 
-/** The admin password is asked again, because a connection receives every prompt. */
+/**
+ * The model is tested through the new connection and becomes the default. The admin password is
+ * asked again, because a connection receives every prompt.
+ */
 export const SaveConnectionSchema = z.discriminatedUnion("mode", [
   ConnectionFieldsSchema.pick({ gatewayId: true })
-    .extend({ mode: z.literal("binding"), password: confirmation })
+    .extend({ mode: z.literal("binding"), providerModelId, password: confirmation })
     .strict(),
   // Without a token, the saved one is kept.
   ConnectionFieldsSchema.partial({ token: true })
-    .extend({ mode: z.literal("token"), password: confirmation })
+    .extend({ mode: z.literal("token"), providerModelId, password: confirmation })
     .strict(),
 ]);
 
 export type SaveConnection = z.infer<typeof SaveConnectionSchema>;
-
-const GATEWAY_URL_START = "https://gateway.ai.cloudflare.com/v1/";
-
-export const gatewayUrl = (accountId: string, gatewayId: string) =>
-  `${GATEWAY_URL_START}${accountId}/${gatewayId}`;
-
-/**
- * The two IDs in the address of a Cloudflare AI Gateway, with or without the provider path after
- * them. Null for any other address. Only the IDs are kept: the server never calls a given address.
- */
-export function parseGatewayUrl(text: string) {
-  const address = text.trim();
-  if (!address.startsWith(GATEWAY_URL_START)) return null;
-  const [account = "", gatewayId = ""] = address.slice(GATEWAY_URL_START.length).split(/[/?#]/);
-  const parsed = ConnectionFieldsSchema.pick({ accountId: true, gatewayId: true }).safeParse({
-    accountId: account.toLowerCase(),
-    gatewayId,
-  });
-  return parsed.success ? parsed.data : null;
-}
 
 export const AdminConnectionSchema = z.object({
   /** Where the values come from: this site, or the deployment. The mock is local only. */
@@ -216,7 +213,7 @@ export type AdminConnection = z.infer<typeof AdminConnectionSchema>;
 
 export const SavedConnectionSchema = z.object({
   connection: AdminConnectionSchema,
-  /** The default model first, then its fallback. A failure is null when the model answered. */
+  /** The new default model first, then its fallback. A failure is null when the model answered. */
   tests: z.array(z.object({ label: z.string(), failure: z.string().nullable() })),
 });
 

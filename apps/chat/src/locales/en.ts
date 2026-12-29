@@ -388,7 +388,7 @@ export const en = {
     language: "The language you choose is kept in your browser.",
     receivers: "Who receives it",
     receiversText:
-      "Everything runs on Cloudflare. To answer you, your messages and files go to an AI model on Cloudflare Workers AI. The site tells Cloudflare's AI Gateway not to log them. Google or GitHub learn that you signed in here, and Cloudflare Turnstile checks on the sign-in page that you are not a robot.",
+      "The site runs on Cloudflare. To answer you, your messages and files go through Cloudflare's AI Gateway to an AI model, which Cloudflare or another company runs, such as OpenAI, Anthropic or Google. That company handles them under its own terms. The site tells the AI Gateway not to log them. Google or GitHub learn that you signed in here, and Cloudflare Turnstile checks on the sign-in page that you are not a robot.",
     readers: "Who can read your chats",
     readersText:
       "Other users cannot. The admin pages show your name, email address and usage, but not your chats. The operator has technical access to the storage. The logs hold no message text.",

@@ -244,7 +244,29 @@ test("leaving the settings with unsaved changes asks first", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Audit", level: 1 })).toBeVisible();
 });
 
-test("a new connection and default answer the next message of an open chat", async ({
+test("the connection form of a deployed site shows every field at first", async ({ page }) => {
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.route("**/api/admin/connection", async (route) => {
+    const response = await route.fetch();
+    const deployed = { source: "environment", mode: "binding", gatewayId: "own", hasBinding: true };
+    await route.fulfill({ response, json: { ...(await response.json()), ...deployed } });
+  });
+  await openPage(page, "Connection");
+  // From the start of the label, because the text of the two choices names these fields too.
+  const gatewayId = page.getByLabel(/^Gateway ID/);
+  await expect(gatewayId).toHaveValue("");
+  await expect(page.getByLabel(/^Account ID/)).toBeEditable();
+  await expect(page.locator("input[type=password]")).toHaveCount(2);
+  await expect(page.getByLabel(/^Model ID/)).toBeEditable();
+
+  await page.getByRole("radio", { name: "This Cloudflare account" }).check();
+  await expect(page.getByLabel(/^Account ID/)).toBeHidden();
+  await expect(page.locator("input[type=password]")).toHaveCount(1);
+  await expect(gatewayId).toBeEditable();
+});
+
+test("a connection and its model, saved in one form, answer the next message of an open chat", async ({
   page,
   context,
 }) => {
@@ -259,28 +281,30 @@ test("a new connection and default answer the next message of an open chat", asy
   await openPage(admin, "Connection");
   const save = admin.getByRole("button", { name: "Test and save" });
   // Account ID 32 zeros reaches the mock, on a local Worker only.
-  await admin
-    .getByLabel("Gateway URL")
-    .fill(`https://gateway.ai.cloudflare.com/v1/${"0".repeat(32)}/e2e`);
+  await admin.getByLabel("Account ID").fill("0".repeat(32));
+  await admin.getByLabel("Gateway ID").fill("e2e");
+  const modelId = admin.getByLabel("Model ID");
+  await expect(modelId).toHaveValue("@cf/openai/gpt-oss-120b");
+  await modelId.fill("openai/gpt-6.2-sol");
   await admin.getByLabel("API token", { exact: false }).last().fill("token-of-the-browser-test");
   await admin.getByLabel("Admin password").fill("wrong");
   await save.click();
   await expect(admin.getByRole("alert")).toHaveText("The admin password is wrong.");
   await admin.getByLabel("Admin password").fill("adminadmin");
   await save.click();
-  await expect(admin.getByText("GPT-OSS 120B: answered")).toBeVisible();
+  await expect(admin.getByText("GPT-6.2 Sol: answered")).toBeVisible();
   await expect(admin.getByText("Ends in test", { exact: true })).toBeVisible();
 
-  await openPage(admin, "Overview");
-  await admin.getByRole("combobox", { name: "Model" }).selectOption("gemma-4-26b-a4b-it");
-  await admin.getByRole("button", { name: "Set as default" }).click();
-  await expect(admin.getByText(/^Gemma 4 26B is the default now/)).toBeVisible();
   await ask(page, "after");
   await expect
     .poll(() => answeredBy(page))
-    .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
+    .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:openai/gpt-6.2-sol"]);
 
   await setDefault(admin, "gpt-oss-120b");
+  const deleted = await admin.request.delete(`${adminUrl}/api/admin/models/openai-gpt-6.2-sol`, {
+    headers: { Origin: adminUrl },
+  });
+  expect(deleted.ok()).toBe(true);
   await openPage(admin, "Connection");
   await admin.getByRole("button", { name: "Remove" }).click();
   const dialog = admin.getByRole("dialog", { name: "Remove the connection?" });

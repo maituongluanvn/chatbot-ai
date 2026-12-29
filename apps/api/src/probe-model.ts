@@ -1,6 +1,12 @@
 import { streamText } from "ai";
-import { codeOf, describeError, getModel, type ModelConnection, statusOf } from "./models";
-import type { ModelRow } from "./resolve-model";
+import {
+  codeOf,
+  describeError,
+  getModel,
+  type ModelChoice,
+  type ModelConnection,
+  statusOf,
+} from "./models";
 
 const TIMEOUT_MS = 30_000;
 // Enough for a model that reasons before it answers.
@@ -20,7 +26,7 @@ export interface Probe {
 /** Asks the model itself for a short answer, with no fallback that could hide a failure. */
 export async function probeModel(
   connection: ModelConnection,
-  model: ModelRow,
+  model: ModelChoice & { maxOutputTokens: number },
   createModel: typeof getModel = getModel,
 ): Promise<Probe> {
   const startedAt = Date.now();

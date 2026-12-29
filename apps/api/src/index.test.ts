@@ -1,7 +1,7 @@
 import { schema } from "@chatbot-ai/db/schema";
 import { streamText } from "ai";
 import { drizzle } from "drizzle-orm/d1";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createAuth, getAppOrigin } from "./auth";
 import worker from "./index";
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
@@ -182,6 +182,34 @@ describe("getModel with the values of the deployment", () => {
   it("uses the AI Gateway REST API locally with all credentials", () => {
     const model = create({ ENVIRONMENT: "local", ...credentials }, glm);
     expect(model.modelId).toBe(glm.providerModelId);
+  });
+
+  it("sends a model of another company to the same gateway, which must not log it", async () => {
+    const fetched = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => {
+      const chunk = {
+        choices: [{ index: 0, delta: { role: "assistant", content: "Hi" }, finish_reason: "stop" }],
+      };
+      return new Response(`data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`, {
+        headers: { "Content-Type": "text/event-stream" },
+      });
+    });
+    vi.stubGlobal("fetch", fetched);
+    try {
+      const claude = { providerModelId: "anthropic/claude-opus-5.6", reasoningEffort: null };
+      const model = create({ ENVIRONMENT: "local", ...credentials }, claude);
+      expect(await streamText({ model, prompt: "Hello", maxRetries: 0 }).text).toBe("Hi");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    const request = new Request(...(fetched.mock.calls[0] as [string, RequestInit]));
+    expect(request.url).toMatch(
+      /^https:\/\/api\.cloudflare\.com\/client\/v4\/accounts\/account\/ai\/v1\/chat\/completions$/,
+    );
+    expect(request.headers.get("Authorization")).toBe("Bearer token");
+    expect(request.headers.get("cf-aig-gateway-id")).toBe("gateway");
+    expect(request.headers.get("cf-aig-collect-log")).toBe("false");
+    expect(request.headers.get("cf-aig-skip-cache")).toBe("true");
+    expect(await request.text()).toContain("anthropic/claude-opus-5.6");
   });
 
   it("names the credentials that are missing", () => {

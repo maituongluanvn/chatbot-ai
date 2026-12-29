@@ -1,11 +1,12 @@
 import { adminAudit, user } from "@chatbot-ai/db/schema";
-import type {
-  AdminModel,
-  AdminSettings,
-  AuditPage,
-  CreateModel,
-  UpdateModel,
-  UpdateSettings,
+import {
+  type AdminModel,
+  type AdminSettings,
+  type AuditPage,
+  type CreateModel,
+  isWorkersAi,
+  type UpdateModel,
+  type UpdateSettings,
 } from "@chatbot-ai/shared/admin";
 import { desc, eq, lt } from "drizzle-orm";
 import { signUpProblem } from "./auth";
@@ -38,6 +39,12 @@ export class AdminRuleError extends Error {
 const notFound = () => new AdminRuleError("This model does not exist.", 404);
 export const changedMeanwhile = () =>
   new AdminRuleError("Someone else changed this at the same time. Reload and try again.");
+
+/** The author stays in the ID of another company's model: Workers AI may have the same name. */
+export const modelIdOf = (providerModelId: string): string =>
+  isWorkersAi(providerModelId)
+    ? (providerModelId.split("/").at(-1) as string)
+    : providerModelId.replace("/", "-");
 
 const toAdminModel = (row: ModelRow, defaultModelId?: string): AdminModel => ({
   ...row,
@@ -110,7 +117,7 @@ export async function addModel(
   input: CreateModel,
 ): Promise<AdminModel> {
   checkLimits(input);
-  const id = input.providerModelId.split("/").at(-1) as string;
+  const id = modelIdOf(input.providerModelId);
   const write = env.DB.prepare(
     `INSERT INTO models (id, provider_model_id, label, description, supports_tools,
        supports_images, context_tokens, max_output_tokens, reasoning_effort, input_price,
