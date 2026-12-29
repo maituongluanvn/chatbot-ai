@@ -18,6 +18,18 @@ test.describe("Chat and Admin apps", () => {
     await expect(page.getByRole("heading", { name: "Sign in to admin" })).toBeVisible();
   });
 
+  test("both apps have a tab icon and a home screen icon", async ({ page, request }) => {
+    for (const url of ["/", adminUrl]) {
+      await page.goto(url);
+      for (const rel of ["icon", "apple-touch-icon"]) {
+        const href = await page.locator(`link[rel="${rel}"]`).getAttribute("href");
+        // A missing file is not a 404: the server answers with the page itself.
+        const icon = await request.get(new URL(href ?? "", page.url()).href);
+        expect(icon.headers()["content-type"]).toMatch(/^image\//);
+      }
+    }
+  });
+
   test("admin paths on the public hostname return 404", async ({ request }) => {
     for (const path of ["/api/admin/models", "/api/admin/settings", "/api/auth/admin/list-users"]) {
       expect((await request.get(path)).status()).toBe(404);
