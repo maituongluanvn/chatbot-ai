@@ -28,6 +28,9 @@ unless forgetting it would break something in many kinds of task.
   has no CPU time for a slow one). People never choose one.
 - 2026-12-28: The admin site takes the AI Gateway token (#26), encrypted with AES-GCM. The token goes in and never comes
   out: only its last 4 characters. Changing or removing the connection asks for the admin password again and alerts.
+- 2026-12-29: The Connection form also takes the model (#79). It is tested instead of the old default, which the new
+  account may not have, and connection, model and default are saved in one batch. A new model needs the context size and
+  prices of Cloudflare's list, never a guess, because the daily cost limit counts with them.
 - 2026-12-28: Account ID 32 zeros reaches the mock on a local Worker only, so browser tests can connect without a model.
 - 2026-12-27: The admin site has a login page instead of Access: `admin` / `adminadmin` locally, only a strong
   password when deployed. The chat site keeps Access.

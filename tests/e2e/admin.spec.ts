@@ -244,7 +244,7 @@ test("leaving the settings with unsaved changes asks first", async ({ page }) =>
   await expect(page.getByRole("heading", { name: "Audit", level: 1 })).toBeVisible();
 });
 
-test("a new connection and default answer the next message of an open chat", async ({
+test("a connection and its model, saved in one form, answer the next message of an open chat", async ({
   page,
   context,
 }) => {
@@ -259,22 +259,20 @@ test("a new connection and default answer the next message of an open chat", asy
   await openPage(admin, "Connection");
   const save = admin.getByRole("button", { name: "Test and save" });
   // Account ID 32 zeros reaches the mock, on a local Worker only.
-  await admin
-    .getByLabel("Gateway URL")
-    .fill(`https://gateway.ai.cloudflare.com/v1/${"0".repeat(32)}/e2e`);
+  await admin.getByLabel("Account ID").fill("0".repeat(32));
+  await admin.getByLabel("Gateway ID").fill("e2e");
+  const modelId = admin.getByLabel("Model ID");
+  await expect(modelId).toHaveValue("@cf/openai/gpt-oss-120b");
+  await modelId.fill("@cf/google/gemma-4-26b-a4b-it");
   await admin.getByLabel("API token", { exact: false }).last().fill("token-of-the-browser-test");
   await admin.getByLabel("Admin password").fill("wrong");
   await save.click();
   await expect(admin.getByRole("alert")).toHaveText("The admin password is wrong.");
   await admin.getByLabel("Admin password").fill("adminadmin");
   await save.click();
-  await expect(admin.getByText("GPT-OSS 120B: answered")).toBeVisible();
+  await expect(admin.getByText("Gemma 4 26B: answered")).toBeVisible();
   await expect(admin.getByText("Ends in test", { exact: true })).toBeVisible();
 
-  await openPage(admin, "Overview");
-  await admin.getByRole("combobox", { name: "Model" }).selectOption("gemma-4-26b-a4b-it");
-  await admin.getByRole("button", { name: "Set as default" }).click();
-  await expect(admin.getByText(/^Gemma 4 26B is the default now/)).toBeVisible();
   await ask(page, "after");
   await expect
     .poll(() => answeredBy(page))

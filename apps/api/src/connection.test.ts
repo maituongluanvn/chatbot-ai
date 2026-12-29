@@ -34,7 +34,15 @@ const db = drizzle(env.DB, { schema });
 const ACCOUNT = "a".repeat(32);
 const TOKEN = "secret-token-of-the-owner-1234";
 const password = LOCAL_ADMIN_PASSWORD;
-const input = { mode: "token", accountId: ACCOUNT, gatewayId: "chat", token: TOKEN, password };
+const GPT = "@cf/openai/gpt-oss-120b";
+const input = {
+  mode: "token",
+  accountId: ACCOUNT,
+  gatewayId: "chat",
+  token: TOKEN,
+  providerModelId: GPT,
+  password,
+};
 const tokenInput = input as SaveConnection & { mode: "token" };
 
 const alert = vi.fn(async (_env: unknown, _text: string) => true);
@@ -53,10 +61,15 @@ const refuses = () =>
     },
   });
 
+const noList = (async () => {
+  throw new Error("Cloudflare's list was not expected to be read");
+}) as unknown as typeof fetch;
+
 const save = (
   change: Partial<SaveConnection> = {},
   createModel: typeof getModel = answers,
   workerEnv: Env = env,
+  fetcher: typeof fetch = noList,
 ) =>
   saveConnection(
     db,
@@ -65,6 +78,7 @@ const save = (
     { ...tokenInput, ...change } as SaveConnection,
     createModel,
     alert,
+    fetcher,
   );
 
 const row = () =>
@@ -86,6 +100,7 @@ const deployed: Env = {
 beforeEach(async () => {
   vi.clearAllMocks();
   await resetModels();
+  await env.DB.prepare("DELETE FROM models WHERE provider_model_id LIKE '@cf/example/%'").run();
 });
 
 describe("the saved connection", () => {
@@ -216,6 +231,140 @@ describe("the saved connection", () => {
   });
 });
 
+describe("the model of the form", () => {
+  const NEW = "@cf/example/new";
+  const listed = (properties: Record<string, unknown>, name = NEW) =>
+    vi.fn(async (_url: unknown, _init?: RequestInit) =>
+      Response.json({
+        result: [
+          {
+            name,
+            description: "About it",
+            properties: Object.entries(properties).map(([property_id, value]) => ({
+              property_id,
+              value,
+            })),
+          },
+        ],
+      }),
+    );
+  const complete = {
+    context_window: "64000",
+    price: [
+      { unit: "per M input tokens", price: 0.1 },
+      { unit: "per M output tokens", price: 0.4 },
+    ],
+  };
+  const saveNew = (
+    fetcher: ReturnType<typeof listed>,
+    createModel: typeof getModel = answers,
+    providerModelId = NEW,
+  ) => save({ providerModelId }, createModel, env, fetcher as unknown as typeof fetch);
+  const defaultId = async () => (await loadModels(db)).settings.default_model_id;
+  const find = async (id: string) => (await loadModels(db)).rows.find((model) => model.id === id);
+  const actions = async () =>
+    (await (await callAdmin("/audit")).json<AuditPage>()).entries.map(({ action }) => action);
+
+  it("is tested instead of the old default, then enabled and made the default", async () => {
+    // The old default does not answer in this account.
+    const { tests } = await save({ providerModelId: "@cf/zai-org/glm-5.3" }, (_c, model) =>
+      model.providerModelId === GPT ? refuses() : getMockModel("x"),
+    );
+    expect(tests).toEqual([{ label: "GLM 5.3", failure: null }]);
+    expect(await defaultId()).toBe("glm-5.3");
+    expect(await find("glm-5.3")).toMatchObject({ enabled: true, health: "ok" });
+    expect((await actions()).sort()).toEqual(["connection.save", "model.enable", "setting.edit"]);
+  });
+
+  it("changes nothing when it does not answer", async () => {
+    const before = [await row(), await loadModels(db)];
+    await expect(save({ providerModelId: "@cf/zai-org/glm-5.3" }, refuses)).rejects.toThrow(
+      /Nothing was saved\. GLM 5\.3: Check the token/,
+    );
+    await expect(saveNew(listed(complete), refuses)).rejects.toThrow(/Check the token/);
+    expect([await row(), await loadModels(db)]).toEqual(before);
+    expect(await actions()).toEqual([]);
+  });
+
+  it("is added with the values of Cloudflare's list, read with the new token", async () => {
+    const fetcher = listed(complete);
+    await saveNew(fetcher);
+    expect(await find("new")).toMatchObject({
+      providerModelId: NEW,
+      label: "new",
+      contextTokens: 64000,
+      maxOutputTokens: 8192,
+      inputPrice: 0.1,
+      outputPrice: 0.4,
+      enabled: true,
+      health: "ok",
+    });
+    expect(await defaultId()).toBe("new");
+    expect((await actions()).sort()).toEqual(["connection.save", "model.add", "setting.edit"]);
+    const [url, init] = fetcher.mock.calls[0];
+    expect(String(url)).toContain(`/accounts/${ACCOUNT}/`);
+    expect(new Headers(init?.headers).get("Authorization")).toBe(`Bearer ${TOKEN}`);
+  });
+
+  it("is not added without a context size, prices or a place in the list", async () => {
+    const { context_window, price } = complete;
+    for (const fetcher of [
+      listed({ price }),
+      listed({ context_window }),
+      listed({ context_window, price: price.slice(0, 1) }),
+      listed(complete, "@cf/example/other"),
+    ]) {
+      await expect(saveNew(fetcher)).rejects.toThrow(/Nothing was saved.*Models page/);
+    }
+    const down = vi.fn(async () => new Response(TOKEN, { status: 500 }));
+    await expect(saveNew(down)).rejects.toThrow(/Nothing was saved.*Models page/);
+    expect(await row()).toMatchObject({ mode: "environment" });
+    expect(await find("new")).toBeUndefined();
+  });
+
+  it("does not replace another author's model of the same name", async () => {
+    const other = "@cf/example/gpt-oss-120b";
+    await expect(saveNew(listed(complete, other), answers, other)).rejects.toThrow(
+      /Nothing was saved.*same name/,
+    );
+    expect((await find("gpt-oss-120b"))?.providerModelId).toBe(GPT);
+    expect(await row()).toMatchObject({ mode: "environment" });
+  });
+
+  it("saves nothing at all when the model changed during its test", async () => {
+    const during =
+      (sql: string): typeof getModel =>
+      () =>
+        new MockLanguageModelV4({
+          doStream: async (options) => {
+            await env.DB.prepare(sql).run();
+            return getMockModel("x").doStream(options);
+          },
+        });
+    await expect(
+      save(
+        { providerModelId: "@cf/zai-org/glm-5.3" },
+        during("UPDATE models SET reasoning_effort = 'high' WHERE id = 'glm-5.3'"),
+      ),
+    ).rejects.toThrow("Someone else changed this");
+    await env.DB.prepare("UPDATE models SET reasoning_effort = 'low' WHERE id = 'glm-5.3'").run();
+    await expect(
+      saveNew(
+        listed(complete),
+        during(
+          `INSERT INTO models (id, provider_model_id, label, context_tokens, max_output_tokens,
+             input_price, output_price) VALUES ('new', '${NEW}', 'Theirs', 1000, 500, 1, 1)`,
+        ),
+      ),
+    ).rejects.toThrow("Someone else changed this");
+    expect((await find("new"))?.label).toBe("Theirs");
+    expect(await defaultId()).toBe("gpt-oss-120b");
+    expect(await healthOf("gpt-oss-120b")).toBe("ok");
+    expect(await row()).toMatchObject({ mode: "environment" });
+    expect(await actions()).toEqual([]);
+  });
+});
+
 describe("a token that cannot be read", () => {
   const withValues: Env = {
     ...env,
@@ -280,7 +429,12 @@ describe("a deployed Worker", () => {
 
   it("can use another gateway of its own account, without a secret", async () => {
     const without = { ...deployed, BETTER_AUTH_SECRET: undefined };
-    const binding = { mode: "binding", gatewayId: "second", password } as const;
+    const binding = {
+      mode: "binding",
+      gatewayId: "second",
+      providerModelId: GPT,
+      password,
+    } as const;
     await saveConnection(db, without, ADMIN_USERNAME, binding, answers, alert);
     expect((await loadConnection(without)).connection).toMatchObject({
       kind: "binding",
@@ -419,6 +573,9 @@ describe("the connection routes", () => {
       { token: `${TOKEN}\n` },
       { url: "https://example.com" },
       { mode: "environment" },
+      { providerModelId: undefined },
+      { providerModelId: "gpt-oss-120b" },
+      { providerModelId: "@cf/openai/../x" },
     ]) {
       expect((await call("PUT", { ...mock, ...change })).status, JSON.stringify(change)).toBe(400);
     }

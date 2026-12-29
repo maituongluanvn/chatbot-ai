@@ -80,6 +80,24 @@ async function fetchItems(connection: ModelConnection, fetcher: typeof fetch): P
   return z.object({ result: z.array(z.unknown()) }).parse(await response.json()).result;
 }
 
+const parseItems = (items: unknown[]): Item[] => {
+  const today = new Date().toISOString().slice(0, 10);
+  return items
+    .flatMap((item) => ItemSchema.safeParse(item).data ?? [])
+    .filter((item) => !isRetired(item, today));
+};
+
+/** What Cloudflare says about one model. Undefined when it is retired or not in the list. */
+export async function findInCatalog(
+  connection: ModelConnection,
+  providerModelId: string,
+  fetcher: typeof fetch,
+): Promise<CatalogModel | undefined> {
+  const items = parseItems(await fetchItems(connection, fetcher));
+  const item = items.find(({ name }) => name === providerModelId);
+  return item && toCatalogModel(item);
+}
+
 /** The text models of Workers AI that are not in our list yet. */
 export async function listCatalog(
   db: Db,
@@ -91,10 +109,8 @@ export async function listCatalog(
     throw new AdminRuleError(NO_LIST);
   });
   const known = new Set((await loadModels(db)).rows.map((row) => row.providerModelId));
-  const today = new Date().toISOString().slice(0, 10);
-  return items
-    .flatMap((item) => ItemSchema.safeParse(item).data ?? [])
-    .filter((item) => !known.has(item.name) && !isRetired(item, today))
+  return parseItems(items)
+    .filter((item) => !known.has(item.name))
     .map(toCatalogModel)
     .sort((a, b) => a.label.localeCompare(b.label));
 }

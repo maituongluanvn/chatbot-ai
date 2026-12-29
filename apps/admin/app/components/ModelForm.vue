@@ -5,6 +5,7 @@ import {
   type CreateModel,
   CreateModelSchema,
   REASONING_EFFORTS,
+  suggestOutputLimit,
 } from "@chatbot-ai/shared/admin";
 import { Button, Field, Input, Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, reactive, ref } from "vue";
@@ -63,8 +64,7 @@ const choose = (id: string) => {
     label: found.label,
     description: found.description,
     contextTokens: String(context ?? ""),
-    // Cloudflare's list has no output limit.
-    maxOutputTokens: String(context ? Math.min(8192, Math.floor(context / 2)) : 8192),
+    maxOutputTokens: String(suggestOutputLimit(context)),
     inputPrice: String(found.inputPrice ?? ""),
     outputPrice: String(found.outputPrice ?? ""),
     supportsTools: found.supportsTools,
