@@ -82,6 +82,5 @@ text in R2, and cite by chunk ID.
 We give up hybrid keyword search and reranking until we build them. Step 3 can start with plain vector search
 and add reranking once there is a reason to.
 
-**Needs the owner:** Workers Paid, $5 a month. On the Free plan, Vectorize's 5M stored dimensions is about two
-4 MB documents. If the plan stays Free, AI Search fits the Free plan better (10 GB-month of storage and 100
-instances), at the price of an exception to the AI Gateway rule and a higher price per token.
+**The owner chose Workers Paid** on 2026-12-29, so the Free plan's 5M stored dimensions is not a limit: the Paid
+plan includes 10M dimensions, then $0.05 per 100M, which is about 50 four-MB documents per five cents.

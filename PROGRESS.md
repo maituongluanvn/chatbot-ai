@@ -25,8 +25,8 @@ Passed locally with the mock model, not yet seen on the deployed site:
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
 
 Other:
-- Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
-  Auto (#43 step 2) has nothing to route between yet. The usage page has only added up mock answers.
+- Only gpt-oss-120b answers chats (Gemma is not enabled; Workers Paid now allows DeepSeek and GLM, at 20 requests a
+  minute), so Auto (#43 step 2) has nothing to route between yet. The usage page has only added up mock answers.
 - Production was deployed from a local machine. The GitHub deploy workflow has not been tried.
 - On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
 - "a chat with 200 messages scrolls" fails on a Mac with a p90 frame near 117 ms, on master too. Not checked in CI yet.
@@ -39,7 +39,6 @@ Other:
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
 - GitHub secrets `CLOUDFLARE_API_TOKEN`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`; new Google and GitHub client secrets, since the first ones were pasted into a chat.
-- Workers Paid ($5 a month) for the knowledge base (#38): Vectorize on the Free plan holds about two 4 MB documents.
 
 ## Decisions that are easy to undo by mistake
 
