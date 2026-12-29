@@ -9,6 +9,7 @@ Other settled choices and their reasons are in `docs/decisions.md`.
   `chatbot.mailuan.app`), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, then memory).
   GitHub issues are the scope now.
 - **Next:** #38 step 1 (choose the search), then #34 step 3 (documents, needs #38), then #43 step 2 (Auto).
+  From the owner on 2026-12-29: #70 (theme setting), #71 (files, guests too), #72 (limits per model).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
 ## Open tasks

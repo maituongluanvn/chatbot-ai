@@ -1,8 +1,7 @@
 @import "tailwindcss";
-@import "@fontsource-variable/dm-sans/wght.css";
 @import "@fontsource-variable/montserrat/wght.css";
-@import "@fontsource/be-vietnam-pro/vietnamese-400.css";
-@import "@fontsource/be-vietnam-pro/vietnamese-500.css";
+@import "@fontsource/be-vietnam-pro/400.css";
+@import "@fontsource/be-vietnam-pro/500.css";
 @source "./";
 
 /* Values come from DESIGN.md. Dark mode follows the system setting. */
@@ -54,7 +53,7 @@
 }
 
 @theme inline {
-  --font-sans: "DM Sans Variable", "Be Vietnam Pro", system-ui, sans-serif;
+  --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
   --font-display: "Montserrat Variable", system-ui, sans-serif;
 
   --color-canvas: var(--canvas);
