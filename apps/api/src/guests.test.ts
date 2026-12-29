@@ -233,6 +233,11 @@ describe("the guest's limit", () => {
         .bind(`${id}:r1`)
         .first<{ status: string }>();
       expect(row?.status).toBe("completed");
+      // The first answer also asks a model for a title, after the answer has ended.
+      const chat = await env.DB.prepare("SELECT title FROM conversations WHERE id = ?")
+        .bind(id)
+        .first<{ title: string | null }>();
+      expect(chat?.title).toBe("Mock title");
     });
     createModel.mockClear();
     tab.send("r2", "Again");
