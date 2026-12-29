@@ -59,5 +59,9 @@ Components never contain a hex value.
 - Text contrast at least 4.5:1, control borders and icons at least 3:1. The source's lighter
   greys (#81858c for text) fail this, so they are not used.
 
+# App icon
+- Chat: a white speech bubble on cobalt. Admin: two sliders on near-black, white in dark mode.
+- Each app has favicon.svg and a 180px apple-touch-icon.png in its public folder. A change to one needs both.
+
 # Do not use
 DeepSeek's name, logo, whale, slogans, product images or marketing copy.
