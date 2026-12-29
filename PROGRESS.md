@@ -6,7 +6,7 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), #79 (gateway and model in one form), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, memory). GitHub issues are the scope.
+  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, memory). GitHub issues are the scope.
 - **Next:** #38 step 1 (choose the search), #34 step 3 (documents, needs #38), #43 step 2 (Auto). New from the
   owner: #70 (theme setting), #71 (files, for guests too), #72 (a limit per model).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
@@ -21,6 +21,7 @@ Passed locally with the mock model, not yet seen on the deployed site:
 - Closing sign-ups from the admin site. No restore drill yet: there is no staging.
 - A real gateway, token and model ID (also `openai/...`, which needs credits) on the Connection page (#79): "Workers AI Read" is enough, and `explainProbe` names the right value (codes 2001/7003 are not in a doc).
 - One person of each admin role signs in and sees only their pages.
+- A web search by a real model of OpenAI (#81): the fee in the usage, the sources, and Stop during a search.
 - Titles, edits, reasoning and project memory from a real model: the mock has written all of them.
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
 
@@ -33,7 +34,7 @@ Other:
 
 ## Waiting for the owner
 
-- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #79 who receives chats, the agent and project texts of
+- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #79 and #81 who receives chats, the agent and project texts of
   #37/#34, and the four `agentTemplates`), in both languages.
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.

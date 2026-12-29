@@ -42,9 +42,25 @@ const mockRespond = ({ prompt }: LanguageModelV4CallOptions): string => {
   return `Mock response to: ${text ?? ""}`;
 };
 
+/** One web search, as a model of OpenAI reports it. */
+const mockSearch = (toolName: string): LanguageModelV4StreamPart[] => {
+  const call = { toolCallId: "mock-search", toolName, providerExecuted: true };
+  return [
+    { type: "tool-call", ...call, input: "{}" },
+    { type: "tool-result", ...call, result: { action: { type: "search" } } },
+    {
+      type: "source",
+      sourceType: "url",
+      id: "mock-source",
+      url: "https://example.com/news",
+      title: "Mock news page",
+    },
+  ];
+};
+
 /**
  * Repeats the prompt word by word, so a long prompt gives a long, slow answer. It reasons
- * first when the prompt asks it to "think". Only titles are generated without a stream.
+ * first when the prompt asks it to "think", and searches for "news" when it has a tool. Only titles are generated without a stream.
  */
 export const getMockModel = (providerModelId: string): LanguageModelV4 => ({
   specificationVersion: "v4",
@@ -70,8 +86,10 @@ export const getMockModel = (providerModelId: string): LanguageModelV4 => ({
   async doStream(options) {
     const answer = mockRespond(options);
     const words = answer.match(/\s*\S+\s*$|\s*\S+/g) ?? [];
+    const [tool] = options.tools ?? [];
     const parts: LanguageModelV4StreamPart[] = [
       { type: "stream-start", warnings: [] },
+      ...(tool && /\bnews\b/i.test(answer) ? mockSearch(tool.name) : []),
       ...(/\bthink\b/i.test(answer)
         ? ([
             { type: "reasoning-start", id: "r" },

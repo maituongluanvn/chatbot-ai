@@ -98,6 +98,12 @@ The token is stored encrypted in D1. The key is made from `BETTER_AUTH_SECRET`, 
 To try the page without an account, enter the account ID `00000000000000000000000000000000`, any gateway ID and any token
 of 20 characters or more on a local site. It reaches the mock model.
 
+### Web search
+
+Models of OpenAI that are marked "Uses tools" can search the web when the connection is an API token. "Web searches in one
+answer" on the Settings page is the limit, and 0 turns it off. OpenAI charges 10 dollars for 1,000 searches, plus the
+tokens of the pages. On a local site, the mock of such a model searches when a message contains "news".
+
 ### Alerts and limits
 
 The admin site has the daily limits for messages, tokens and cost, and shows usage by day, model and user. To receive

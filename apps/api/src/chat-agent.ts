@@ -53,6 +53,14 @@ import {
   type Tokens,
   usageLimits,
 } from "./usage";
+import {
+  canSearch,
+  reservedForSearches,
+  searchesFor,
+  searchFee,
+  webSearch,
+  withoutSearches,
+} from "./web-search";
 
 type OnChatMessage = AIChatAgent<Env>["onChatMessage"];
 
@@ -248,7 +256,9 @@ export class ChatAgent extends AIChatAgent<Env> {
         conversationId: this.name,
         modelId: resolved.model.id,
         tokens,
-        costMicros: Math.max(...candidates.map((row) => costOf(row, tokens))),
+        costMicros:
+          Math.max(...candidates.map((row) => costOf(row, tokens))) +
+          reservedForSearches(searchesFor(resolved.model, resolved.settings), resolved.model),
       },
       usageLimits(resolved.settings),
     );
@@ -475,9 +485,11 @@ export class ChatAgent extends AIChatAgent<Env> {
         db,
         this.env.BUCKET,
         this.name,
-        messages,
+        withoutSearches(messages),
         budget.documents,
       );
+      const searches = canSearch(connection) ? searchesFor(model, resolved.settings) : 0;
+      const search = searches > 0 ? webSearch(searches) : undefined;
       const cutFiles = input.cutFiles.length > 0 ? input.cutFiles : undefined;
 
       // The admin's prompt first, then the project's and the agent's instructions.
@@ -485,6 +497,7 @@ export class ChatAgent extends AIChatAgent<Env> {
         systemPrompt,
         setup.instructions,
         input.hasDocuments && FILE_INSTRUCTIONS,
+        search?.instructions,
       ]
         .filter(Boolean)
         .join("\n\n");
@@ -498,6 +511,8 @@ export class ChatAgent extends AIChatAgent<Env> {
         abortSignal: options?.abortSignal,
         // Without a limit, Workers AI cuts an answer off after 256 tokens, reasoning included.
         maxOutputTokens: budget.output,
+        tools: search?.tools,
+        providerOptions: search?.providerOptions,
         // The default logs the whole error, prompt included.
         onError: ({ error }) => {
           turn.error = describeError(error);
@@ -505,6 +520,7 @@ export class ChatAgent extends AIChatAgent<Env> {
       });
 
       return result.toUIMessageStreamResponse<ChatMessage>({
+        sendSources: true,
         messageMetadata: ({ part }): MessageMetadata | undefined => {
           if (part.type === "start") {
             return { modelId: answeredBy, unavailableModel, cutFiles };
@@ -610,7 +626,7 @@ export class ChatAgent extends AIChatAgent<Env> {
         status,
         isFallback: answeredBy !== turn.models[0],
         tokens,
-        costMicros: costOf(answeredBy, tokens),
+        costMicros: costOf(answeredBy, tokens) + searchFee(message.parts as ChatMessage["parts"]),
         latencyMs: latencyMs ?? 0,
         error,
       });

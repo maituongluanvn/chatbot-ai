@@ -1,6 +1,7 @@
-import { streamText } from "ai";
+import { streamText, type ToolSet } from "ai";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { codeOf, describeError, getModel, type ModelChoice, statusOf } from "./models";
+import { webSearch } from "./web-search";
 
 const connection = {
   kind: "token",
@@ -61,7 +62,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const ask = (model: ModelChoice, fallbacks: ModelChoice[] = [], abortSignal?: AbortSignal) => {
+const ask = (
+  model: ModelChoice,
+  fallbacks: ModelChoice[] = [],
+  abortSignal?: AbortSignal,
+  search?: ReturnType<typeof webSearch>,
+) => {
   const errors: unknown[] = [];
   const result = streamText({
     model: getModel(connection, model, fallbacks),
@@ -70,6 +76,8 @@ const ask = (model: ModelChoice, fallbacks: ModelChoice[] = [], abortSignal?: Ab
     maxOutputTokens: 512,
     maxRetries: 0,
     abortSignal,
+    tools: search?.tools as ToolSet | undefined,
+    providerOptions: search?.providerOptions,
     onError: ({ error }) => {
       errors.push(error);
     },
@@ -229,5 +237,83 @@ describe("a fallback next to a model of OpenAI", () => {
     const { result, errors } = ask(sol, [oss]);
     await result.consumeStream();
     expect(statusOf(errors[0])).toBe(429);
+  });
+});
+
+describe("a web search", () => {
+  const search = webSearch(3, new Date("2026-12-29T14:00:00Z"));
+  const searched = () =>
+    events(
+      created,
+      {
+        type: "response.output_item.added",
+        output_index: 0,
+        item: { type: "web_search_call", id: "ws_1", status: "in_progress" },
+      },
+      {
+        type: "response.output_item.done",
+        output_index: 0,
+        item: {
+          type: "web_search_call",
+          id: "ws_1",
+          status: "completed",
+          action: { type: "search", query: "news", queries: ["news"] },
+        },
+      },
+      {
+        type: "response.output_item.added",
+        output_index: 1,
+        item: { type: "message", id: "msg_1" },
+      },
+      { type: "response.output_text.delta", item_id: "msg_1", output_index: 1, delta: "News" },
+      {
+        type: "response.output_text.annotation.added",
+        item_id: "msg_1",
+        output_index: 1,
+        content_index: 0,
+        annotation_index: 0,
+        annotation: {
+          type: "url_citation",
+          start_index: 0,
+          end_index: 4,
+          url: "https://example.com/news",
+          title: "The news",
+        },
+      },
+      {
+        type: "response.output_item.done",
+        output_index: 1,
+        item: { type: "message", id: "msg_1" },
+      },
+      {
+        type: "response.completed",
+        response: { usage: { input_tokens: 9000, output_tokens: 50 } },
+      },
+    );
+
+  it("is offered to the model of OpenAI, with a limit, and gives the cited pages", async () => {
+    fetched.mockImplementation(async () => searched());
+    const { result, errors } = ask(sol, [], undefined, search);
+    expect(await result.text).toBe("News");
+    expect(errors).toEqual([]);
+    expect(await result.sources).toMatchObject([
+      { url: "https://example.com/news", title: "The news" },
+    ]);
+    const body = await fetched.mock.calls[0][0].json<Record<string, unknown>>();
+    expect(body).toMatchObject({
+      tools: [{ type: "web_search_preview" }],
+      max_tool_calls: 3,
+      store: false,
+      reasoning: { effort: "medium" },
+    });
+  });
+
+  it("is not offered to a fallback of another company", async () => {
+    fetched.mockImplementation(async ({ url }) =>
+      url === RESPONSES ? refusal(503, 7005) : chatAnswer("From the fallback"),
+    );
+    expect(await ask(sol, [oss], undefined, search).result.text).toBe("From the fallback");
+    const [, other] = fetched.mock.calls;
+    expect(await other[0].text()).not.toMatch(/web_search|"tools"/);
   });
 });

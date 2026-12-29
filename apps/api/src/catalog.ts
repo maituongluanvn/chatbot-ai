@@ -136,6 +136,7 @@ const MOCK_PUBLIC = {
   description: "A model of another company.",
   task: "Text Generation",
   tags: ["Multimodal"],
+  metadata: { Tools: "Functions, web search" },
   context_length: 1_050_000,
   max_output_tokens: 128_000,
   model_providers: [{ byok_only: false, pricing: { input_tokens: 2, output_tokens: 10 } }],

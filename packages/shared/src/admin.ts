@@ -251,6 +251,8 @@ export const MIN_DAILY_TOKENS = 50_000;
 const dailyMessages = z.number().int().min(0).max(100_000);
 const dailyTokens = z.number().int().min(MIN_DAILY_TOKENS).max(1_000_000_000);
 
+export const MAX_WEB_SEARCHES = 10;
+
 export const AdminSettingsSchema = z.object({
   ...UsageLimitsSchema.shape,
   /** Whether the server has a webhook for alerts. Its address is a secret. */
@@ -263,6 +265,8 @@ export const AdminSettingsSchema = z.object({
   systemPrompt: z.string(),
   maxFileMb: z.number(),
   maxFilesPerMessage: z.number(),
+  /** The most web searches in one answer. 0 turns the search off. */
+  webSearches: z.number(),
 });
 
 export type AdminSettings = z.infer<typeof AdminSettingsSchema>;
@@ -275,6 +279,7 @@ export const UpdateSettingsSchema = z.union([
   // The Worker holds a whole upload in memory, so this cannot be much higher.
   z.object({ maxFileMb: z.number().int().min(1).max(20) }).strict(),
   z.object({ maxFilesPerMessage: z.number().int().min(1).max(MAX_FILES) }).strict(),
+  z.object({ webSearches: z.number().int().min(0).max(MAX_WEB_SEARCHES) }).strict(),
   z.object({ userDailyMessages: dailyMessages }).strict(),
   z.object({ guestMessages: z.number().int().min(0).max(1_000) }).strict(),
   z.object({ userDailyTokens: dailyTokens }).strict(),

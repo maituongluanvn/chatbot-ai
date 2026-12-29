@@ -168,7 +168,7 @@ const submit = async () => {
     </Field>
     <div class="flex flex-wrap gap-x-6 gap-y-2 text-ink">
       <label class="flex items-center gap-2">
-        <input v-model="form.supportsTools" type="checkbox" class="size-4" /> Uses tools
+        <input v-model="form.supportsTools" type="checkbox" class="size-4" /> Uses tools, such as web search
       </label>
       <label class="flex items-center gap-2">
         <input v-model="form.supportsImages" type="checkbox" class="size-4" /> Reads images
