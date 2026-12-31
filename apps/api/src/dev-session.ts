@@ -1,5 +1,5 @@
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret.ts";
-import { DAY_MS } from "./time";
+import { DAY_MS } from "./time.ts";
 
 const SESSION_MS = 7 * DAY_MS;
 
