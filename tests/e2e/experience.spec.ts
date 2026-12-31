@@ -8,7 +8,8 @@ const texts = (page: Page) => page.locator("[data-role] [data-text]");
 const startChat = async (page: Page) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start New Chat" }).click();
-  await expect(page.getByText("Type a message below to start.")).toBeVisible();
+  await expect(page).toHaveURL(/\/c\//);
+  await expect(page.getByRole("heading", { name: "What can I help with?" })).toBeVisible();
 };
 const ask = async (page: Page, text: string) => {
   const count = await texts(page).count();

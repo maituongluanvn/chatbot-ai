@@ -31,7 +31,8 @@ const give = (page: Page, event: "drop" | "paste", name: string) =>
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Start New Chat" }).click();
-  await expect(page.getByText("Type a message below to start.")).toBeVisible();
+  await expect(page).toHaveURL(/\/c\//);
+  await expect(page.getByRole("heading", { name: "What can I help with?" })).toBeVisible();
 });
 
 test("the model gets the text of a file, and the chat shows it after a reload", async ({

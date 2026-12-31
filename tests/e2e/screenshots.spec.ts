@@ -134,7 +134,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         await page.route("**/get-messages", (route) => route.fulfill({ json: [] }));
         await page.goto("/");
         await page.getByRole("button", { name: "Start New Chat" }).click();
-        await expect(page.getByText("Type a message below to start.")).toBeVisible({
+        await expect(page).toHaveURL(/\/c\//);
+        await expect(page.getByRole("heading", { name: "What can I help with?" })).toBeVisible({
           timeout: 15_000,
         });
         await shoot(page, "empty");

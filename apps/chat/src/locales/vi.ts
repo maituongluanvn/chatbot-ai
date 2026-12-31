@@ -305,7 +305,6 @@ export const vi: Messages = {
     dropFiles: "Thả tệp vào đây để đính kèm",
     notFound: "Không tìm thấy cuộc trò chuyện",
     backToStart: "Về trang đầu",
-    hint: "Nhập tin nhắn bên dưới để bắt đầu.",
     offline: "Bạn đang ngoại tuyến. Cuộc trò chuyện sẽ tiếp tục khi có mạng.",
     reconnecting: "Đang kết nối lại...",
     thinking: "Đang suy nghĩ...",

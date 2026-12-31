@@ -109,7 +109,7 @@ const ROUND =
     <p v-if="notice" role="alert" class="mb-2 text-sm text-danger">{{ say(notice) }}</p>
     <AttachmentList :attachments="attachments" @remove="remove" @retry="retry" />
     <div
-      class="glass rounded-composer border border-control p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-focus"
+      class="glass rounded-composer border border-control p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:-outline-offset-1 has-[textarea:focus-visible]:outline-focus"
     >
       <input
         ref="picker"

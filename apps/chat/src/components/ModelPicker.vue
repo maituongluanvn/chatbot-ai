@@ -71,7 +71,7 @@ const pick = async (value: string) => {
     <Select
       :key="attempt"
       :aria-label="t('models.label')"
-      class="max-w-40 md:max-w-56"
+      class="max-w-40 md:max-w-72"
       :model-value="conversation.modelId ?? ''"
       :options="options"
       :disabled="isSaving"
