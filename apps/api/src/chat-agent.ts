@@ -16,7 +16,14 @@ import { drizzle } from "drizzle-orm/d1";
 import { sendAlert } from "./alerts";
 import { readClientFrame, toRequestFrame } from "./client-frames";
 import { loadConnection } from "./connection";
-import { BYTES_PER_TOKEN, IMAGE_TOKENS, MAX_CONTEXT_TOKENS, trimContext } from "./context";
+import {
+  BYTES_PER_TOKEN,
+  byteLength,
+  IMAGE_TOKENS,
+  MAX_CONTEXT_TOKENS,
+  tokensOf,
+  trimContext,
+} from "./context";
 import {
   FILE_INSTRUCTIONS,
   filesOf,
@@ -39,6 +46,7 @@ import {
   resolveModel,
   resolveTitleModel,
 } from "./resolve-model";
+import { DAY_MS } from "./time";
 import { writeTitle } from "./title";
 import type { Env } from "./types";
 import {
@@ -127,9 +135,6 @@ async function setupOf(env: Env, conversationId: string, modelId: string | null)
   };
 }
 
-const tokensOf = (text: string) =>
-  Math.ceil(new TextEncoder().encode(text).length / BYTES_PER_TOKEN);
-
 /** One answer, from the moment its message is accepted. */
 interface Turn {
   startedAt: number;
@@ -144,7 +149,7 @@ interface Turn {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+const bytesOf = (value: unknown) => byteLength(JSON.stringify(value));
 
 /** The most tokens that one turn may use. One request must fit every model that may answer. */
 function budgetOf({ model, fallbacks }: ResolvedModel) {
@@ -283,8 +288,7 @@ export class ChatAgent extends AIChatAgent<Env> {
 
   /** Once a day. */
   private async alertSiteLimit(): Promise<void> {
-    const day = 24 * 60 * 60 * 1000;
-    if (await isWithinRate(this.env, `alert:site-limit:${dayOf(Date.now())}`, 1, day)) {
+    if (await isWithinRate(this.env, `alert:site-limit:${dayOf(Date.now())}`, 1, DAY_MS)) {
       await sendAlert(this.env, "The site has reached its daily cost limit. New messages wait.");
     }
   }

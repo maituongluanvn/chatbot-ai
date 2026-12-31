@@ -1,6 +1,7 @@
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret.ts";
+import { DAY_MS } from "./time";
 
-const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const SESSION_MS = 7 * DAY_MS;
 
 const quote = (value: string) => `'${value.replaceAll("'", "''")}'`;
 

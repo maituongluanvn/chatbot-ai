@@ -1,12 +1,13 @@
 import type { UsageLimits } from "@chatbot-ai/shared/admin";
 import type { ModelRow, SettingValues } from "./resolve-model";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 
 type HasDb = Pick<Env, "DB">;
 
 /** Longer than any answer takes. A turn that crashed stops counting after it. */
 export const RESERVATION_MS = 15 * 60 * 1000;
-const KEEP_EVENTS_MS = 90 * 24 * 60 * 60 * 1000;
+const KEEP_EVENTS_MS = 90 * DAY_MS;
 
 /** What a guest may send before they have to sign in, in total. 0 lets no guest start. */
 export const DEFAULT_GUEST_MESSAGES = 20;

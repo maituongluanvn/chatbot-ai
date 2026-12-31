@@ -1,9 +1,9 @@
 import type { UsageGroup, UsageReport } from "@chatbot-ai/shared/admin";
 import { type Db, loadModels } from "./resolve-model";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 import { dayOf, usageLimits } from "./usage";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const TOP_USERS = 10;
 
 const SUMS = `SUM(u.messages) AS messages, SUM(u.failures) AS failures, SUM(u.tokens) AS tokens,

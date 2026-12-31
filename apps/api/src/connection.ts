@@ -22,10 +22,10 @@ import { isOpenAi } from "./openai-model";
 import { type Probe, probeModel } from "./probe-model";
 import { isWithinRate } from "./rate-limit";
 import { type Db, followFallbacks, loadModels, type ModelRow } from "./resolve-model";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 
 const IV_BYTES = 12;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 const UNREADABLE =
   "The saved AI Gateway token cannot be read. Enter it again on the Connection page.";

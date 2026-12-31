@@ -9,12 +9,13 @@ import { and, eq, exists, inArray, isNull, lt, ne, type SQL } from "drizzle-orm"
 import { detectType } from "./file-type";
 import { PRIVATE_CALL } from "./models";
 import { type Db, fileLimits, loadModels } from "./resolve-model";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 
 type FileRow = typeof files.$inferSelect;
 
 /** Uploads that no message uses are kept this long. */
-const UNSENT_MS = 24 * 60 * 60 * 1000;
+const UNSENT_MS = DAY_MS;
 // A query takes at most 100 parameters, and each file has two objects.
 const BATCH = 90;
 

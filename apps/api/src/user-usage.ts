@@ -1,9 +1,9 @@
 import type { UserUsage } from "@chatbot-ai/shared/schemas";
 import { type Db, loadModels } from "./resolve-model";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 import { dayOf, usageLimits } from "./usage";
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 const DAYS = 30;
 const MONTHS = 12;
 
