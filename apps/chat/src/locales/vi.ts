@@ -398,7 +398,9 @@ export const vi: Messages = {
     title: "Quyền riêng tư",
     stored: "Những gì được lưu",
     fromProvider:
-      "Từ Google hoặc GitHub: tên, địa chỉ email, địa chỉ ảnh đại diện và mã tài khoản của bạn ở đó, cùng mã truy cập đã mã hóa. Mật khẩu của bạn không bao giờ đến trang này.",
+      "Từ Google hoặc GitHub: tên, địa chỉ email, địa chỉ ảnh đại diện và mã tài khoản của bạn ở đó, cùng mã truy cập đã mã hóa. Mật khẩu của bạn ở đó không bao giờ đến trang này.",
+    fromAdmin:
+      "Với tài khoản do người vận hành tạo cho bạn: tên đăng nhập, và mật khẩu do trang này tạo ra, chỉ được lưu dưới dạng mã băm.",
     chats: "Các cuộc trò chuyện, tên của chúng và các tệp bạn đính kèm.",
     usage:
       "Với mỗi câu trả lời: mô hình, thời điểm, số token và chi phí. Dòng ghi từng câu trả lời được giữ 90 ngày, còn tổng theo ngày được giữ lâu hơn.",

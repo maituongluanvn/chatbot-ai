@@ -385,7 +385,9 @@ export const en = {
     title: "Privacy",
     stored: "What is stored",
     fromProvider:
-      "From Google or GitHub: your name, email address, picture address and account number there, with encrypted access tokens. Your password never reaches this site.",
+      "From Google or GitHub: your name, email address, picture address and account number there, with encrypted access tokens. Your password there never reaches this site.",
+    fromAdmin:
+      "For an account that the operator made for you: your username, and a password that this site made and stores only as a hash.",
     chats: "Your chats, their titles and the files you attach.",
     usage:
       "For each answer: the model, the time, the number of tokens and the cost. The row for a single answer is kept for 90 days, and daily sums stay longer.",

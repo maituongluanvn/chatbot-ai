@@ -80,8 +80,8 @@
         "ENVIRONMENT": "production",
         // "true" stops asking for Cloudflare Access. See docs/launch.md before changing it.
         "IS_PUBLIC": "true",
-        // "true" brings back the sign-in buttons of the chat app (#61). Until then everyone is a guest.
-        "SHOWS_SIGN_IN": "false",
+        // "false" hides sign-in in the chat app and makes every visitor a guest (#61).
+        "SHOWS_SIGN_IN": "true",
         "APP_ORIGIN": "https://chatbot.mailuan.app",
         "AI_GATEWAY_ID": "chatbot-ai",
         "TEAM_DOMAIN": "sparkling-dew-a7e4.cloudflareaccess.com",

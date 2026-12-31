@@ -13,6 +13,7 @@ const { t } = useI18n();
       <h2 class="mb-2 font-medium">{{ t("privacy.stored") }}</h2>
       <ul class="list-disc space-y-1 pl-6">
         <li>{{ t("privacy.fromProvider") }}</li>
+        <li>{{ t("privacy.fromAdmin") }}</li>
         <li>{{ t("privacy.chats") }}</li>
         <li>{{ t("privacy.usage") }}</li>
         <li>{{ t("privacy.signIns") }}</li>

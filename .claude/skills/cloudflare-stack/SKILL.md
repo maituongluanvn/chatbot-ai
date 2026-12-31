@@ -64,6 +64,10 @@ something here does not match what you see, then correct this file.
 - That password is a Worker secret, not a hash in D1, because the Workers Free plan allows 10 ms of CPU time for a request
   and a slow hash such as scrypt needs more. Do not move it to D1 on that plan.
   The others are SHA-256 in D1, which is safe only while the server makes them at random. Never let people choose one.
+  The same holds for the chat accounts that an admin makes (#85).
+- Better Auth limits `/sign-in/*` to 10 a minute, so e2e files run back to back can fail with 429. Wait a minute.
+- The running dev stack applies a new D1 migration only at start: `docker compose exec dev pnpm --filter api run
+  db:migrate:local`.
 - A new admin route goes below the session check in `admin-api.ts` with `needs(permission)`, into `ROUTES` in
   `admin-api.test.ts` and into `ACCESS` in `admin-roles.test.ts`.
 
