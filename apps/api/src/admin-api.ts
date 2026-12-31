@@ -9,6 +9,7 @@ import {
   ConfirmSchema,
   CreateModelSchema,
   CreateTeamMemberSchema,
+  CreateUserSchema,
   can,
   SaveConnectionSchema,
   UpdateModelSchema,
@@ -47,7 +48,13 @@ import {
   type SignedInAdmin,
 } from "./admin-session";
 import { getUsageReport, hideUsers } from "./admin-usage";
-import { listUsers, revokeSessions, updateUser } from "./admin-users";
+import {
+  createUser,
+  listUsers,
+  resetUserPassword,
+  revokeSessions,
+  updateUser,
+} from "./admin-users";
 import { sendAlert } from "./alerts";
 import { listCatalog } from "./catalog";
 import { getConnection, removeConnection, saveConnection } from "./connection";
@@ -314,6 +321,16 @@ adminApp.get("/api/admin/users", needs("users.view"), async (c) => {
   if (!query.success) return invalid(c);
   return c.json(await listUsers(c.env, query.data));
 });
+
+adminApp.post("/api/admin/users", needs("users.edit"), async (c) => {
+  const body = CreateUserSchema.safeParse(await readJson(c));
+  if (!body.success) return invalid(c);
+  return c.json(await createUser(c.env, c.var.admin, body.data), 201);
+});
+
+adminApp.post("/api/admin/users/:id/password", needs("users.edit"), async (c) =>
+  c.json(await resetUserPassword(c.env, c.var.admin, c.req.param("id"))),
+);
 
 adminApp.patch("/api/admin/users/:id", needs("users.suspend"), async (c) => {
   const body = UpdateUserSchema.safeParse(await readJson(c));

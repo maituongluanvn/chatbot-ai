@@ -1,13 +1,26 @@
 import { schema } from "@chatbot-ai/db/schema";
-import type { AdminUser, AdminUserPage, UsageReport } from "@chatbot-ai/shared/admin";
+import type {
+  AdminUser,
+  AdminUserPage,
+  AdminUserPassword,
+  UsageReport,
+} from "@chatbot-ai/shared/admin";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { adminApp } from "./admin-api";
 import { updateSettings } from "./admin-models";
 import { createAdminSession, LOCAL_ADMIN_PASSWORD } from "./admin-session";
 import { sendAlert } from "./alerts";
-import { ADMIN_ORIGIN, callAdmin, resetModels } from "./test-admin";
-import { createConversation, env, openTab, request, signIn } from "./test-chat";
+import { ADMIN_ORIGIN, callAdmin, resetModels, signInAs } from "./test-admin";
+import {
+  createConversation,
+  env,
+  fetchWorker,
+  ORIGIN,
+  openTab,
+  request,
+  signIn,
+} from "./test-chat";
 import { dayOf } from "./usage";
 
 const db = drizzle(env.DB, { schema });
@@ -228,5 +241,94 @@ describe("the switch for sign-ups", () => {
     await updateSettings(db, deployed, "admin", { allowsSignUps: false });
     const ready = { ...deployed, TURNSTILE_SITE_KEY: "site", TURNSTILE_SECRET_KEY: "secret" };
     expect((await updateSettings(db, ready, "admin", input)).allowsSignUps).toBe(true);
+  });
+});
+
+const chatSignIn = (username: string, password: string) =>
+  fetchWorker("/api/auth/sign-in/username", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: ORIGIN },
+    body: JSON.stringify({ username, password }),
+  });
+const create = async (username: string) =>
+  (await callAdmin("/users", "POST", { username })).json<AdminUserPassword>();
+const count = async (table: "user" | "account") =>
+  (await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>())?.n;
+const auditText = async () =>
+  JSON.stringify((await env.DB.prepare("SELECT * FROM admin_audit").all()).results);
+
+describe("an account that an admin makes", () => {
+  beforeEach(async () => {
+    await env.DB.batch(
+      ["DELETE FROM admin_accounts", "DELETE FROM admin_audit", "DELETE FROM rate_limit"].map(
+        (sql) => env.DB.prepare(sql),
+      ),
+    );
+  });
+
+  it.each(["owner", "admin"] as const)(
+    "has a password that signs in, made by an %s",
+    async (role) => {
+      const { call } = await signInAs(role);
+      const response = await call("/users", "POST", { username: " Dan.Lee " });
+      expect(response.status).toBe(201);
+      const { user, password } = await response.json<AdminUserPassword>();
+      expect(user).toMatchObject({ username: "dan.lee", name: "dan.lee", role: "user" });
+      expect((await chatSignIn("dan.lee", password)).status).toBe(200);
+      expect(await actions()).toContain("user.create");
+      expect(await auditText()).not.toContain(password);
+    },
+  );
+
+  it("is refused to support and to a visitor", async () => {
+    const support = await signInAs("support");
+    expect((await support.call("/users", "POST", { username: "dan" })).status).toBe(403);
+    expect((await support.call("/users/ann/password", "POST", {})).status).toBe(403);
+    for (const path of ["users", "users/ann/password"]) {
+      const response = await adminApp.request(
+        `${ADMIN_ORIGIN}/api/admin/${path}`,
+        { method: "POST", headers: { Origin: ADMIN_ORIGIN }, body: '{"username":"dan"}' },
+        env,
+      );
+      expect(response.status, path).toBe(401);
+    }
+    expect(await count("user")).toBe(3);
+  });
+
+  it("is made once when the same name is added twice at once", async () => {
+    const responses = await Promise.all(
+      [1, 2].map(() => callAdmin("/users", "POST", { username: "dan" })),
+    );
+    expect(responses.map(({ status }) => status).sort()).toEqual([201, 409]);
+    expect([await count("user"), await count("account")]).toEqual([4, 1]);
+  });
+
+  it("needs a name of 3 to 30 letters, digits, dots or underscores", async () => {
+    for (const username of ["ab", "dan lee", "a".repeat(31), "dan@x.com"]) {
+      expect((await callAdmin("/users", "POST", { username })).status, username).toBe(400);
+    }
+    expect(await count("user")).toBe(3);
+  });
+
+  it("gets a new password that ends the sessions", async () => {
+    const { user, password } = await create("dan");
+    const signedIn = await chatSignIn("dan", password);
+    const Cookie = signedIn.headers.getSetCookie()[0]?.split(";")[0] as string;
+
+    const response = await callAdmin(`/users/${user.id}/password`, "POST", {});
+    expect(response.status).toBe(200);
+    const next = await response.json<AdminUserPassword>();
+    expect((await chatSignIn("dan", password)).status).toBe(401);
+    const old = await fetchWorker("/api/conversations", { headers: { Cookie, Origin: ORIGIN } });
+    expect(old.status).toBe(401);
+    expect((await chatSignIn("dan", next.password)).status).toBe(200);
+    expect(await actions()).toContain("user.password");
+    expect(await auditText()).not.toContain(next.password);
+  });
+
+  it("has no new password for a user who signs in another way", async () => {
+    expect((await callAdmin("/users/ann/password", "POST", {})).status).toBe(404);
+    expect(await count("account")).toBe(0);
+    expect((await find("ann")).sessions).toBe(1);
   });
 });
