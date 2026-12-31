@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import { type AdminUser, MIN_DAILY_TOKENS, type UpdateUser } from "@chatbot-ai/shared/admin";
+import {
+  type AdminUser,
+  type AdminUserPassword,
+  MIN_DAILY_TOKENS,
+  type UpdateUser,
+} from "@chatbot-ai/shared/admin";
 import {
   Button,
   ConfirmDialog,
@@ -10,7 +15,15 @@ import {
   PageHeader,
 } from "@chatbot-ai/ui/components";
 import { onMounted, ref } from "vue";
-import { fetchUsers, messageOf, patchUser, signOutUser } from "../lib/api";
+import PasswordDialog from "../components/PasswordDialog.vue";
+import {
+  createUser,
+  fetchUsers,
+  messageOf,
+  patchUser,
+  resetUserPassword,
+  signOutUser,
+} from "../lib/api";
 import { number, plural } from "../lib/format";
 import { may } from "../lib/session";
 import { say } from "../lib/toast";
@@ -95,6 +108,45 @@ async function saveLimits() {
   });
 }
 
+/** Kept only until its dialog closes. */
+const created = ref<AdminUserPassword | null>(null);
+
+const isAdding = ref(false);
+const username = ref("");
+const addError = ref<string | null>(null);
+const isSaving = ref(false);
+function openAdd() {
+  username.value = "";
+  addError.value = null;
+  isAdding.value = true;
+}
+async function add() {
+  isSaving.value = true;
+  addError.value = null;
+  try {
+    const added = await createUser({ username: username.value.trim().toLowerCase() });
+    isAdding.value = false;
+    created.value = added;
+    users.value = [added.user, ...users.value];
+  } catch (cause) {
+    addError.value = messageOf(cause);
+  } finally {
+    isSaving.value = false;
+  }
+}
+
+const resetting = ref<AdminUser | null>(null);
+async function newPassword() {
+  const user = resetting.value;
+  resetting.value = null;
+  if (!user) return;
+  await run(user.id, async () => {
+    const result = await resetUserPassword(user.id);
+    created.value = result;
+    return result.user;
+  });
+}
+
 const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: AdminUser) => {
   const of = (limit: number | null) => (limit === null ? "" : ` of ${number(limit)}`);
   return `${plural(messagesToday, "message")}${of(dailyMessages)}, ${number(tokensToday)}${of(dailyTokens)} tokens`;
@@ -105,7 +157,9 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
   <PageHeader
     title="Users"
     description="People who chat. The admin role does not open this site: that is on the Team page."
-  />
+  >
+    <Button v-if="may('users.edit')" size="sm" @click="openAdd">Create account</Button>
+  </PageHeader>
   <form role="search" class="mb-4 flex gap-3" @submit.prevent="load()">
     <Input v-model="search" type="search" placeholder="Name or email" aria-label="Search users" />
     <Button type="submit" variant="secondary">Search</Button>
@@ -133,7 +187,9 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
           {{ user.isBanned ? "Banned" : user.role === "admin" ? "Admin" : "User" }}
         </span>
       </div>
-      <p class="text-sm text-ink-muted wrap-anywhere">{{ user.email }}</p>
+      <p class="text-sm text-ink-muted wrap-anywhere">
+        {{ user.username ? "Signs in with a username and password" : user.email }}
+      </p>
       <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
         <div>
           <dt class="text-ink-muted">Today</dt>
@@ -156,6 +212,15 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
           @click="openLimits(user)"
         >
           Limits
+        </Button>
+        <Button
+          v-if="may('users.edit') && user.username"
+          variant="ghost"
+          size="sm"
+          :disabled="busyId !== null"
+          @click="resetting = user"
+        >
+          New password
         </Button>
         <Button
           v-if="maySuspend(user)"
@@ -238,4 +303,45 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
       </div>
     </form>
   </Dialog>
+
+  <Dialog title="Create account" :open="isAdding" @close="isAdding = false">
+    <form class="space-y-4" @submit.prevent="add">
+      <p class="text-ink-muted">
+        For someone without a Google or GitHub sign-in. It opens the chat site only.
+      </p>
+      <Field label="Username" hint="3 to 30 letters without accents, digits, dots or underscores.">
+        <Input
+          v-model="username"
+          autocomplete="off"
+          autocapitalize="none"
+          spellcheck="false"
+          required
+          minlength="3"
+          maxlength="30"
+          pattern="[A-Za-z0-9._]+"
+        />
+      </Field>
+      <ErrorNotice v-if="addError" :message="addError" />
+      <div class="flex justify-end gap-2">
+        <Button type="button" variant="ghost" @click="isAdding = false">Cancel</Button>
+        <Button type="submit" :disabled="isSaving || !username.trim()">
+          {{ isSaving ? "Working..." : "Create" }}
+        </Button>
+      </div>
+    </form>
+  </Dialog>
+  <ConfirmDialog
+    :title="`New password for ${resetting?.name}?`"
+    :open="resetting !== null"
+    confirm-label="Create password"
+    @close="resetting = null"
+    @confirm="newPassword"
+  >
+    <p>The old password stops working and their sessions end now.</p>
+  </ConfirmDialog>
+  <PasswordDialog
+    :name="created?.user.name ?? ''"
+    :password="created?.password ?? null"
+    @close="created = null"
+  />
 </template>

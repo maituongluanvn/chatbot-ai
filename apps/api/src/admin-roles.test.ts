@@ -34,6 +34,8 @@ const ACCESS: Record<string, readonly AdminRole[]> = {
   "POST /alerts/test": MANAGERS,
   "GET /usage": EVERYONE,
   "GET /users": NOT_VIEWER,
+  "POST /users": MANAGERS,
+  "POST /users/:id/password": MANAGERS,
   "PATCH /users/:id": NOT_VIEWER,
   "DELETE /users/:id/sessions": NOT_VIEWER,
 };

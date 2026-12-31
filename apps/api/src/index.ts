@@ -171,6 +171,7 @@ const AUTH_ROUTES = new Set([
   "GET /api/auth/callback/google",
   "GET /api/auth/callback/github",
   "POST /api/auth/sign-in/social",
+  "POST /api/auth/sign-in/username",
   "POST /api/auth/sign-in/anonymous",
   "POST /api/auth/sign-out",
 ]);

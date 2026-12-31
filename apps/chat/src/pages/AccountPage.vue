@@ -19,8 +19,10 @@ const busy = ref<"export" | "delete" | null>(null);
 const failure = ref<Text | null>(null);
 const isAsking = ref(false);
 const typed = ref("");
+/** What the person knows the account by, and types to delete it. */
+const knownAs = computed(() => user.value?.username ?? user.value?.email ?? "");
 const isConfirmed = computed(
-  () => typed.value.trim().toLowerCase() === user.value?.email.toLowerCase(),
+  () => typed.value.trim().toLowerCase() === knownAs.value.toLowerCase(),
 );
 
 const run = async (kind: "export" | "delete", action: () => Promise<void>) => {
@@ -52,10 +54,16 @@ const remove = () =>
 <template>
   <TextPage :title="t('account.title')">
     <dl v-if="user">
-      <dt class="text-sm text-ink-muted">{{ t("account.name") }}</dt>
-      <dd class="mb-3 wrap-anywhere">{{ user.name }}</dd>
-      <dt class="text-sm text-ink-muted">{{ t("account.email") }}</dt>
-      <dd class="wrap-anywhere">{{ user.email }}</dd>
+      <template v-if="user.username">
+        <dt class="text-sm text-ink-muted">{{ t("account.username") }}</dt>
+        <dd class="wrap-anywhere">{{ user.username }}</dd>
+      </template>
+      <template v-else>
+        <dt class="text-sm text-ink-muted">{{ t("account.name") }}</dt>
+        <dd class="mb-3 wrap-anywhere">{{ user.name }}</dd>
+        <dt class="text-sm text-ink-muted">{{ t("account.email") }}</dt>
+        <dd class="wrap-anywhere">{{ user.email }}</dd>
+      </template>
     </dl>
     <p v-if="failure && !isAsking" role="alert" class="text-danger">{{ say(failure) }}</p>
 
@@ -89,7 +97,7 @@ const remove = () =>
     <Dialog :open="isAsking" :title="t('account.deleteTitle')" @close="isAsking = false">
       <form @submit.prevent="remove">
         <p class="mb-4 text-ink-muted">{{ t("account.deleteWarning") }}</p>
-        <Field :label="t('account.typeToConfirm', { email: user?.email ?? '' })">
+        <Field :label="t('account.typeToConfirm', { name: knownAs })">
           <Input v-model="typed" type="text" autocomplete="off" autofocus />
         </Field>
         <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ say(failure) }}</p>

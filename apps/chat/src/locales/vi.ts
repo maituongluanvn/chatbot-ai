@@ -9,6 +9,10 @@ export const vi: Messages = {
     unavailableHelp: "Không kiểm tra được ai đang đăng nhập. Hãy kiểm tra kết nối rồi thử lại.",
   },
   signIn: {
+    username: "Tên đăng nhập",
+    password: "Mật khẩu",
+    submit: "Đăng nhập",
+    wrongPassword: "Sai tên đăng nhập hoặc mật khẩu.",
     heading: "Đăng nhập để trò chuyện",
     deleted: "Tài khoản của bạn đã được xóa.",
     continueWith: "Tiếp tục với {name}",
@@ -37,6 +41,7 @@ export const vi: Messages = {
     backAsGuest: "Quay lại cuộc trò chuyện",
   },
   account: {
+    username: "Tên đăng nhập",
     title: "Tài khoản của bạn",
     name: "Tên",
     email: "Email",
@@ -50,7 +55,7 @@ export const vi: Messages = {
     deleteButton: "Xóa tài khoản",
     deleteTitle: "Xóa tài khoản của bạn?",
     deleteWarning: "Mọi cuộc trò chuyện và tệp của bạn sẽ bị xóa vĩnh viễn.",
-    typeToConfirm: "Nhập {email} để xác nhận",
+    typeToConfirm: "Nhập {name} để xác nhận",
   },
   usage: {
     title: "Mức sử dụng",
@@ -393,7 +398,9 @@ export const vi: Messages = {
     title: "Quyền riêng tư",
     stored: "Những gì được lưu",
     fromProvider:
-      "Từ Google hoặc GitHub: tên, địa chỉ email, địa chỉ ảnh đại diện và mã tài khoản của bạn ở đó, cùng mã truy cập đã mã hóa. Mật khẩu của bạn không bao giờ đến trang này.",
+      "Từ Google hoặc GitHub: tên, địa chỉ email, địa chỉ ảnh đại diện và mã tài khoản của bạn ở đó, cùng mã truy cập đã mã hóa. Mật khẩu của bạn ở đó không bao giờ đến trang này.",
+    fromAdmin:
+      "Với tài khoản do người vận hành tạo cho bạn: tên đăng nhập, và mật khẩu do trang này tạo ra, chỉ được lưu dưới dạng mã băm.",
     chats: "Các cuộc trò chuyện, tên của chúng và các tệp bạn đính kèm.",
     usage:
       "Với mỗi câu trả lời: mô hình, thời điểm, số token và chi phí. Dòng ghi từng câu trả lời được giữ 90 ngày, còn tổng theo ngày được giữ lâu hơn.",

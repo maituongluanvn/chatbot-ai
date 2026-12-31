@@ -52,7 +52,7 @@ unless forgetting it would break something in many kinds of task.
   may send 20 messages in total (`guestMessages` on the admin site, 0 turns guests off) and only chat: uploads,
   agents, projects, export and deleting the account answer 403. Signing in moves the guest's chats into the account.
 - 2026-12-28: A visitor chooses "Continue as guest" on the sign-in page (#59); the app never starts a guest unasked.
-- 2026-12-28: Until the owner wants accounts, the Worker variable `SHOWS_SIGN_IN` hides the chat app's sign-in (#61):
+- 2026-12-28: The Worker variable `SHOWS_SIGN_IN` can hide the chat app's sign-in (#61), as it did until #85:
   visitors are guests at once and nothing links to `/sign-in`. It is `"true"` locally, so the sign-in tests run.
   Only the UI hides; a typed `/sign-in` still works, and the server is unchanged.
 - 2026-12-28: A guest starts without Turnstile, so that button works with one click. Instead one address (an IPv6 /64)
@@ -87,4 +87,8 @@ unless forgetting it would break something in many kinds of task.
   browser never sends the history, and a refused request removes nothing.
 - 2026-12-27: Markdown becomes Vue elements from a parsed tree, with no HTML string and no sanitizer to keep up to date.
 - 2026-12-27: Untitled chats show "New chat", not the first message: rule 1 keeps its text out of D1.
-- 2026-12-26: The chat app signs in with Google and GitHub only, with no passwords.
+- 2026-12-31: Admins make accounts that sign in with a username and password (#85), for people without Google or
+  GitHub. The server makes each password, so one SHA-256 is enough on the Free plan, and no route lets anyone sign up
+  or choose one. Better Auth needs an email, so it gets `<username>@account.invalid`, which no screen shows.
+- 2026-12-31: Sign-in shows on the deployed site again (`SHOWS_SIGN_IN`), so those accounts can use it (#85).
+- 2026-12-26: Google and GitHub for people who sign up themselves; nobody chooses a password here.

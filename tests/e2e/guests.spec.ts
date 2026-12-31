@@ -112,6 +112,9 @@ test("a refused guest start says why, and stays on the sign-in page", async ({ p
   await expect(page).toHaveURL(/\/sign-in\?next=/);
 });
 
+// A request that hideSignIn still holds would otherwise fail a test that has already passed.
+test.afterEach(({ page }) => page.unrouteAll({ behavior: "ignoreErrors" }));
+
 /** The deployed site's switch (#61): the same server, with the sign-in buttons hidden. */
 const hideSignIn = (page: Page) =>
   page.route("**/api/sign-in-options", async (route) => {

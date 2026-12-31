@@ -47,7 +47,7 @@ const toMember = ({ id, username, role, created_at }: AccountRow): TeamMember =>
  */
 export const hashPassword = (password: string) =>
   createHash("sha256").update(password).digest("hex");
-const createPassword = () => randomBytes(24).toString("base64url");
+export const createPassword = () => randomBytes(24).toString("base64url");
 
 export const findAccountByName = async ({ DB }: HasDb, username: string) =>
   toAccount(

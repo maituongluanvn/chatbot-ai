@@ -368,3 +368,24 @@ test("the admin site works on a small phone, with the keyboard", async ({ page }
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
 });
+
+test("creates an account and shows its password once", async ({ page }) => {
+  const username = `e2e.${Date.now().toString(36)}`;
+  await signInAsAdmin(page);
+  await openPage(page, "Users");
+  await page.getByRole("button", { name: "Create account" }).click();
+  await page.getByLabel("Username").fill(username);
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+
+  const shown = page.getByRole("dialog", { name: `Password for ${username}` });
+  const password = (await shown.locator("p.font-mono").innerText()).trim();
+  expect(password).toHaveLength(32);
+  await shown.getByRole("button", { name: "Done" }).click();
+  await expect(page.getByText(password)).toHaveCount(0);
+
+  await page.getByRole("searchbox", { name: "Search users" }).fill(username);
+  await page.getByRole("button", { name: "Search" }).click();
+  const account = page.getByRole("listitem", { name: username });
+  await expect(account.getByRole("button", { name: "New password" })).toBeVisible();
+  await expect(page.getByText("@account.invalid")).toHaveCount(0);
+});

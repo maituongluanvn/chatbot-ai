@@ -36,6 +36,8 @@ const ROUTES = [
   ["PATCH", "/settings"],
   ["GET", "/audit"],
   ["GET", "/usage"],
+  ["POST", "/users"],
+  ["POST", "/users/someone/password"],
   ["GET", "/users"],
   ["PATCH", "/users/alice"],
   ["DELETE", "/users/alice/sessions"],

@@ -5,7 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createConversation as createRow } from "./conversations";
 import worker from "./index";
 import { resetModels } from "./test-admin";
-import { createConversation, env, fetchWorker, openTab, request } from "./test-chat";
+import { createConversation, env, fetchWorker, openTab, request, signIn } from "./test-chat";
 import { settleUsage } from "./usage";
 
 const db = drizzle(env.DB, { schema });
@@ -183,4 +183,17 @@ it("the daily job removes sessions that have ended, and no others", async () => 
     "SELECT user_id FROM session WHERE user_id IN ('old-session', 'live-session')",
   ).all();
   expect(results).toEqual([{ user_id: "live-session" }]);
+});
+
+describe("deleting an account that an admin made", () => {
+  it("is confirmed with the username, not with the made-up address", async () => {
+    await signIn("made");
+    await env.DB.prepare(
+      "UPDATE user SET username = 'made.one', email = 'made.one@account.invalid' WHERE id = 'made'",
+    ).run();
+    expect((await remove("made", "made.one@account.invalid")).status).toBe(400);
+    expect((await remove("made", " Made.One ")).status).toBeLessThan(300);
+    const left = await env.DB.prepare("SELECT id FROM user WHERE id = 'made'").first();
+    expect(left).toBeNull();
+  });
 });

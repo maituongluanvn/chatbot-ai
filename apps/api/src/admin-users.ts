@@ -2,9 +2,12 @@ import {
   type AdminMe,
   type AdminUser,
   type AdminUserPage,
+  type AdminUserPassword,
+  type CreateUser,
   can,
   type UpdateUser,
 } from "@chatbot-ai/shared/admin";
+import { createPassword, hashPassword } from "./admin-accounts";
 import { AdminRuleError, writeWithAudit } from "./admin-models";
 import type { Env } from "./types";
 import { dayOf } from "./usage";
@@ -14,7 +17,7 @@ type HasDb = Pick<Env, "DB">;
 const notFound = () => new AdminRuleError("This user does not exist.", 404);
 
 // ?1 is the time and ?2 the day.
-const SELECT_USERS = `SELECT u.id, u.name, u.email, u.created_at,
+const SELECT_USERS = `SELECT u.id, u.name, u.email, u.username, u.created_at,
     COALESCE(u.role, 'user') AS role,
     COALESCE(u.banned, 0) = 1 AND (u.ban_expires IS NULL OR u.ban_expires > ?1) AS is_banned,
     (SELECT COUNT(*) FROM session s WHERE s.user_id = u.id AND s.expires_at > ?1) AS sessions,
@@ -29,6 +32,7 @@ interface UserRow {
   id: string;
   name: string;
   email: string;
+  username: string | null;
   created_at: number;
   role: string;
   is_banned: number;
@@ -43,6 +47,7 @@ const toAdminUser = (row: UserRow): AdminUser => ({
   id: row.id,
   name: row.name,
   email: row.email,
+  username: row.username,
   role: row.role === "admin" ? "admin" : "user",
   isBanned: row.is_banned === 1,
   createdAt: row.created_at,
@@ -166,4 +171,60 @@ export async function revokeSessions(env: HasDb, actor: AdminMe, id: string): Pr
     after: { sessions: 0 },
   });
   return getUser(env, id);
+}
+
+/** The account is in the chat app only. Nothing here opens the admin site. */
+export async function createUser(
+  env: HasDb,
+  actor: AdminMe,
+  { username }: CreateUser,
+): Promise<AdminUserPassword> {
+  const { DB } = env;
+  const id = crypto.randomUUID();
+  const password = createPassword();
+  const now = Date.now();
+  const isMade = await writeWithAudit(
+    env,
+    // Better Auth wants an address. This one can never receive mail.
+    DB.prepare(
+      `INSERT INTO user (id, name, email, username, display_username, created_at, updated_at)
+       VALUES (?1, ?2, ?2 || '@account.invalid', ?2, ?2, ?3, ?3) ON CONFLICT DO NOTHING`,
+    ).bind(id, username, now),
+    { actor: actor.username, action: "user.create", target: id, after: { username } },
+    [
+      // Matches nothing when the name was taken, as no user has this ID then.
+      DB.prepare(
+        `INSERT INTO account (id, account_id, provider_id, user_id, password, created_at, updated_at)
+         SELECT ?1, id, 'credential', id, ?2, ?3, ?3 FROM user WHERE id = ?4`,
+      ).bind(crypto.randomUUID(), hashPassword(password), now, id),
+    ],
+  );
+  if (!isMade) throw new AdminRuleError("This username is taken.");
+  return { user: await getUser(env, id), password };
+}
+
+/** Only for an account with a password. Every session made with the old one ends. */
+export async function resetUserPassword(
+  env: HasDb,
+  actor: AdminMe,
+  id: string,
+): Promise<AdminUserPassword> {
+  const { DB } = env;
+  const password = createPassword();
+  const isChanged = await writeWithAudit(
+    env,
+    DB.prepare(
+      `UPDATE account SET password = ?1, updated_at = ?2
+       WHERE user_id = ?3 AND provider_id = 'credential'`,
+    ).bind(hashPassword(password), Date.now(), id),
+    { actor: actor.username, action: "user.password", target: id },
+    [
+      DB.prepare(
+        `DELETE FROM session WHERE user_id = ?1
+           AND EXISTS (SELECT 1 FROM account WHERE user_id = ?1 AND provider_id = 'credential')`,
+      ).bind(id),
+    ],
+  );
+  if (!isChanged) throw new AdminRuleError("This user has no password to replace.", 404);
+  return { user: await getUser(env, id), password };
 }

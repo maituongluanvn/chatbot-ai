@@ -358,6 +358,8 @@ export const AdminUserSchema = z.object({
   id: z.string(),
   name: z.string(),
   email: z.string(),
+  /** Set for an account that an admin made. Its address is made up and not shown. */
+  username: z.string().nullable(),
   role: z.enum(USER_ROLES),
   isBanned: z.boolean(),
   createdAt: z.number(),
@@ -370,6 +372,24 @@ export const AdminUserSchema = z.object({
 });
 
 export type AdminUser = z.infer<typeof AdminUserSchema>;
+
+/** An account for a person who has no other way to sign in. The server makes its password. */
+export const CreateUserSchema = z
+  .object({
+    username: z
+      .string()
+      .trim()
+      .toLowerCase()
+      .regex(/^[a-z0-9_.]{3,30}$/),
+  })
+  .strict();
+
+export type CreateUser = z.infer<typeof CreateUserSchema>;
+
+/** The only time the password is ever sent. */
+export const AdminUserPasswordSchema = z.object({ user: AdminUserSchema, password: z.string() });
+
+export type AdminUserPassword = z.infer<typeof AdminUserPasswordSchema>;
 
 export const AdminUserPageSchema = z.object({
   users: z.array(AdminUserSchema),
