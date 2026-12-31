@@ -85,6 +85,44 @@ export const adminApp = new Hono<AdminEnv>();
 const invalid = (c: Context<AdminEnv>) => c.json({ error: "Some values are not valid." }, 400);
 const readJson = (c: Context<AdminEnv>): Promise<unknown> => c.req.json().catch(() => undefined);
 
+type InputSchema<T> = {
+  safeParse: (value: unknown) => { success: true; data: T } | { success: false };
+};
+
+/** Parses the body first. A body that does not match is answered with 400. */
+const withBody =
+  <T, P extends string>(
+    schema: InputSchema<T>,
+    handler: (c: Context<AdminEnv, P>, body: T) => Response | Promise<Response>,
+  ) =>
+  async (c: Context<AdminEnv, P>): Promise<Response> => {
+    const parsed = schema.safeParse(await readJson(c));
+    if (!parsed.success) return invalid(c);
+    return handler(c, parsed.data);
+  };
+
+/** Parses the query string first. A query that does not match is answered with 400. */
+const withQuery =
+  <T, P extends string>(
+    schema: InputSchema<T>,
+    handler: (c: Context<AdminEnv, P>, query: T) => Response | Promise<Response>,
+  ) =>
+  async (c: Context<AdminEnv, P>): Promise<Response> => {
+    const parsed = schema.safeParse(c.req.query());
+    if (!parsed.success) return invalid(c);
+    return handler(c, parsed.data);
+  };
+
+/** Also asks for the password again, for changes that a stolen session must not be enough for. */
+const withPassword = <T extends { password: string }, P extends string>(
+  schema: InputSchema<T>,
+  handler: (c: Context<AdminEnv, P>, body: T) => Response | Promise<Response>,
+) =>
+  withBody(schema, async (c: Context<AdminEnv, P>, body) => {
+    const refusal = await refuseWithoutPassword(c, body.password);
+    return refusal ?? handler(c, body);
+  });
+
 function getAdminOrigin(env: Env): string | null {
   if (env.ADMIN_ORIGIN) return new URL(env.ADMIN_ORIGIN).origin;
   return env.ENVIRONMENT === "local" ? `http://localhost:${env.ADMIN_PORT || 5174}` : null;
@@ -152,18 +190,19 @@ async function refuseWithoutPassword(c: Context<AdminEnv>, password: string) {
   return result === "wrong" ? c.json({ error: "The admin password is wrong." }, 403) : null;
 }
 
-adminApp.post("/api/admin/session", async (c) => {
-  const body = AdminLoginSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const result = await tryPassword(c, body.data);
-  if (result === "blocked") return c.json({ error: TOO_MANY }, 429);
-  if (result === "wrong") return c.json({ error: "Wrong username or password." }, 401);
-  setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, result.credential, result.id), {
-    ...cookieOptions(c.env),
-    maxAge: SESSION_SECONDS,
-  });
-  return c.body(null, 204);
-});
+adminApp.post(
+  "/api/admin/session",
+  withBody(AdminLoginSchema, async (c, login) => {
+    const result = await tryPassword(c, login);
+    if (result === "blocked") return c.json({ error: TOO_MANY }, 429);
+    if (result === "wrong") return c.json({ error: "Wrong username or password." }, 401);
+    setCookie(c, SESSION_COOKIE, await createAdminSession(c.env, result.credential, result.id), {
+      ...cookieOptions(c.env),
+      maxAge: SESSION_SECONDS,
+    });
+    return c.body(null, 204);
+  }),
+);
 
 adminApp.delete("/api/admin/session", (c) => {
   deleteCookie(c, SESSION_COOKIE, cookieOptions(c.env));
@@ -200,54 +239,58 @@ adminApp.get("/api/admin/team", needs("team.manage"), async (c) =>
 
 // These ask for the password again. Otherwise a stolen session could make itself an owner with a
 // password of its own, and change the connection with that.
-adminApp.post("/api/admin/team", needs("team.manage"), async (c) => {
-  const body = CreateTeamMemberSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const refusal = await refuseWithoutPassword(c, body.data.password);
-  return refusal ?? c.json(await addMember(c.env, c.var.admin, body.data), 201);
-});
+adminApp.post(
+  "/api/admin/team",
+  needs("team.manage"),
+  withPassword(CreateTeamMemberSchema, async (c, data) =>
+    c.json(await addMember(c.env, c.var.admin, data), 201),
+  ),
+);
 
-adminApp.patch("/api/admin/team/:id", needs("team.manage"), async (c) => {
-  const body = UpdateTeamMemberSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const refusal = await refuseWithoutPassword(c, body.data.password);
-  if (refusal) return refusal;
-  return c.json(await changeRole(c.env, c.var.admin, c.req.param("id"), body.data.role));
-});
+adminApp.patch(
+  "/api/admin/team/:id",
+  needs("team.manage"),
+  withPassword(UpdateTeamMemberSchema, async (c, data) =>
+    c.json(await changeRole(c.env, c.var.admin, c.req.param("id"), data.role)),
+  ),
+);
 
-adminApp.post("/api/admin/team/:id/password", needs("team.manage"), async (c) => {
-  const body = ConfirmSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const refusal = await refuseWithoutPassword(c, body.data.password);
-  return refusal ?? c.json(await resetPassword(c.env, c.var.admin, c.req.param("id")));
-});
+adminApp.post(
+  "/api/admin/team/:id/password",
+  needs("team.manage"),
+  withPassword(ConfirmSchema, async (c) =>
+    c.json(await resetPassword(c.env, c.var.admin, c.req.param("id"))),
+  ),
+);
 
-adminApp.delete("/api/admin/team/:id", needs("team.manage"), async (c) => {
-  const body = ConfirmSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const refusal = await refuseWithoutPassword(c, body.data.password);
-  if (refusal) return refusal;
-  await removeMember(c.env, c.var.admin, c.req.param("id"));
-  return c.body(null, 204);
-});
+adminApp.delete(
+  "/api/admin/team/:id",
+  needs("team.manage"),
+  withPassword(ConfirmSchema, async (c) => {
+    await removeMember(c.env, c.var.admin, c.req.param("id"));
+    return c.body(null, 204);
+  }),
+);
 
 adminApp.get("/api/admin/models", needs("models.view"), async (c) =>
   c.json({ models: await listModels(c.var.db) }),
 );
 
-adminApp.post("/api/admin/models", needs("models.edit"), async (c) => {
-  const body = CreateModelSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  return c.json(await addModel(c.var.db, c.env, c.var.admin.username, body.data), 201);
-});
+adminApp.post(
+  "/api/admin/models",
+  needs("models.edit"),
+  withBody(CreateModelSchema, async (c, data) =>
+    c.json(await addModel(c.var.db, c.env, c.var.admin.username, data), 201),
+  ),
+);
 
-adminApp.patch("/api/admin/models/:id", needs("models.edit"), async (c) => {
-  const body = UpdateModelSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  return c.json(
-    await updateModel(c.var.db, c.env, c.var.admin.username, c.req.param("id"), body.data),
-  );
-});
+adminApp.patch(
+  "/api/admin/models/:id",
+  needs("models.edit"),
+  withBody(UpdateModelSchema, async (c, data) =>
+    c.json(await updateModel(c.var.db, c.env, c.var.admin.username, c.req.param("id"), data)),
+  ),
+);
 
 adminApp.post("/api/admin/models/:id/test", needs("models.edit"), async (c) =>
   c.json(await testModel(c.var.db, c.env, c.var.admin.username, c.req.param("id"))),
@@ -270,35 +313,39 @@ adminApp.get("/api/admin/connection", needs("connection.manage"), async (c) =>
   c.json(await getConnection(c.env)),
 );
 
-adminApp.put("/api/admin/connection", needs("connection.manage"), async (c) => {
-  const body = SaveConnectionSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const refusal = await refuseWithoutPassword(c, body.data.password);
-  return refusal ?? c.json(await saveConnection(c.var.db, c.env, c.var.admin.username, body.data));
-});
+adminApp.put(
+  "/api/admin/connection",
+  needs("connection.manage"),
+  withPassword(SaveConnectionSchema, async (c, data) =>
+    c.json(await saveConnection(c.var.db, c.env, c.var.admin.username, data)),
+  ),
+);
 
-adminApp.delete("/api/admin/connection", needs("connection.manage"), async (c) => {
-  const body = ConfirmSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const refusal = await refuseWithoutPassword(c, body.data.password);
-  return refusal ?? c.json(await removeConnection(c.env, c.var.admin.username));
-});
+adminApp.delete(
+  "/api/admin/connection",
+  needs("connection.manage"),
+  withPassword(ConfirmSchema, async (c) =>
+    c.json(await removeConnection(c.env, c.var.admin.username)),
+  ),
+);
 
 adminApp.get("/api/admin/settings", needs("settings.view"), async (c) =>
   c.json(await getSettings(c.var.db, c.env)),
 );
 
-adminApp.patch("/api/admin/settings", needs("settings.edit"), async (c) => {
-  const body = UpdateSettingsSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  return c.json(await updateSettings(c.var.db, c.env, c.var.admin.username, body.data));
-});
+adminApp.patch(
+  "/api/admin/settings",
+  needs("settings.edit"),
+  withBody(UpdateSettingsSchema, async (c, data) =>
+    c.json(await updateSettings(c.var.db, c.env, c.var.admin.username, data)),
+  ),
+);
 
-adminApp.get("/api/admin/audit", needs("audit.view"), async (c) => {
-  const query = AuditQuerySchema.safeParse(c.req.query());
-  if (!query.success) return invalid(c);
-  return c.json(await listAudit(c.var.db, query.data));
-});
+adminApp.get(
+  "/api/admin/audit",
+  needs("audit.view"),
+  withQuery(AuditQuerySchema, async (c, query) => c.json(await listAudit(c.var.db, query))),
+);
 
 adminApp.post("/api/admin/alerts/test", needs("settings.edit"), async (c) => {
   if (!c.env.ALERT_WEBHOOK_URL) {
@@ -309,36 +356,42 @@ adminApp.post("/api/admin/alerts/test", needs("settings.edit"), async (c) => {
   return c.body(null, 204);
 });
 
-adminApp.get("/api/admin/usage", needs("usage.view"), async (c) => {
-  const query = UsageQuerySchema.safeParse(c.req.query());
-  if (!query.success) return invalid(c);
-  const report = await getUsageReport(c.env, c.var.db, query.data.days);
-  return c.json(can(c.var.admin.role, "users.view") ? report : hideUsers(report));
-});
+adminApp.get(
+  "/api/admin/usage",
+  needs("usage.view"),
+  withQuery(UsageQuerySchema, async (c, query) => {
+    const report = await getUsageReport(c.env, c.var.db, query.days);
+    return c.json(can(c.var.admin.role, "users.view") ? report : hideUsers(report));
+  }),
+);
 
-adminApp.get("/api/admin/users", needs("users.view"), async (c) => {
-  const query = UserQuerySchema.safeParse(c.req.query());
-  if (!query.success) return invalid(c);
-  return c.json(await listUsers(c.env, query.data));
-});
+adminApp.get(
+  "/api/admin/users",
+  needs("users.view"),
+  withQuery(UserQuerySchema, async (c, query) => c.json(await listUsers(c.env, query))),
+);
 
-adminApp.post("/api/admin/users", needs("users.edit"), async (c) => {
-  const body = CreateUserSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  return c.json(await createUser(c.env, c.var.admin, body.data), 201);
-});
+adminApp.post(
+  "/api/admin/users",
+  needs("users.edit"),
+  withBody(CreateUserSchema, async (c, data) =>
+    c.json(await createUser(c.env, c.var.admin, data), 201),
+  ),
+);
 
 adminApp.post("/api/admin/users/:id/password", needs("users.edit"), async (c) =>
   c.json(await resetUserPassword(c.env, c.var.admin, c.req.param("id"))),
 );
 
-adminApp.patch("/api/admin/users/:id", needs("users.suspend"), async (c) => {
-  const body = UpdateUserSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const { role } = c.var.admin;
-  if (!("isBanned" in body.data) && !can(role, "users.edit")) return refuseRole(c);
-  return c.json(await updateUser(c.env, c.var.admin, c.req.param("id"), body.data));
-});
+adminApp.patch(
+  "/api/admin/users/:id",
+  needs("users.suspend"),
+  withBody(UpdateUserSchema, async (c, data) => {
+    const { role } = c.var.admin;
+    if (!("isBanned" in data) && !can(role, "users.edit")) return refuseRole(c);
+    return c.json(await updateUser(c.env, c.var.admin, c.req.param("id"), data));
+  }),
+);
 
 adminApp.delete("/api/admin/users/:id/sessions", needs("users.suspend"), async (c) =>
   c.json(await revokeSessions(c.env, c.var.admin, c.req.param("id"))),

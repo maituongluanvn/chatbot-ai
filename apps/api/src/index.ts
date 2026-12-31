@@ -85,6 +85,34 @@ const invalid = (c: Context<AppEnv>) => c.json({ error: "Invalid request" }, 400
 
 const readJson = (c: Context<AppEnv>): Promise<unknown> => c.req.json().catch(() => undefined);
 
+type InputSchema<T> = {
+  safeParse: (value: unknown) => { success: true; data: T } | { success: false };
+};
+
+/** Parses the body first. A body that does not match is answered with 400. */
+const withBody =
+  <T, P extends string>(
+    schema: InputSchema<T>,
+    handler: (c: Context<AppEnv, P>, body: T) => Response | Promise<Response>,
+  ) =>
+  async (c: Context<AppEnv, P>): Promise<Response> => {
+    const parsed = schema.safeParse(await readJson(c));
+    if (!parsed.success) return invalid(c);
+    return handler(c, parsed.data);
+  };
+
+/** Parses the query string first. A query that does not match is answered with 400. */
+const withQuery =
+  <T, P extends string>(
+    schema: InputSchema<T>,
+    handler: (c: Context<AppEnv, P>, query: T) => Response | Promise<Response>,
+  ) =>
+  async (c: Context<AppEnv, P>): Promise<Response> => {
+    const parsed = schema.safeParse(c.req.query());
+    if (!parsed.success) return invalid(c);
+    return handler(c, parsed.data);
+  };
+
 app.onError((error, c) => {
   // Database errors can carry the query's values, so log only the name.
   log.error("request.failed", {
@@ -218,21 +246,22 @@ app.get("/api/account/export", async (c) => {
   });
 });
 
-app.delete("/api/account", async (c) => {
-  const body = DeleteAccountSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const deleted = await deleteAccount(c.env, c.var.userId, body.data.email);
-  if (!deleted) return c.json({ error: "This is not the address of your account." }, 400);
-  // The account is gone. What takes longer goes on after the answer, and the scheduled job
-  // finishes whatever is left.
-  c.executionCtx.waitUntil(
-    Promise.all([
-      clearConversations(c.var.db, c.env, deleted.conversations),
-      clearProjects(c.var.db, c.env, deleted.projects),
-    ]),
-  );
-  return c.body(null, 204);
-});
+app.delete(
+  "/api/account",
+  withBody(DeleteAccountSchema, async (c, { email }) => {
+    const deleted = await deleteAccount(c.env, c.var.userId, email);
+    if (!deleted) return c.json({ error: "This is not the address of your account." }, 400);
+    // The account is gone. What takes longer goes on after the answer, and the scheduled job
+    // finishes whatever is left.
+    c.executionCtx.waitUntil(
+      Promise.all([
+        clearConversations(c.var.db, c.env, deleted.conversations),
+        clearProjects(c.var.db, c.env, deleted.projects),
+      ]),
+    );
+    return c.body(null, 204);
+  }),
+);
 
 // Only the caller's own usage: the user ID comes from the session, never from the request.
 app.get("/api/usage", requireUser, async (c) => {
@@ -242,49 +271,51 @@ app.get("/api/usage", requireUser, async (c) => {
 
 app.use("/api/conversations/*", requireUser);
 
-app.post("/api/conversations", async (c) => {
-  const body = CreateConversationSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const { db, userId } = c.var;
-  const { agentId, projectId } = body.data;
-  if (!(await mayCreate(c.env, userId))) {
-    return c.json({ error: "Too many new chats. Please try again later." }, 429);
-  }
-  const conversation = await createConversation(db, userId, { agentId, projectId });
-  if (conversation) return c.json(conversation, 201);
-  // Someone else's agent or project looks the same as one that does not exist.
-  if (agentId && !(await ownsAgent(db, userId, agentId))) return notFound(c);
-  if (projectId) {
-    const project = await projectState(db, userId, projectId);
-    if (project === "missing") return notFound(c);
-    if (project === "archived") {
-      return c.json({ error: "This project is archived. Restore it first." }, 409);
+app.post(
+  "/api/conversations",
+  withBody(CreateConversationSchema, async (c, { agentId, projectId }) => {
+    const { db, userId } = c.var;
+    if (!(await mayCreate(c.env, userId))) {
+      return c.json({ error: "Too many new chats. Please try again later." }, 429);
     }
-  }
-  return c.json({ error: "Unauthorized" }, 401);
-});
+    const conversation = await createConversation(db, userId, { agentId, projectId });
+    if (conversation) return c.json(conversation, 201);
+    // Someone else's agent or project looks the same as one that does not exist.
+    if (agentId && !(await ownsAgent(db, userId, agentId))) return notFound(c);
+    if (projectId) {
+      const project = await projectState(db, userId, projectId);
+      if (project === "missing") return notFound(c);
+      if (project === "archived") {
+        return c.json({ error: "This project is archived. Restore it first." }, 409);
+      }
+    }
+    return c.json({ error: "Unauthorized" }, 401);
+  }),
+);
 
-app.get("/api/conversations", async (c) => {
-  const query = ConversationListQuerySchema.safeParse(c.req.query());
-  if (!query.success) return invalid(c);
-  return c.json(await listConversations(c.var.db, c.var.userId, query.data));
-});
+app.get(
+  "/api/conversations",
+  withQuery(ConversationListQuerySchema, async (c, query) =>
+    c.json(await listConversations(c.var.db, c.var.userId, query)),
+  ),
+);
 
 app.get("/api/conversations/:id", async (c) => {
   const conversation = await getConversation(c.var.db, c.var.userId, c.req.param("id"));
   return conversation ? c.json(conversation) : notFound(c);
 });
 
-app.patch("/api/conversations/:id", async (c) => {
-  const body = UpdateConversationSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const { db, userId } = c.var;
-  const id = c.req.param("id");
-  const conversation = await updateConversation(db, userId, id, body.data);
-  if (conversation) return c.json(conversation);
-  // The owner learns that the model was refused. Anyone else sees a missing conversation.
-  return (await isOwner(db, userId, id)) ? invalid(c) : notFound(c);
-});
+app.patch(
+  "/api/conversations/:id",
+  withBody(UpdateConversationSchema, async (c: Context<AppEnv, "/api/conversations/:id">, data) => {
+    const { db, userId } = c.var;
+    const id = c.req.param("id");
+    const conversation = await updateConversation(db, userId, id, data);
+    if (conversation) return c.json(conversation);
+    // The owner learns that the model was refused. Anyone else sees a missing conversation.
+    return (await isOwner(db, userId, id)) ? invalid(c) : notFound(c);
+  }),
+);
 
 app.delete("/api/conversations/:id", async (c) => {
   const { db, userId } = c.var;
@@ -303,26 +334,31 @@ app.delete("/api/conversations/:id", async (c) => {
   return c.body(null, 204);
 });
 
-app.post("/api/conversations/:id/files", async (c) => {
-  const query = UploadQuerySchema.safeParse(c.req.query());
-  if (!query.success) return invalid(c);
-  const { db, userId } = c.var;
-  if (c.var.isGuest) return c.json({ error: NEEDS_ACCOUNT }, 403);
-  const conversationId = c.req.param("id");
-  // Before the body is read, so nobody can make the Worker work for a chat that is not theirs.
-  if (!(await isOwner(db, userId, conversationId))) return notFound(c);
-  if (!(await mayUpload(c.env, userId))) {
-    return c.json({ error: "Too many files. Please try again later." }, 429);
-  }
-  try {
-    const owner = { userId, conversationId };
-    const file = await saveFile(db, c.env, owner, query.data.name, c.req.raw.body);
-    return file ? c.json(file, 201) : notFound(c);
-  } catch (error) {
-    if (error instanceof FileRefusedError) return c.json({ error: error.message }, error.status);
-    throw error;
-  }
-});
+app.post(
+  "/api/conversations/:id/files",
+  withQuery(
+    UploadQuerySchema,
+    async (c: Context<AppEnv, "/api/conversations/:id/files">, query) => {
+      const { db, userId } = c.var;
+      if (c.var.isGuest) return c.json({ error: NEEDS_ACCOUNT }, 403);
+      const conversationId = c.req.param("id");
+      // Before the body is read, so nobody can make the Worker work for a chat that is not theirs.
+      if (!(await isOwner(db, userId, conversationId))) return notFound(c);
+      if (!(await mayUpload(c.env, userId))) {
+        return c.json({ error: "Too many files. Please try again later." }, 429);
+      }
+      try {
+        const owner = { userId, conversationId };
+        const file = await saveFile(db, c.env, owner, query.name, c.req.raw.body);
+        return file ? c.json(file, 201) : notFound(c);
+      } catch (error) {
+        if (error instanceof FileRefusedError)
+          return c.json({ error: error.message }, error.status);
+        throw error;
+      }
+    },
+  ),
+);
 
 app.use("/api/files/*", requireUser);
 
@@ -342,33 +378,35 @@ app.use("/api/agents/*", requireUser, requireAccountToChange);
 
 app.get("/api/agents", async (c) => c.json({ agents: await listAgents(c.var.db, c.var.userId) }));
 
-app.post("/api/agents", async (c) => {
-  const body = CreateAgentSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const result = await createAgent(c.var.db, c.var.userId, body.data);
-  if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
-  if (result === "model") return invalid(c);
-  if (result === "limit") {
-    return c.json({ error: `You can have ${MAX_AGENTS} agents at most. Delete one first.` }, 409);
-  }
-  return c.json(result, 201);
-});
+app.post(
+  "/api/agents",
+  withBody(CreateAgentSchema, async (c, data) => {
+    const result = await createAgent(c.var.db, c.var.userId, data);
+    if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
+    if (result === "model") return invalid(c);
+    if (result === "limit") {
+      return c.json({ error: `You can have ${MAX_AGENTS} agents at most. Delete one first.` }, 409);
+    }
+    return c.json(result, 201);
+  }),
+);
 
 app.get("/api/agents/:id", async (c) => {
   const agent = await getAgent(c.var.db, c.var.userId, c.req.param("id"));
   return agent ? c.json(agent) : notFound(c);
 });
 
-app.patch("/api/agents/:id", async (c) => {
-  const body = UpdateAgentSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const { db, userId } = c.var;
-  const id = c.req.param("id");
-  const agent = await updateAgent(db, userId, id, body.data);
-  if (agent) return c.json(agent);
-  // The owner learns that the model was refused. Anyone else sees a missing agent.
-  return (await ownsAgent(db, userId, id)) ? invalid(c) : notFound(c);
-});
+app.patch(
+  "/api/agents/:id",
+  withBody(UpdateAgentSchema, async (c: Context<AppEnv, "/api/agents/:id">, data) => {
+    const { db, userId } = c.var;
+    const id = c.req.param("id");
+    const agent = await updateAgent(db, userId, id, data);
+    if (agent) return c.json(agent);
+    // The owner learns that the model was refused. Anyone else sees a missing agent.
+    return (await ownsAgent(db, userId, id)) ? invalid(c) : notFound(c);
+  }),
+);
 
 app.delete("/api/agents/:id", async (c) => {
   const isDeleted = await deleteAgent(c.var.db, c.var.userId, c.req.param("id"));
@@ -382,19 +420,20 @@ app.get("/api/projects", async (c) =>
   c.json({ projects: await listProjects(c.var.db, c.var.userId) }),
 );
 
-app.post("/api/projects", async (c) => {
-  const body = CreateProjectSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const result = await createProject(c.var.db, c.var.userId, body.data.name);
-  if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
-  if (result === "limit") {
-    return c.json(
-      { error: `You can have ${MAX_PROJECTS} projects at most. Delete one first.` },
-      409,
-    );
-  }
-  return c.json(result, 201);
-});
+app.post(
+  "/api/projects",
+  withBody(CreateProjectSchema, async (c, { name }) => {
+    const result = await createProject(c.var.db, c.var.userId, name);
+    if (result === "no-user") return c.json({ error: "Unauthorized" }, 401);
+    if (result === "limit") {
+      return c.json(
+        { error: `You can have ${MAX_PROJECTS} projects at most. Delete one first.` },
+        409,
+      );
+    }
+    return c.json(result, 201);
+  }),
+);
 
 // The owner is checked in D1 before the project's store is asked anything.
 app.get("/api/projects/:id", async (c) => {
@@ -402,12 +441,13 @@ app.get("/api/projects/:id", async (c) => {
   return project ? c.json(project) : notFound(c);
 });
 
-app.patch("/api/projects/:id", async (c) => {
-  const body = UpdateProjectSchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const project = await updateProject(c.var.db, c.env, c.var.userId, c.req.param("id"), body.data);
-  return project ? c.json(project) : notFound(c);
-});
+app.patch(
+  "/api/projects/:id",
+  withBody(UpdateProjectSchema, async (c: Context<AppEnv, "/api/projects/:id">, data) => {
+    const project = await updateProject(c.var.db, c.env, c.var.userId, c.req.param("id"), data);
+    return project ? c.json(project) : notFound(c);
+  }),
+);
 
 // The owner is checked in D1 before the project's store is asked anything.
 app.get("/api/projects/:id/memories", async (c) => {
@@ -415,19 +455,23 @@ app.get("/api/projects/:id/memories", async (c) => {
   return memories ? c.json({ memories }) : notFound(c);
 });
 
-app.patch("/api/projects/:id/memories/:memoryId", async (c) => {
-  const body = UpdateMemorySchema.safeParse(await readJson(c));
-  if (!body.success) return invalid(c);
-  const memory = await updateProjectMemory(
-    c.var.db,
-    c.env,
-    c.var.userId,
-    c.req.param("id"),
-    c.req.param("memoryId"),
-    body.data.text,
-  );
-  return memory ? c.json(memory) : notFound(c);
-});
+app.patch(
+  "/api/projects/:id/memories/:memoryId",
+  withBody(
+    UpdateMemorySchema,
+    async (c: Context<AppEnv, "/api/projects/:id/memories/:memoryId">, { text }) => {
+      const memory = await updateProjectMemory(
+        c.var.db,
+        c.env,
+        c.var.userId,
+        c.req.param("id"),
+        c.req.param("memoryId"),
+        text,
+      );
+      return memory ? c.json(memory) : notFound(c);
+    },
+  ),
+);
 
 app.delete("/api/projects/:id/memories/:memoryId", async (c) => {
   const removed = await deleteProjectMemory(
@@ -440,26 +484,27 @@ app.delete("/api/projects/:id/memories/:memoryId", async (c) => {
   return removed ? c.body(null, 204) : notFound(c);
 });
 
-app.delete("/api/projects/:id", async (c) => {
-  const query = DeleteProjectQuerySchema.safeParse(c.req.query());
-  if (!query.success) return invalid(c);
-  const { db, userId } = c.var;
-  const id = c.req.param("id");
-  const chats = await markProjectDeleted(c.env, userId, id, query.data.chats);
-  if (!chats) return notFound(c);
-  try {
-    await finishProjectDelete(db, c.env, id);
-  } catch (error) {
-    // Already gone for the user. The scheduled job clears what is left.
-    log.error("project.delete.failed", {
-      requestId: c.var.requestId,
-      projectId: id,
-      error: error instanceof Error ? error.name : typeof error,
-    });
-  }
-  c.executionCtx.waitUntil(clearConversations(db, c.env, chats));
-  return c.body(null, 204);
-});
+app.delete(
+  "/api/projects/:id",
+  withQuery(DeleteProjectQuerySchema, async (c: Context<AppEnv, "/api/projects/:id">, query) => {
+    const { db, userId } = c.var;
+    const id = c.req.param("id");
+    const chats = await markProjectDeleted(c.env, userId, id, query.chats);
+    if (!chats) return notFound(c);
+    try {
+      await finishProjectDelete(db, c.env, id);
+    } catch (error) {
+      // Already gone for the user. The scheduled job clears what is left.
+      log.error("project.delete.failed", {
+        requestId: c.var.requestId,
+        projectId: id,
+        error: error instanceof Error ? error.name : typeof error,
+      });
+    }
+    c.executionCtx.waitUntil(clearConversations(db, c.env, chats));
+    return c.body(null, 204);
+  }),
+);
 
 app.get("/api/models", requireUser, async (c) => {
   const { rows, settings } = await loadModels(c.var.db);
