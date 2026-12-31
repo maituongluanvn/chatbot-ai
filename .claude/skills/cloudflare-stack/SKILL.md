@@ -86,6 +86,7 @@ something here does not match what you see, then correct this file.
 ## Local development and Docker
 
 - Run `wrangler dev --local`, or it may ask for a Cloudflare login.
+- On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
 - Two Workers starting on one shared state folder can crash with `SQLITE_BUSY`. Only
   `apps/api` keeps local data.
 - The Workers runtime needs glibc. Use a Debian image, not Alpine.
