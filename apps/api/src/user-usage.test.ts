@@ -4,7 +4,7 @@ import { UserUsageSchema } from "@chatbot-ai/shared/schemas";
 import { drizzle } from "drizzle-orm/d1";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { resetModels } from "./test-admin";
-import { createConversation, env, fetchWorker, openTab, request } from "./test-chat";
+import { createConversation, env, fetchWorker, openTab, request, signIn } from "./test-chat";
 import { dayOf } from "./usage";
 import { getUserUsage } from "./user-usage";
 
@@ -61,13 +61,59 @@ describe("GET /api/usage", () => {
     expect(usage.months).toHaveLength(12);
     expect(usage.months.at(-1)?.month).toBe(dayOf(Date.now()).slice(0, 7));
     expect(usage.models).toEqual([]);
-    expect(usage.limits).toEqual({ dailyMessages: 100, dailyTokens: 500_000 });
+    expect(usage.modelsToday.map(({ id, messages }) => [id, messages])).toEqual([
+      ["gpt-oss-120b", 0],
+      ["qwen3.8-27b", 0],
+    ]);
+    expect(usage.limits).toEqual({
+      dailyMessages: 100,
+      dailyTokens: 500_000,
+      guestMessages: 20,
+    });
+    expect(usage.guestMessagesUsed).toBe(0);
   });
 
   it("uses the user's own limits when an admin set them", async () => {
     await usageOf("limited");
     await env.DB.prepare("INSERT INTO user_quotas VALUES ('limited', 7, NULL)").run();
-    expect((await usageOf("limited")).limits).toEqual({ dailyMessages: 7, dailyTokens: 500_000 });
+    expect((await usageOf("limited")).limits).toEqual({
+      dailyMessages: 7,
+      dailyTokens: 500_000,
+      guestMessages: 20,
+    });
+  });
+
+  it("shows today's messages for each enabled model, and none for disabled ones", async () => {
+    const today = dayOf(Date.now());
+    const yesterday = dayOf(Date.now() - DAY_MS);
+    await add(today, "models-today", "gpt-oss-120b", 2, 2_000);
+    await add(today, "models-today", "qwen3.8-27b", 1, 5_000);
+    await add(yesterday, "models-today", "gpt-oss-120b", 4, 4_000);
+    await add(today, "models-today", "gemma-4-26b-a4b-it", 9, 9_000);
+    await add(today, "someone-else", "gpt-oss-120b", 9, 9_000);
+
+    const usage = await usageOf("models-today");
+    expect(usage.modelsToday).toEqual([
+      { id: "gpt-oss-120b", label: "GPT-OSS 120B", messages: 2 },
+      { id: "qwen3.8-27b", label: "Qwen 3.8 27B", messages: 1 },
+    ]);
+    expect(usage.today.messages).toBe(12);
+  });
+
+  it("counts every message of a guest against the guest limit, and only their own", async () => {
+    await signIn("guest-usage");
+    await env.DB.prepare("UPDATE user SET is_anonymous = 1 WHERE id = 'guest-usage'").run();
+    const today = dayOf(Date.now());
+    const day = (back: number) => dayOf(Date.now() - back * DAY_MS);
+    await add(today, "guest-usage", "gpt-oss-120b", 2, 2_000);
+    await add(day(40), "guest-usage", "gpt-oss-120b", 3, 3_000);
+    await add(today, "account-usage", "gpt-oss-120b", 9, 9_000);
+
+    const guest = await usageOf("guest-usage");
+    expect(guest.guestMessagesUsed).toBe(5);
+    expect(guest.limits.guestMessages).toBe(20);
+    const account = await usageOf("account-usage");
+    expect(account.guestMessagesUsed).toBe(0);
   });
 });
 

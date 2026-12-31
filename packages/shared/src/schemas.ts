@@ -15,6 +15,9 @@ export const ErrorSchema = z.object({ error: z.string() });
 /** The server's refusal when a guest has sent all they may. The chat app asks them to sign in. */
 export const GUEST_LIMIT = "You have used all the messages of a guest. Sign in to go on.";
 
+/** The server's refusal when an account has sent all its messages for today. */
+export const USER_LIMIT = "You have reached your limit for today. It starts again at midnight UTC.";
+
 /** The server's answer when a guest asks for what needs an account. */
 export const NEEDS_ACCOUNT = "Sign in to use this.";
 
@@ -218,18 +221,29 @@ const UsageSumsSchema = z.object({
   costUsd: z.number(),
 });
 
+/** One enabled model and the messages that a user sent to it today. */
+const ModelTodaySchema = z.object({ id: z.string(), label: z.string(), messages: z.number() });
+
 /** Always the signed-in user's own usage. Days and months are in UTC. */
 export const UserUsageSchema = z.object({
   today: UsageSumsSchema.extend({ day: z.string() }),
   month: UsageSumsSchema.extend({ month: z.string() }),
-  /** What the user may use in one day. */
-  limits: z.object({ dailyMessages: z.number(), dailyTokens: z.number() }),
+  /** What the user may use in one day, and what a guest may use in total. */
+  limits: z.object({
+    dailyMessages: z.number(),
+    dailyTokens: z.number(),
+    guestMessages: z.number(),
+  }),
+  /** All messages of a guest, from every day. Zero for an account. */
+  guestMessagesUsed: z.number(),
   /** Every day of the last 30, oldest first. */
   days: z.array(UsageSumsSchema.extend({ day: z.string() })),
   /** Every month of the last 12, oldest first, such as 2026-12. */
   months: z.array(UsageSumsSchema.extend({ month: z.string() })),
   /** This month, the most expensive first. */
   models: z.array(UsageSumsSchema.extend({ id: z.string(), label: z.string() })),
+  /** Each enabled model, in the model menu's order, with today's messages. */
+  modelsToday: z.array(ModelTodaySchema),
 });
 
 export type UserUsage = z.infer<typeof UserUsageSchema>;

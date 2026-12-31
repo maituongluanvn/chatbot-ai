@@ -68,6 +68,18 @@ test("a visitor chooses to chat as a guest, with only what a guest can use", asy
   await send(page, "Hello as a guest");
   await expect(page.getByText("Mock response to: Hello as a guest")).toBeVisible();
 
+  // A guest sees the messages of every day against their total limit, from the model menu.
+  await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+  const usageDialog = page.getByRole("dialog", { name: "Usage" });
+  const guestBar = usageDialog.getByRole("progressbar", { name: "Messages as a guest" });
+  await expect(guestBar).toHaveAttribute("aria-valuenow", "1");
+  await expect(guestBar).toHaveAttribute("aria-valuemax", "20");
+  await expect(guestBar).toHaveAttribute("aria-valuetext", "1 of 20");
+  await expect(usageDialog.getByText("1 of 20", { exact: true })).toBeVisible();
+  await expect(usageDialog.getByRole("listitem").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(usageDialog).toBeHidden();
+
   // A page that needs an account asks to sign in, and the way back is the chat.
   await page.goto("/my-agents");
   await expect(page).toHaveURL(/\/sign-in\?next=\/my-agents/);
@@ -94,6 +106,16 @@ test("a guest who used all their messages is asked to sign in, and keeps the cha
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("You have used all the messages of a guest.");
   await expect(page.getByText("Mock response to: Second")).toBeHidden();
+
+  await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+  const usageDialog = page.getByRole("dialog", { name: "Usage" });
+  const guestBar = usageDialog.getByRole("progressbar", { name: "Messages as a guest" });
+  await expect(guestBar).toHaveAttribute("aria-valuenow", "1");
+  await expect(guestBar).toHaveAttribute("aria-valuemax", "1");
+  await expect(usageDialog.getByText("Guest limit reached. It does not reset.")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(usageDialog).toBeHidden();
+
   const chat = new URL(page.url()).pathname;
   await alert.getByRole("link", { name: "Sign in" }).click();
   await expect(page).toHaveURL(`/sign-in?next=${chat}`);
