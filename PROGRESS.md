@@ -7,8 +7,8 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
   `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, memory), #85 (accounts made by an admin). GitHub issues are the scope.
-- **Next:** #38 step 1 (choose the search), #34 step 3 (documents, needs #38), #43 step 2 (Auto). New from the
-  owner: #70 (theme setting), #71 (files, for guests too), #72 (a limit per model).
+- **Next:** #88 (Logs), then #89 (Users) and #90 (Models); plan in `docs/superpowers/plans/`. Later: #38, #34 step 3
+  (needs #38), #43 step 2 (Auto), #70 (theme), #71 (files), #72 (a limit per model), #87 (server logs).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
 ## Open tasks
@@ -24,16 +24,16 @@ Passed locally with the mock model, not yet seen on the deployed site:
 - A web search by a real model of OpenAI (#81): the fee in the usage, the sources, and Stop during a search.
 - Titles, edits, reasoning and project memory from a real model: the mock has written all of them.
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
-- An account that an admin made signs in on the deployed site (#85).
+- #85 is merged, not deployed: then check that an admin-made account signs in on the deployed site.
 
 Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
   Auto (#43 step 2) has nothing to route between yet. The usage page has only added up mock answers.
 - Production was deployed from a local machine; the GitHub deploy workflow has not succeeded yet.
-- On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
 
 ## Waiting for the owner
 
+- Say whether to start #88-#90, and whether the chat needs a second "Sign in" button at the top right.
 - Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #79 and #81 who receives chats, #85 sign-in and privacy, the agent and project texts of
   #37/#34, and the four `agentTemplates`), in both languages.
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
