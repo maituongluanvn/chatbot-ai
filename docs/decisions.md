@@ -6,6 +6,10 @@ unless forgetting it would break something in many kinds of task.
 
 ## Product and operations
 
+- 2026-12-31: The theme is System (default), Light or Dark (#70), kept in the browser with the language. `styles.css`
+  holds each light/dark pair once in `light-dark()`, switched by `color-scheme` from `data-theme` on `<html>` and
+  from `prefers-color-scheme` when it is absent. `apps/chat/public/theme.js` sets the attribute before the first
+  paint, because the CSP blocks inline scripts. The admin app has no choice and follows the device.
 - 2026-12-28: Premium issues (#39, #40, #42, #44) wait for an enterprise offering: #46 lists them, #45 is plan gating.
 - 2026-12-28: The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
 - 2026-12-27: The default model is `@cf/openai/gpt-oss-120b` with Gemma as its fallback, because the Workers Free plan

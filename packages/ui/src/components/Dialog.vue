@@ -13,7 +13,7 @@ const emit = defineEmits<{ close: [] }>();
 const titleId = useId();
 const dialog = useTemplateRef("dialog");
 
-// The native dialog keeps focus inside, closes on Escape and returns focus afterwards.
+// The native dialog keeps focus inside and returns focus after closing.
 const update = () => {
   if (props.open) dialog.value?.showModal();
   else dialog.value?.close();
@@ -27,11 +27,18 @@ const isOutside = ({ target, clientX, clientY }: MouseEvent) => {
 // Both ends of the click, so that a selection dragged out of the dialog does not close it.
 const startedOutside = ref(false);
 const onClick = (event: MouseEvent) => {
-  if (props.closeOnBackdrop && startedOutside.value && isOutside(event)) dialog.value?.close();
+  if (props.closeOnBackdrop && startedOutside.value && isOutside(event)) emit("close");
+};
+// Say so at once, so the open state cannot stay true until the native close event arrives.
+const onCancel = () => emit("close");
+// A close from another route while still open. A late event from before a reopening is
+// ignored because the dialog is open again.
+const onClose = () => {
+  if (props.open && !dialog.value?.open) emit("close");
 };
 
 onMounted(update);
-watch(() => props.open, update, { flush: "post" });
+watch(() => props.open, update, { flush: "sync" });
 </script>
 
 <template>
@@ -42,7 +49,8 @@ watch(() => props.open, update, { flush: "post" });
       'm-auto rounded-card border border-hairline bg-raised p-6 text-ink backdrop:bg-black/50',
       wide ? 'max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto' : 'w-[min(24rem,calc(100vw-2rem))]',
     ]"
-    @close="emit('close')"
+    @cancel.prevent="onCancel"
+    @close="onClose"
     @mousedown="startedOutside = isOutside($event)"
     @click="onClick"
   >

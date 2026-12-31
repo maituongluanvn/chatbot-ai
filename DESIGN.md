@@ -6,7 +6,8 @@ file is the only one to follow. It differs from the source where a chat app or i
 accessibility needs it.
 
 The idea: a quiet page, one glass prompt box on a pale blue sky, thin geometric headlines,
-and cobalt blue only on the round send button. Dark mode is near-black with a navy glow.
+and cobalt blue only on the round send button. Dark mode is near-black with a navy glow. The
+theme is System, Light or Dark, chosen in Settings and kept in this browser.
 
 # Tokens
 Every token is defined once in packages/ui/src/styles.css, with a name for its purpose.

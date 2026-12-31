@@ -38,8 +38,13 @@ looks right.
 
 ## Lessons
 
-- Dark text on dark bubbles: `dark:` classes followed the system setting while the color
-  tokens did not. The tokens now switch with `prefers-color-scheme`, so use only tokens.
+- A dialog that tells its parent `close` only on the native `close` event can lose an
+  immediate reopen (Escape, then Enter): the event arrives after the second click. The
+  shared Dialog handles `@cancel.prevent` and emits close at once.
+- Dark text on dark bubbles: `dark:` classes followed the device setting while the color
+  tokens did not. The tokens now switch with `data-theme` on `<html>` (set by the head
+  script before first paint for the chat app) and with `prefers-color-scheme` when no
+  theme is chosen, so use only tokens.
 - A page path that starts with `/agents` or `/api` never reaches the app: the Vite proxy matches by prefix, and the
   Worker runs first for those paths. Name pages differently, as `/my-agents` is.
 - After a few screenshot failures, later ones fail with `reading 'split'` in `signed-in.ts`: each new worker takes the
