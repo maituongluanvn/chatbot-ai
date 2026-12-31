@@ -7,6 +7,7 @@ import { useRoute, useRouter } from "vue-router";
 import { getUser, isGuest, showsSignIn, signOut } from "../lib/auth";
 import { titleOf, useConversations } from "../lib/use-conversations";
 import { useProjects } from "../lib/use-projects";
+import SettingsDialog from "./SettingsDialog.vue";
 import ShortcutsDialog from "./ShortcutsDialog.vue";
 import TopicIcon from "./TopicIcon.vue";
 
@@ -37,6 +38,7 @@ const projectOptions = computed(() => {
 });
 const isBusy = ref(false);
 const isShowingShortcuts = ref(false);
+const isShowingSettings = ref(false);
 
 const SEARCH_DELAY_MS = 250;
 const nav = useTemplateRef<HTMLElement>("nav");
@@ -270,11 +272,19 @@ const confirmDelete = async () => {
         {{ t("sidebar.signOut") }}
       </Button>
     </div>
-    <div class="px-1 pb-2 max-md:hidden">
-      <Button variant="ghost" size="sm" @click="isShowingShortcuts = true">{{ t("sidebar.shortcuts") }}</Button>
+    <div class="flex flex-wrap items-center gap-1 px-2 pb-2">
+      <Button variant="ghost" size="sm" class="gap-1.5" @click="isShowingSettings = true">
+        <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="12" cy="12" r="3" />
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8.91 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8.91a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+        </svg>
+        {{ t("settings.open") }}
+      </Button>
+      <Button variant="ghost" size="sm" class="max-md:hidden" @click="isShowingShortcuts = true">{{ t("sidebar.shortcuts") }}</Button>
     </div>
   </nav>
   <ShortcutsDialog :open="isShowingShortcuts" @close="isShowingShortcuts = false" />
+  <SettingsDialog :open="isShowingSettings" @close="isShowingSettings = false" />
 
   <Dialog :open="dialog?.kind === 'rename'" :title="t('sidebar.renameTitle')" @close="dialog = null">
     <form @submit.prevent="saveTitle">

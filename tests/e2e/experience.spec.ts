@@ -196,6 +196,20 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto("/");
       await expect(page.getByText("Your chats will appear here.")).toBeVisible();
       await scan(page);
+      // Settings opens in the device's theme, and the other theme has no findings either.
+      await page.getByRole("button", { name: "Settings" }).click();
+      const settings = page.getByRole("dialog", { name: "Settings" });
+      await scan(page);
+      await settings.getByLabel("Theme").selectOption(colorScheme === "light" ? "dark" : "light");
+      await scan(page);
+      await page.keyboard.press("Escape");
+      await expect(settings).toBeHidden();
+      await scan(page);
+      // Back to the device's theme for the rest of the page.
+      await page.getByRole("button", { name: "Settings" }).click();
+      await settings.getByLabel("Theme").selectOption("system");
+      await page.keyboard.press("Escape");
+      await expect(settings).toBeHidden();
       await startChat(page);
       await scan(page);
       await ask(

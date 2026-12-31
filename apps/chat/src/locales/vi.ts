@@ -136,6 +136,14 @@ export const vi: Messages = {
     guestOnly: "Bạn đang trò chuyện với tư cách khách.",
     signIn: "Đăng nhập",
   },
+  settings: {
+    open: "Cài đặt",
+    title: "Cài đặt",
+    theme: "Giao diện",
+    system: "Theo hệ thống",
+    light: "Sáng",
+    dark: "Tối",
+  },
   dates: {
     today: "Hôm nay",
     yesterday: "Hôm qua",

@@ -4,24 +4,25 @@
 @import "@fontsource/be-vietnam-pro/500.css";
 @source "./";
 
-/* Values come from DESIGN.md. Dark mode follows the system setting. */
+/* Values come from DESIGN.md. light-dark() holds each pair in one place. The theme
+   script sets data-theme on <html>; without it, the device decides. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
 
-  --canvas: #f9f8f8;
-  --surface: #ebf2f9;
-  --raised: #ffffff;
-  --sky: #becfea;
-  --ink: #1e232c;
-  --ink-muted: #575757;
-  --headline: #152443;
-  --hairline: #dfe3ea;
-  --control: #737983;
-  --action: #17181c;
-  --on-action: #ffffff;
-  --link: #2b5fcf;
-  --focus: #2b5fcf;
-  --danger: #b3261e;
+  --canvas: light-dark(#f9f8f8, #0a0a0a);
+  --surface: light-dark(#ebf2f9, #1a2230);
+  --raised: light-dark(#ffffff, #141414);
+  --sky: light-dark(#becfea, #254163);
+  --ink: light-dark(#1e232c, #ffffff);
+  --ink-muted: light-dark(#575757, #a0a4ab);
+  --headline: light-dark(#152443, #ffffff);
+  --hairline: light-dark(#dfe3ea, #2a2e36);
+  --control: light-dark(#737983, #7a7f88);
+  --action: light-dark(#17181c, #ffffff);
+  --on-action: light-dark(#ffffff, #0a0a0a);
+  --link: light-dark(#2b5fcf, #7da5f5);
+  --focus: light-dark(#2b5fcf, #7da5f5);
+  --danger: light-dark(#b3261e, #ff6961);
 
   /* Code is dark in both modes. */
   --code-surface: #1d1d1d;
@@ -33,22 +34,17 @@
   --code-comment: #a9afb7;
 }
 
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+}
+
 @media (prefers-color-scheme: dark) {
-  :root {
-    --canvas: #0a0a0a;
-    --surface: #1a2230;
-    --raised: #141414;
-    --sky: #254163;
-    --ink: #ffffff;
-    --ink-muted: #a0a4ab;
-    --headline: #ffffff;
-    --hairline: #2a2e36;
-    --control: #7a7f88;
-    --action: #ffffff;
-    --on-action: #0a0a0a;
-    --link: #7da5f5;
-    --focus: #7da5f5;
-    --danger: #ff6961;
+  :root:not([data-theme]) {
+    color-scheme: dark;
   }
 }
 

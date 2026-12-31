@@ -5,6 +5,7 @@ import App from "./App.vue";
 import ChatLayout from "./components/ChatLayout.vue";
 import { fetchSignInOptions } from "./lib/api";
 import { getUser, showsSignIn, startGuest } from "./lib/auth";
+import { startTheme } from "./lib/theme";
 import AccountPage from "./pages/AccountPage.vue";
 import AgentsPage from "./pages/AgentsPage.vue";
 import ChatPage from "./pages/ChatPage.vue";
@@ -72,6 +73,7 @@ router.beforeEach(async (to) => {
 });
 
 // The language is loaded first, so that the wrong one never shows.
+startTheme();
 startI18n(
   {
     en: () => import("./locales/en").then(({ en }) => en),

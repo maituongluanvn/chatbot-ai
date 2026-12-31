@@ -50,6 +50,19 @@ test("a visitor chooses to chat as a guest, with only what a guest can use", asy
   await expect(sidebar(page).getByRole("link", { name: "Projects" })).toBeHidden();
   await expect(sidebar(page).getByRole("button", { name: "Sign out" })).toBeHidden();
 
+  // A guest has Settings too, with the mouse and with the keyboard.
+  const settings = sidebar(page).getByRole("button", { name: "Settings" });
+  await settings.click();
+  const settingsDialog = page.getByRole("dialog", { name: "Settings" });
+  await expect(settingsDialog.getByLabel("Theme")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settingsDialog).toBeHidden();
+  await settings.focus();
+  await page.keyboard.press("Enter");
+  await expect(settingsDialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(settingsDialog).toBeHidden();
+
   await page.getByRole("button", { name: "Start New Chat" }).click();
   await expect(page.getByRole("button", { name: "Attach files" })).toBeHidden();
   await send(page, "Hello as a guest");

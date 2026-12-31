@@ -132,6 +132,14 @@ export const en = {
     guestOnly: "You are chatting as a guest.",
     signIn: "Sign in",
   },
+  settings: {
+    open: "Settings",
+    title: "Settings",
+    theme: "Theme",
+    system: "System",
+    light: "Light",
+    dark: "Dark",
+  },
   dates: {
     today: "Today",
     yesterday: "Yesterday",
