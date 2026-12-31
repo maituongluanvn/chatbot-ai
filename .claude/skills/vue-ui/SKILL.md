@@ -49,3 +49,6 @@ looks right.
   Worker runs first for those paths. Name pages differently, as `/my-agents` is.
 - After a few screenshot failures, later ones fail with `reading 'split'` in `signed-in.ts`: each new worker takes the
   next block of seeded users and they run out. Fix or update the first failures, then run again.
+- A menu inside a list row (the Models page `RowMenu`) uses fixed positioning clamped to the viewport and flips above
+  when near the bottom, so the last row's menu stays on screen on a phone; it closes on outside pointerdown, and
+  Escape closes it and returns focus to the trigger.

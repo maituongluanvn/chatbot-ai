@@ -6,8 +6,8 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page), steps 1-2 of #34 (projects, memory), #70 (theme in Settings), #85 (accounts made by an admin). GitHub issues are the scope.
-- **Next:** #88 (Logs), then #89 (Users) and #90 (Models); plan in `docs/superpowers/plans/`. Later: #38, #34 step 3
+  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page), steps 1-2 of #34 (projects, memory), #70 (theme in Settings), #85 (accounts made by an admin), #90 (models as rows). GitHub issues are the scope.
+- **Next:** #88 (Logs), then #89 (Users); plan in `docs/superpowers/plans/`. Later: #38, #34 step 3
   (needs #38), #43 step 2 (Auto), #71 (files), #72 (a limit per model), #87 (server logs).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
@@ -30,6 +30,7 @@ Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
   Auto (#43 step 2) has nothing to route between yet. The usage page has only added up mock answers.
 - Production was deployed from a local machine; the GitHub deploy workflow has not succeeded yet.
+- The Models page rows, menu and details (#90) were only checked locally.
 
 ## Waiting for the owner
 
