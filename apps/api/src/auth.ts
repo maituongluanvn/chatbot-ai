@@ -1,8 +1,9 @@
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { schema } from "@chatbot-ai/db/schema";
 import { betterAuth } from "better-auth";
-import { admin, anonymous, captcha } from "better-auth/plugins";
+import { admin, anonymous, captcha, username } from "better-auth/plugins";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { hashPassword } from "./admin-accounts";
 import { LOCAL_AUTH_SECRET } from "./local-auth-secret";
 import type { SettingValues } from "./resolve-model";
 import type { Env } from "./types";
@@ -78,6 +79,16 @@ export function createAuth(
     database: drizzleAdapter(db, { provider: "sqlite", schema }),
     socialProviders: { ...(google && { google }), ...(github && { github }) },
     account: { encryptOAuthTokens: true },
+    // Only for the accounts that an admin makes (#85). The server makes every password, which
+    // is why one round of SHA-256 is enough. No route lets anyone sign up or choose one.
+    emailAndPassword: {
+      enabled: true,
+      disableSignUp: true,
+      password: {
+        hash: async (password) => hashPassword(password),
+        verify: async ({ hash, password }) => hashPassword(password) === hash,
+      },
+    },
     // For a callback that Better Auth cannot match to a sign-in, such as one opened twice.
     onAPIError: { errorURL: `${getAppOrigin(env)}/sign-in` },
     // Only reached through the browser's own origin, so only this header is trusted.
@@ -95,6 +106,10 @@ export function createAuth(
     },
     plugins: [
       admin(),
+      username({
+        usernameNormalization: (value) => value.trim().toLowerCase(),
+        validationOrder: { username: "post-normalization" },
+      }),
       // Guests (#57). index.ts decides who may start one, and usage.ts how much they may send.
       anonymous({
         generateName: () => "Guest",
@@ -109,8 +124,8 @@ export function createAuth(
             captcha({
               provider: "cloudflare-turnstile",
               secretKey: env.TURNSTILE_SECRET_KEY,
-              // The defaults are only for passwords, which this app does not have. A guest
-              // starts without a check: index.ts limits how many start from one address.
+              // A guest starts without a check: index.ts limits how many start from one address.
+              // Nor does a password sign-in: nobody can guess a password that the server made.
               endpoints: ["/sign-in/social"],
               ...(env.ENVIRONMENT !== "local" && {
                 allowedHostnames: [new URL(getAppOrigin(env)).hostname],
