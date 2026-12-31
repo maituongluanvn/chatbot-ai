@@ -1,3 +1,4 @@
+import { DAY_MS, MINUTE_MS } from "./time";
 import type { Env } from "./types";
 
 /** Keeps one user from filling the storage. */
@@ -26,9 +27,6 @@ export async function isWithinRate(
     .first<{ count: number }>();
   return row !== null;
 }
-
-const MINUTE_MS = 60_000;
-const DAY_MS = 24 * 60 * MINUTE_MS;
 
 export const mayUpload = async (env: Pick<Env, "DB">, userId: string) =>
   (await isWithinRate(env, `upload:${userId}`, 30, MINUTE_MS)) &&

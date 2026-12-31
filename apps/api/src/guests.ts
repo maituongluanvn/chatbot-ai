@@ -3,12 +3,11 @@ import { clearConversations } from "./conversations";
 import { clearProjects } from "./projects";
 import { isWithinRate } from "./rate-limit";
 import type { Db } from "./resolve-model";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 
 /** New guests from one address a day, so clearing cookies does not start the count again. */
 export const GUESTS_PER_ADDRESS_A_DAY = 5;
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * One key for everyone behind an address. An IPv6 user usually holds a whole /64, so the key

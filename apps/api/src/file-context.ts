@@ -1,6 +1,6 @@
 import { type ChatMessage, type FileInfo, isImage } from "@chatbot-ai/shared/schemas";
 import { convertToModelMessages, type FilePart, type ModelMessage, type TextPart } from "ai";
-import { BYTES_PER_TOKEN } from "./context";
+import { BYTES_PER_TOKEN, byteLength } from "./context";
 import { findFiles, textKeyOf } from "./files";
 import type { Db } from "./resolve-model";
 
@@ -80,7 +80,7 @@ export async function toModelMessages(
       const row = rows.get(id);
       const result = row ? await readText(bucket, textKeyOf(row), share) : null;
       if (!result || result.isCut) cutFiles.push(name);
-      documentBytes -= new TextEncoder().encode(result?.text ?? "").byteLength;
+      documentBytes -= byteLength(result?.text ?? "");
       const note = result?.isCut ? "\n[Only the first part of the file is here]" : "";
       content.set(id, {
         type: "text",

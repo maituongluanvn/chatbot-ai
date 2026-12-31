@@ -4,9 +4,7 @@ import {
   type ChatRequestBody,
   GUEST_LIMIT,
   isImage,
-  MEMORY_FRAME,
   type MessageMetadata,
-  TITLE_FRAME,
 } from "@chatbot-ai/shared/schemas";
 import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
 import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
@@ -16,7 +14,14 @@ import { drizzle } from "drizzle-orm/d1";
 import { sendAlert } from "./alerts";
 import { readClientFrame, toRequestFrame } from "./client-frames";
 import { loadConnection } from "./connection";
-import { BYTES_PER_TOKEN, IMAGE_TOKENS, MAX_CONTEXT_TOKENS, trimContext } from "./context";
+import {
+  BYTES_PER_TOKEN,
+  byteLength,
+  IMAGE_TOKENS,
+  MAX_CONTEXT_TOKENS,
+  tokensOf,
+  trimContext,
+} from "./context";
 import {
   FILE_INSTRUCTIONS,
   filesOf,
@@ -27,8 +32,9 @@ import {
 } from "./file-context";
 import { findFiles, markFiles, toFileInfo } from "./files";
 import { log } from "./log";
-import { MEMORY_BUDGET, memoryInstructions, writeMemories } from "./memory";
+import { MEMORY_BUDGET, memoryInstructions } from "./memory";
 import { describeError, explainFailure, getModel } from "./models";
+import { nameConversation, type PostTurn, saveMemories } from "./post-turn";
 import { storeOf } from "./projects";
 import { isWithinRate, maySend } from "./rate-limit";
 import {
@@ -37,16 +43,13 @@ import {
   type ModelRow,
   type ResolvedModel,
   resolveModel,
-  resolveTitleModel,
 } from "./resolve-model";
-import { writeTitle } from "./title";
+import { DAY_MS } from "./time";
 import type { Env } from "./types";
 import {
   costOf,
   dayOf,
   type Outcome,
-  recordAppCall,
-  recordTitle,
   releaseUsage,
   reserveUsage,
   settleUsage,
@@ -127,9 +130,6 @@ async function setupOf(env: Env, conversationId: string, modelId: string | null)
   };
 }
 
-const tokensOf = (text: string) =>
-  Math.ceil(new TextEncoder().encode(text).length / BYTES_PER_TOKEN);
-
 /** One answer, from the moment its message is accepted. */
 interface Turn {
   startedAt: number;
@@ -144,7 +144,7 @@ interface Turn {
 
 const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-const bytesOf = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
+const bytesOf = (value: unknown) => byteLength(JSON.stringify(value));
 
 /** The most tokens that one turn may use. One request must fit every model that may answer. */
 function budgetOf({ model, fallbacks }: ResolvedModel) {
@@ -283,8 +283,7 @@ export class ChatAgent extends AIChatAgent<Env> {
 
   /** Once a day. */
   private async alertSiteLimit(): Promise<void> {
-    const day = 24 * 60 * 60 * 1000;
-    if (await isWithinRate(this.env, `alert:site-limit:${dayOf(Date.now())}`, 1, day)) {
+    if (await isWithinRate(this.env, `alert:site-limit:${dayOf(Date.now())}`, 1, DAY_MS)) {
       await sendAlert(this.env, "The site has reached its daily cost limit. New messages wait.");
     }
   }
@@ -633,122 +632,23 @@ export class ChatAgent extends AIChatAgent<Env> {
     }
     // Not awaited: the answer is finished, whatever becomes of the title or the memory.
     if (status === "completed") {
-      this.ctx.waitUntil(this.nameConversation(requestId));
-      this.ctx.waitUntil(this.saveMemories(requestId));
+      const post = this.postTurn(requestId);
+      this.ctx.waitUntil(nameConversation(post));
+      this.ctx.waitUntil(saveMemories(post));
     }
   }
 
-  /** Gives an untitled conversation a title. A failure is only logged. */
-  private async nameConversation(requestId: string): Promise<void> {
-    const startedAt = Date.now();
-    const fields = { conversationId: this.name, requestId };
-    try {
-      const row = await this.env.DB.prepare(
-        "SELECT 1 FROM conversations WHERE id = ? AND title IS NULL AND deleted_at IS NULL",
-      )
-        .bind(this.name)
-        .first();
-      if (!row) return;
-
-      const model = await resolveTitleModel(this.db);
-      const { connection } = await loadConnection(this.env);
-      const { title, icon, tokens } = await writeTitle(
-        this.createModel(connection, model),
-        this.messages as ChatMessage[],
-      );
-      await recordTitle(
-        this.env,
-        {
-          requestId: `${this.usageKey(requestId)}:title`,
-          conversationId: this.name,
-          modelId: model.id,
-          tokens,
-          costMicros: costOf(model, tokens),
-        },
-        Date.now() - startedAt,
-      );
-      if (!title) throw new Error("Empty title");
-      // The user may have named it in the meantime.
-      const saved = await this.env.DB.prepare(
-        "UPDATE conversations SET title = ?, icon = ? WHERE id = ? AND title IS NULL RETURNING id",
-      )
-        .bind(title, icon, this.name)
-        .first();
-      if (saved) this.broadcast(JSON.stringify({ type: TITLE_FRAME, title, icon }));
-      this.logger.info("chat.title.ended", {
-        ...fields,
-        modelId: model.providerModelId,
-        latencyMs: Date.now() - startedAt,
-      });
-    } catch (error) {
-      this.logger.error("chat.title.failed", { ...fields, error: describeError(error) });
-    }
-  }
-
-  /** Saves what the answer taught about the project. A failure is only logged. */
-  private async saveMemories(requestId: string): Promise<void> {
-    const startedAt = Date.now();
-    const fields = { conversationId: this.name, requestId };
-    try {
-      // Read again: the chat may have left its project, or the project may be deleted.
-      const row = await this.env.DB.prepare(
-        `SELECT projects.id AS projectId FROM conversations
-         JOIN projects ON projects.id = conversations.project_id
-           AND projects.user_id = conversations.user_id
-           AND projects.deleted_at IS NULL
-         WHERE conversations.id = ? AND conversations.deleted_at IS NULL
-           AND projects.uses_memory = 1`,
-      )
-        .bind(this.name)
-        .first<{ projectId: string }>();
-      if (!row) return;
-
-      const model = await resolveTitleModel(this.db);
-      const { connection } = await loadConnection(this.env);
-      const { texts, tokens } = await writeMemories(
-        this.createModel(connection, model),
-        this.messages as ChatMessage[],
-      );
-      // The call cost the same whether or not it found a fact.
-      await recordAppCall(
-        this.env,
-        "memory",
-        {
-          requestId: `${this.usageKey(requestId)}:memory`,
-          conversationId: this.name,
-          modelId: model.id,
-          tokens,
-          costMicros: costOf(model, tokens),
-        },
-        Date.now() - startedAt,
-      );
-      if (texts.length === 0) return;
-
-      const now = Date.now();
-      const memories = texts.map((text, index) => ({
-        id: crypto.randomUUID(),
-        text,
-        sourceConversationId: this.name,
-        createdAt: now + index,
-      }));
-      // False once the project is deleted: nothing may outlive it.
-      if (!(await storeOf(this.env, row.projectId).addMemories(memories))) return;
-      // Every tab shows "Memory updated", and can undo it.
-      this.broadcast(
-        JSON.stringify({
-          type: MEMORY_FRAME,
-          projectId: row.projectId,
-          memories: memories.map(({ id, text }) => ({ id, text })),
-        }),
-      );
-      this.logger.info("chat.memory.ended", {
-        ...fields,
-        count: memories.length,
-        modelId: model.providerModelId,
-        latencyMs: Date.now() - startedAt,
-      });
-    } catch (error) {
-      this.logger.error("chat.memory.failed", { ...fields, error: describeError(error) });
-    }
+  /** What the work after this answer needs of the chat. */
+  private postTurn(requestId: string): PostTurn {
+    return {
+      env: this.env,
+      db: this.db,
+      conversationId: this.name,
+      requestId,
+      messages: this.messages as ChatMessage[],
+      createModel: this.createModel,
+      logger: this.logger,
+      broadcast: (payload) => this.broadcast(payload),
+    };
   }
 }

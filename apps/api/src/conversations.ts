@@ -9,6 +9,7 @@ import { getAgentByName } from "agents";
 import { and, desc, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { deleteFiles } from "./files";
+import { finishEach } from "./finish-each";
 import { log } from "./log";
 import { DEFAULT_MODEL_ID } from "./models";
 import type { Env } from "./types";
@@ -214,6 +215,12 @@ export async function finishDelete(db: Db, env: Env, id: string): Promise<void> 
   await db.delete(conversations).where(eq(conversations.id, id));
 }
 
+const logDeleteFailed = (conversationId: string, error: unknown) =>
+  log.error("conversation.delete.failed", {
+    conversationId,
+    error: error instanceof Error ? error.name : typeof error,
+  });
+
 /** Scheduled: finishes deletes that were interrupted. One failure does not stop the rest. */
 export async function retryDeletes(
   db: Db,
@@ -227,31 +234,14 @@ export async function retryDeletes(
     .orderBy(conversations.deletedAt)
     .limit(RETRY_BATCH);
 
-  let failed = 0;
-  for (const { id } of rows) {
-    try {
-      await finishDelete(db, env, id);
-    } catch (error) {
-      failed += 1;
-      log.error("conversation.delete.failed", {
-        conversationId: id,
-        error: error instanceof Error ? error.name : typeof error,
-      });
-    }
-  }
-  return { finished: rows.length - failed, failed };
+  return finishEach(
+    rows.map(({ id }) => id),
+    (id) => finishDelete(db, env, id),
+    logDeleteFailed,
+  );
 }
 
 /** Only for conversations already marked as deleted. The scheduled job retries a failure. */
 export async function clearConversations(db: Db, env: Env, ids: string[]): Promise<void> {
-  for (const id of ids) {
-    try {
-      await finishDelete(db, env, id);
-    } catch (error) {
-      log.error("conversation.delete.failed", {
-        conversationId: id,
-        error: error instanceof Error ? error.name : typeof error,
-      });
-    }
-  }
+  await finishEach(ids, (id) => finishDelete(db, env, id), logDeleteFailed);
 }

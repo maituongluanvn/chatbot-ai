@@ -1,10 +1,7 @@
 import { DurableObject } from "cloudflare:workers";
 import { MAX_MEMORIES, MAX_MEMORY_LENGTH, type Memory } from "@chatbot-ai/shared/schemas";
-import { BYTES_PER_TOKEN } from "./context";
+import { tokensOf } from "./context";
 import type { Env } from "./types";
-
-const tokensOf = (text: string) =>
-  Math.ceil(new TextEncoder().encode(text).length / BYTES_PER_TOKEN);
 
 /**
  * One per project, named by its ID. It alone holds the project's instructions and memories

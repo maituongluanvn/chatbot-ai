@@ -36,6 +36,8 @@ async function call(path: string, init: RequestInit = {}): Promise<Response> {
   const response = await fetch(`/api${path}`, {
     ...init,
     headers: init.body ? { "Content-Type": "application/json" } : undefined,
+  }).catch(() => {
+    throw new LocalError({ key: "errors.noAnswer" });
   });
   if (response.status === 401) goToSignIn();
   return response;
@@ -80,13 +82,26 @@ async function expectOk(response: Response): Promise<Response> {
   throw new LocalError(body.success ? { raw: body.data.error } : { key: "errors.generic" });
 }
 
-const offline = () => {
-  throw new LocalError({ key: "errors.noAnswer" });
-};
+/** Sends a JSON body and parses the answer. Throws a LocalError when the server refuses. */
+async function sendJson<T>(
+  schema: { parse: (value: unknown) => T },
+  method: string,
+  path: string,
+  body: unknown,
+): Promise<T> {
+  const response = await expectOk(await call(path, { method, body: JSON.stringify(body) }));
+  return schema.parse(await response.json());
+}
+
+/** Another tab may have deleted it already. */
+async function deleteIgnoringMissing(path: string): Promise<void> {
+  const response = await call(path, { method: "DELETE" });
+  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+}
 
 /** Saves the file through a link, as a click on one would. */
 export async function exportData(): Promise<void> {
-  const response = await expectOk(await call("/account/export").catch(offline));
+  const response = await expectOk(await call("/account/export"));
   const url = URL.createObjectURL(await response.blob());
   const link = document.createElement("a");
   link.href = url;
@@ -97,7 +112,7 @@ export async function exportData(): Promise<void> {
 
 export async function deleteAccount(email: string): Promise<void> {
   const init = { method: "DELETE", body: JSON.stringify({ email }) };
-  await expectOk(await call("/account", init).catch(offline));
+  await expectOk(await call("/account", init));
 }
 
 export async function fetchModels(): Promise<{ models: ModelOption[]; files: FileLimits }> {
@@ -158,24 +173,17 @@ export async function fetchAgents(): Promise<Agent[]> {
 }
 
 /** Throws a LocalError, which can say why the server refused. */
-export async function postAgent(agent: CreateAgent): Promise<Agent> {
-  const init = { method: "POST", body: JSON.stringify(agent) };
-  return AgentSchema.parse(
-    await (await expectOk(await call("/agents", init).catch(offline))).json(),
-  );
+export function postAgent(agent: CreateAgent): Promise<Agent> {
+  return sendJson(AgentSchema, "POST", "/agents", agent);
 }
 
 /** Throws a LocalError, which can say why the server refused. */
-export async function patchAgent(id: string, change: UpdateAgent): Promise<Agent> {
-  const init = { method: "PATCH", body: JSON.stringify(change) };
-  const response = await expectOk(await call(`/agents/${id}`, init).catch(offline));
-  return AgentSchema.parse(await response.json());
+export function patchAgent(id: string, change: UpdateAgent): Promise<Agent> {
+  return sendJson(AgentSchema, "PATCH", `/agents/${id}`, change);
 }
 
-export async function deleteAgent(id: string): Promise<void> {
-  const response = await call(`/agents/${id}`, { method: "DELETE" });
-  // Another tab may have deleted it already.
-  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+export function deleteAgent(id: string): Promise<void> {
+  return deleteIgnoringMissing(`/agents/${id}`);
 }
 
 export async function patchConversation(
@@ -186,10 +194,8 @@ export async function patchConversation(
   return ConversationSchema.parse(await read(await call(`/conversations/${id}`, init)));
 }
 
-export async function deleteConversation(id: string): Promise<void> {
-  const response = await call(`/conversations/${id}`, { method: "DELETE" });
-  // Another tab may have deleted it already.
-  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+export function deleteConversation(id: string): Promise<void> {
+  return deleteIgnoringMissing(`/conversations/${id}`);
 }
 
 export async function fetchProjects(): Promise<Project[]> {
@@ -201,25 +207,18 @@ export async function fetchProject(id: string): Promise<ProjectDetail> {
 }
 
 /** Throws a LocalError, which can say why the server refused. */
-export async function postProject(name: string): Promise<Project> {
-  const init = { method: "POST", body: JSON.stringify({ name }) };
-  return ProjectSchema.parse(
-    await (await expectOk(await call("/projects", init).catch(offline))).json(),
-  );
+export function postProject(name: string): Promise<Project> {
+  return sendJson(ProjectSchema, "POST", "/projects", { name });
 }
 
 /** Throws a LocalError, which can say why the server refused. */
-export async function patchProject(id: string, change: UpdateProject): Promise<ProjectDetail> {
-  const init = { method: "PATCH", body: JSON.stringify(change) };
-  const response = await expectOk(await call(`/projects/${id}`, init).catch(offline));
-  return ProjectDetailSchema.parse(await response.json());
+export function patchProject(id: string, change: UpdateProject): Promise<ProjectDetail> {
+  return sendJson(ProjectDetailSchema, "PATCH", `/projects/${id}`, change);
 }
 
 /** Its chats move out of it, or are deleted with it. */
-export async function deleteProject(id: string, chats: "move-out" | "delete"): Promise<void> {
-  const response = await call(`/projects/${id}?chats=${chats}`, { method: "DELETE" });
-  // Another tab may have deleted it already.
-  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+export function deleteProject(id: string, chats: "move-out" | "delete"): Promise<void> {
+  return deleteIgnoringMissing(`/projects/${id}?chats=${chats}`);
 }
 
 export async function fetchMemories(id: string): Promise<Memory[]> {
@@ -227,16 +226,10 @@ export async function fetchMemories(id: string): Promise<Memory[]> {
 }
 
 /** Throws a LocalError, which can say why the server refused. */
-export async function patchMemory(id: string, memoryId: string, text: string): Promise<Memory> {
-  const init = { method: "PATCH", body: JSON.stringify({ text }) };
-  const response = await expectOk(
-    await call(`/projects/${id}/memories/${memoryId}`, init).catch(offline),
-  );
-  return MemorySchema.parse(await response.json());
+export function patchMemory(id: string, memoryId: string, text: string): Promise<Memory> {
+  return sendJson(MemorySchema, "PATCH", `/projects/${id}/memories/${memoryId}`, { text });
 }
 
-export async function deleteMemory(id: string, memoryId: string): Promise<void> {
-  const response = await call(`/projects/${id}/memories/${memoryId}`, { method: "DELETE" });
-  // Another tab may have removed it already.
-  if (!response.ok && response.status !== 404) throw new Error(`HTTP ${response.status}`);
+export function deleteMemory(id: string, memoryId: string): Promise<void> {
+  return deleteIgnoringMissing(`/projects/${id}/memories/${memoryId}`);
 }

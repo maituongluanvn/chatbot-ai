@@ -25,24 +25,20 @@ import {
   removeMember,
   resetMemberPassword,
 } from "../lib/api";
+import { useLoad } from "../lib/load";
 import { ROLES } from "../lib/roles";
 import { may, me } from "../lib/session";
 import { say } from "../lib/toast";
 
 const members = ref<TeamMember[]>([]);
-const status = ref<"loading" | "ready" | "error">("loading");
-const loadError = ref<string | null>(null);
 
-async function load() {
-  status.value = "loading";
-  try {
-    members.value = await fetchTeam();
-    status.value = "ready";
-  } catch (cause) {
-    loadError.value = messageOf(cause);
-    status.value = "error";
-  }
-}
+const {
+  status,
+  error: loadError,
+  load,
+} = useLoad(async () => {
+  members.value = await fetchTeam();
+});
 onMounted(load);
 
 const roleOptions = computed(() =>

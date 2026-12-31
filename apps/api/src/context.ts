@@ -4,10 +4,16 @@ export const MAX_CONTEXT_TOKENS = 32_000;
 
 const encoder = new TextEncoder();
 
+/** Bytes of text as UTF-8. */
+export const byteLength = (text: string): number => encoder.encode(text).length;
+
 // There is no tokenizer for every open model. Three bytes a token errs on the high side.
 export const BYTES_PER_TOKEN = 3;
 // Models scale an image down, so its size in bytes says little about its tokens.
 export const IMAGE_TOKENS = 1500;
+
+/** An estimate, with the same ratio that the context budget uses. */
+export const tokensOf = (text: string): number => Math.ceil(byteLength(text) / BYTES_PER_TOKEN);
 
 const estimateTokens = ({ content }: ModelMessage): number => {
   const parts = typeof content === "string" ? [] : content;
