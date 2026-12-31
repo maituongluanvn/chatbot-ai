@@ -111,3 +111,6 @@ something here does not match what you see, then correct this file.
 - In `@cloudflare/vitest-plugin` 1.13 tests, `vi.spyOn(console, ...)` has no effect and `vi.mock("./models")` did not
   reach the import inside `chat-agent.ts`. Replace a field on the instance with `runInDurableObject` instead, as
   `withAgent` in `apps/api/src/test-chat.ts` does.
+- Scripts under `apps/api/scripts/` run with plain Node, which needs the `.ts` extension on every relative import
+  they reach: `dev-session.ts` imports `./time.ts`. Vitest and tsc accept an extensionless import, so the first
+  sign is the Playwright job failing in `seed-sessions.ts` with `ERR_MODULE_NOT_FOUND`.

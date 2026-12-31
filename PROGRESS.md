@@ -6,7 +6,7 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, memory), #85 (accounts made by an admin). GitHub issues are the scope.
+  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page) and steps 1-2 of #34 (projects, memory), #85 (accounts made an admin), #93 (cleanup of shared helpers). GitHub issues are the scope.
 - **Next:** #88 (Logs), then #89 (Users) and #90 (Models); plan in `docs/superpowers/plans/`. Later: #38, #34 step 3
   (needs #38), #43 step 2 (Auto), #70 (theme), #71 (files), #72 (a limit per model), #87 (server logs).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
