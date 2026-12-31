@@ -122,8 +122,8 @@ export async function addModel(
   const write = env.DB.prepare(
     `INSERT INTO models (id, provider_model_id, label, description, supports_tools,
        supports_images, context_tokens, max_output_tokens, reasoning_effort, input_price,
-       output_price)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+       output_price, daily_messages)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
   ).bind(
     id,
     input.providerModelId,
@@ -136,6 +136,7 @@ export async function addModel(
     input.reasoningEffort,
     input.inputPrice,
     input.outputPrice,
+    input.dailyMessages,
   );
   const change = { actor, action: "model.add", target: id, after: input };
   if (!(await writeWithAudit(env, write, change))) {
@@ -155,6 +156,7 @@ const COLUMNS = {
   reasoningEffort: "reasoning_effort",
   inputPrice: "input_price",
   outputPrice: "output_price",
+  dailyMessages: "daily_messages",
   fallbackModelId: "fallback_model_id",
 } as const satisfies Record<keyof UpdateModel, string>;
 

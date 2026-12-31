@@ -221,8 +221,13 @@ const UsageSumsSchema = z.object({
   costUsd: z.number(),
 });
 
-/** One enabled model and the messages that a user sent to it today. */
-const ModelTodaySchema = z.object({ id: z.string(), label: z.string(), messages: z.number() });
+/** One enabled model, its daily message limit for a user, and today's messages. */
+const ModelTodaySchema = z.object({
+  id: z.string(),
+  label: z.string(),
+  messages: z.number(),
+  limit: z.number().nullable(),
+});
 
 /** Always the signed-in user's own usage. Days and months are in UTC. */
 export const UserUsageSchema = z.object({

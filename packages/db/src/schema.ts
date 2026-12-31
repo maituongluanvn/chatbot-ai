@@ -125,6 +125,8 @@ export const models = sqliteTable("models", {
   reasoningEffort: text("reasoning_effort", { enum: ["none", "low", "medium", "high"] }),
   inputPrice: real("input_price").notNull(),
   outputPrice: real("output_price").notNull(),
+  /** Null means no limit of its own, only the user's and the site's. */
+  dailyMessages: integer("daily_messages"),
   fallbackModelId: text("fallback_model_id").references((): AnySQLiteColumn => models.id),
   health: text("health", { enum: ["untested", "ok", "failed"] })
     .notNull()

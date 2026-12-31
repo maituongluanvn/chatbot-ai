@@ -102,6 +102,27 @@ test("a user picks a model for one chat, and it stays after a reload", async ({ 
   await expect.poll(() => answeredBy(page)).toEqual(["mock:@cf/google/gemma-4-26b-a4b-it"]);
 });
 
+test("a model has a daily message limit for each user, or none", async ({ page }) => {
+  await signInAsAdmin(page);
+  await openPage(page, "Models");
+  const card = page.getByRole("listitem", { name: "Qwen 3.8 27B" });
+  await expect(card).not.toContainText("messages a day per user");
+
+  await card.getByRole("button", { name: "Edit" }).click();
+  const dialog = page.getByRole("dialog", { name: "Edit Qwen 3.8 27B" });
+  await dialog.getByLabel("Messages a day per user").fill("25");
+  await dialog.getByRole("button", { name: "Save" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(card).toContainText("25 messages a day per user");
+
+  await card.getByRole("button", { name: "Edit" }).click();
+  const edit = page.getByRole("dialog", { name: "Edit Qwen 3.8 27B" });
+  await edit.getByLabel("Messages a day per user").fill("");
+  await edit.getByRole("button", { name: "Save" }).click();
+  await expect(edit).toBeHidden();
+  await expect(card).not.toContainText("messages a day per user");
+});
+
 test("the settings page saves the system prompt", async ({ page }) => {
   await signInAsAdmin(page);
   await openPage(page, "Settings");

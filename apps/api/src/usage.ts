@@ -49,6 +49,14 @@ const HAS_GUEST_MESSAGES = `(NOT EXISTS (SELECT 1 FROM user u WHERE u.id = c.use
 const HAS_TOKENS = `${used("tokens", "input_tokens + output_tokens", OWNER)} + ?6 + ?7
   <= COALESCE(q.daily_tokens, ?5)`;
 const HAS_BUDGET = `${used("cost_micros", "cost_micros", "")} + ?8 <= ?9`;
+// A model with its own daily limit for each user. NULL means it has none.
+const MODEL_DAILY = "(SELECT m.daily_messages FROM models m WHERE m.id = ?12)";
+const USED_MODEL = `((SELECT COALESCE(SUM(d.messages), 0) FROM usage_daily d
+    WHERE d.day = ?2 AND d.user_id = c.user_id AND d.model_id = ?12)
+  + (SELECT COUNT(*) FROM usage_events e
+     WHERE e.status = 'reserved' AND e.expires_at > ?3 AND e.day = ?2
+       AND e.user_id = c.user_id AND e.model_id = ?12))`;
+const HAS_MODEL_MESSAGES = `(${MODEL_DAILY} IS NULL OR ${USED_MODEL} < ${MODEL_DAILY})`;
 const OF_CONVERSATION = `FROM conversations c LEFT JOIN user_quotas q ON q.user_id = c.user_id
   WHERE c.id = ?1`;
 
@@ -60,7 +68,8 @@ export interface Reservation {
   costMicros: number;
 }
 
-export type ReserveResult = "reserved" | "known" | "guest-limit" | "user-limit" | "site-limit";
+export type ReserveResult =
+  "reserved" | "known" | "guest-limit" | "user-limit" | "model-limit" | "site-limit";
 
 /**
  * Checks every limit and reserves the most that an answer may use, in one statement: with a
@@ -89,8 +98,8 @@ export async function reserveUsage(
     `INSERT INTO usage_events (request_id, kind, user_id, conversation_id, model_id, day, status,
        input_tokens, output_tokens, cost_micros, created_at, expires_at)
      SELECT ?11, 'chat', c.user_id, c.id, ?12, ?2, 'reserved', ?6, ?7, ?8, ?3, ?13
-     ${OF_CONVERSATION} AND ${HAS_GUEST_MESSAGES} AND ${HAS_MESSAGES} AND ${HAS_TOKENS}
-       AND ${HAS_BUDGET}
+     ${OF_CONVERSATION} AND ${HAS_GUEST_MESSAGES} AND ${HAS_MODEL_MESSAGES}
+       AND ${HAS_MESSAGES} AND ${HAS_TOKENS} AND ${HAS_BUDGET}
      ON CONFLICT (request_id) DO NOTHING`,
   )
     .bind(...values, requestId, modelId, now + RESERVATION_MS)
@@ -101,15 +110,19 @@ export async function reserveUsage(
   const [event, state] = await DB.batch<Record<string, unknown>>([
     DB.prepare("SELECT 1 FROM usage_events WHERE request_id = ?").bind(requestId),
     DB.prepare(
-      `SELECT ${HAS_GUEST_MESSAGES} AS guest, ${HAS_MESSAGES} AS messages, ${HAS_TOKENS} AS tokens
+      `SELECT ${HAS_GUEST_MESSAGES} AS guest, ${HAS_MODEL_MESSAGES} AS model,
+         ${HAS_MESSAGES} AS messages, ${HAS_TOKENS} AS tokens
        ${OF_CONVERSATION}`,
-    ).bind(...values),
+    ).bind(...values, requestId, modelId),
   ]);
   if (event.results.length > 0) return "known";
   const row = state.results[0];
+  if (!row) return "user-limit";
   // A guest with messages left who meets another limit learns about that one instead.
-  if (row && !row.guest) return "guest-limit";
-  return row?.messages && row.tokens ? "site-limit" : "user-limit";
+  if (!row.guest) return "guest-limit";
+  if (!row.messages || !row.tokens) return "user-limit";
+  if (!row.model) return "model-limit";
+  return "site-limit";
 }
 
 export interface Outcome {

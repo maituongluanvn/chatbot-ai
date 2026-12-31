@@ -29,6 +29,7 @@ const form = reactive({
   reasoningEffort: model?.reasoningEffort ?? "",
   inputPrice: String(model?.inputPrice ?? ""),
   outputPrice: String(model?.outputPrice ?? ""),
+  dailyMessages: model?.dailyMessages == null ? "" : String(model.dailyMessages),
   supportsTools: model?.supportsTools ?? false,
   supportsImages: model?.supportsImages ?? false,
   fallbackModelId: model?.fallbackModelId ?? "",
@@ -98,6 +99,7 @@ const FIELD_NAMES: Record<string, string> = {
   maxOutputTokens: "Output limit",
   inputPrice: "Input price",
   outputPrice: "Output price",
+  dailyMessages: "Messages a day per user",
 };
 
 const toNumber = (value: string) => (value.trim() ? Number(value) : Number.NaN);
@@ -111,6 +113,7 @@ const submit = async () => {
     inputPrice: toNumber(form.inputPrice),
     outputPrice: toNumber(form.outputPrice),
     reasoningEffort: form.reasoningEffort || null,
+    dailyMessages: form.dailyMessages.trim() ? Number(form.dailyMessages) : null,
   });
   if (!parsed.success) {
     const field = String(parsed.error.issues[0]?.path[0]);
@@ -157,11 +160,11 @@ const submit = async () => {
         <Input v-model="form.outputPrice" inputmode="decimal" />
       </Field>
     </div>
-    <Field
-      label="Reasoning effort"
-      :hint="model ? 'After a change, test the model again.' : undefined"
-    >
+    <Field label="Reasoning effort" :hint="model ? 'After a change, test the model again.' : undefined">
       <Select v-model="form.reasoningEffort" :options="efforts" />
+    </Field>
+    <Field label="Messages a day per user" hint="Leave empty for no limit of its own.">
+      <Input v-model="form.dailyMessages" inputmode="numeric" />
     </Field>
     <Field v-if="model" label="Fallback" hint="Answers when this model fails to start.">
       <Select v-model="form.fallbackModelId" :options="fallbacks" />

@@ -109,6 +109,8 @@ const modelFields = {
   reasoningEffort: z.enum(REASONING_EFFORTS).nullable(),
   inputPrice: price,
   outputPrice: price,
+  /** Null means no limit of its own for a user in a day. */
+  dailyMessages: z.number().int().min(0).max(100_000).nullable(),
 };
 
 /**

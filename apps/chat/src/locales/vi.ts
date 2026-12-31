@@ -69,6 +69,7 @@ export const vi: Messages = {
     dailyReset: "Đã đạt giới hạn trong ngày. Giới hạn đặt lại lúc {time}.",
     guestLimitReached: "Bạn đã dùng hết giới hạn dành cho khách. Giới hạn này không đặt lại.",
     modelsToday: "Theo mô hình hôm nay",
+    modelLimit: "Tin nhắn {model} hôm nay",
     modelMessages: "{count} tin nhắn",
     noModels: "Chưa bật mô hình nào.",
     tokensOf: "Token: {count} trên {max}",
