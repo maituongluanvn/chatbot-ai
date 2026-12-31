@@ -152,10 +152,13 @@ export async function deleteAccount(
   userId: string,
   email: string,
 ): Promise<{ conversations: string[]; projects: string[] } | null> {
-  const row = await DB.prepare("SELECT email FROM user WHERE id = ?")
+  // An account that an admin made is known by its username: its address is made up.
+  const row = await DB.prepare(
+    "SELECT COALESCE(username, email) AS known_as FROM user WHERE id = ?",
+  )
     .bind(userId)
-    .first<{ email: string }>();
-  if (row?.email.toLowerCase() !== email.trim().toLowerCase()) return null;
+    .first<{ known_as: string }>();
+  if (row?.known_as.toLowerCase() !== email.trim().toLowerCase()) return null;
   return removeUser({ DB }, userId);
 }
 

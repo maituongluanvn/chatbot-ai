@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { type Text, useI18n, useText } from "@chatbot-ai/i18n";
 import type { SignInOptions } from "@chatbot-ai/shared";
-import { Button, LanguageSelect } from "@chatbot-ai/ui/components";
+import { Button, Field, Input, LanguageSelect } from "@chatbot-ai/ui/components";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchSignInOptions } from "../lib/api";
-import { isGuest, type Provider, signIn, startGuest } from "../lib/auth";
+import { isGuest, type Provider, signIn, signInWithPassword, startGuest } from "../lib/auth";
 import { showTurnstile } from "../lib/turnstile";
 
 const { t, locale } = useI18n();
@@ -91,6 +91,19 @@ const startAsGuest = async () => {
   isStarting.value = false;
 };
 
+const username = ref("");
+const password = ref("");
+const startWithPassword = async () => {
+  isStarting.value = true;
+  failure.value = await signInWithPassword(username.value, password.value).catch(
+    (): Text => ({ key: "signIn.unreachable" }),
+  );
+  // A full page load, so nothing of a guest stays in memory.
+  if (!failure.value) return window.location.assign(returnTo());
+  isStarting.value = false;
+  password.value = "";
+};
+
 const start = async (provider: Provider) => {
   isStarting.value = true;
   failure.value = await signIn(provider, returnTo(), token.value).catch(
@@ -121,6 +134,22 @@ const start = async (provider: Provider) => {
       >
         {{ t("signIn.continueWith", { name }) }}
       </Button>
+      <p class="text-sm text-ink-muted" aria-hidden="true">{{ t("signIn.or") }}</p>
+      <form class="flex flex-col gap-3 text-left" @submit.prevent="startWithPassword">
+        <Field :label="t('signIn.username')">
+          <Input
+            v-model="username"
+            autocomplete="username"
+            autocapitalize="none"
+            spellcheck="false"
+            required
+          />
+        </Field>
+        <Field :label="t('signIn.password')">
+          <Input v-model="password" type="password" autocomplete="current-password" required />
+        </Field>
+        <Button type="submit" :disabled="isStarting">{{ t("signIn.submit") }}</Button>
+      </form>
       <template v-if="canStartGuest">
         <p class="text-sm text-ink-muted" aria-hidden="true">{{ t("signIn.or") }}</p>
         <Button variant="secondary" :disabled="isLoading || isStarting" @click="startAsGuest">

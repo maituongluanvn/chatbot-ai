@@ -9,6 +9,10 @@ export const vi: Messages = {
     unavailableHelp: "Không kiểm tra được ai đang đăng nhập. Hãy kiểm tra kết nối rồi thử lại.",
   },
   signIn: {
+    username: "Tên đăng nhập",
+    password: "Mật khẩu",
+    submit: "Đăng nhập",
+    wrongPassword: "Sai tên đăng nhập hoặc mật khẩu.",
     heading: "Đăng nhập để trò chuyện",
     deleted: "Tài khoản của bạn đã được xóa.",
     continueWith: "Tiếp tục với {name}",
@@ -37,6 +41,7 @@ export const vi: Messages = {
     backAsGuest: "Quay lại cuộc trò chuyện",
   },
   account: {
+    username: "Tên đăng nhập",
     title: "Tài khoản của bạn",
     name: "Tên",
     email: "Email",
@@ -50,7 +55,7 @@ export const vi: Messages = {
     deleteButton: "Xóa tài khoản",
     deleteTitle: "Xóa tài khoản của bạn?",
     deleteWarning: "Mọi cuộc trò chuyện và tệp của bạn sẽ bị xóa vĩnh viễn.",
-    typeToConfirm: "Nhập {email} để xác nhận",
+    typeToConfirm: "Nhập {name} để xác nhận",
   },
   usage: {
     title: "Mức sử dụng",

@@ -8,6 +8,10 @@ export const en = {
     unavailableHelp: "We could not check who is signed in. Check your connection, then try again.",
   },
   signIn: {
+    username: "Username",
+    password: "Password",
+    submit: "Sign in",
+    wrongPassword: "Wrong username or password.",
     heading: "Sign in to chat",
     deleted: "Your account is deleted.",
     continueWith: "Continue with {name}",
@@ -34,6 +38,7 @@ export const en = {
     backAsGuest: "Back to the chat",
   },
   account: {
+    username: "Username",
     title: "Your account",
     name: "Name",
     email: "Email",
@@ -47,7 +52,7 @@ export const en = {
     deleteButton: "Delete account",
     deleteTitle: "Delete your account?",
     deleteWarning: "All your chats and files will be deleted for good.",
-    typeToConfirm: "Type {email} to confirm",
+    typeToConfirm: "Type {name} to confirm",
   },
   usage: {
     title: "Usage",
