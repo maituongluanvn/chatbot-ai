@@ -2,25 +2,21 @@
 import type { AuditPage } from "@chatbot-ai/shared/admin";
 import { Button, ErrorNotice, PageHeader } from "@chatbot-ai/ui/components";
 import { onMounted, ref } from "vue";
-import { fetchAudit, messageOf } from "../lib/api";
+import { fetchAudit } from "../lib/api";
+import { useLoad } from "../lib/load";
 
 const entries = ref<AuditPage["entries"]>([]);
 const nextBefore = ref<number | null>(null);
-const status = ref<"loading" | "ready" | "error">("loading");
-const error = ref("");
 
-async function loadMore() {
-  status.value = "loading";
-  try {
-    const page = await fetchAudit(nextBefore.value);
-    entries.value.push(...page.entries);
-    nextBefore.value = page.nextBefore;
-    status.value = "ready";
-  } catch (cause) {
-    error.value = messageOf(cause);
-    status.value = "error";
-  }
-}
+const {
+  status,
+  error,
+  load: loadMore,
+} = useLoad(async () => {
+  const page = await fetchAudit(nextBefore.value);
+  entries.value.push(...page.entries);
+  nextBefore.value = page.nextBefore;
+});
 onMounted(loadMore);
 
 const ACTIONS: Record<string, string> = {
@@ -76,7 +72,7 @@ const show = (value: unknown) =>
   <p v-if="status === 'loading'" role="status" class="mt-4 text-ink-muted">Loading...</p>
   <ErrorNotice
     v-if="status === 'error'"
-    :message="error"
+    :message="error ?? ''"
     can-retry
     class="mt-4"
     @retry="loadMore"

@@ -3,7 +3,8 @@ import type { AdminPermission } from "@chatbot-ai/shared/admin";
 import { AppShell, Button, LoadState, Toast } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref, watch } from "vue";
 import { isNavigationFailure, NavigationFailureType, useRoute, useRouter } from "vue-router";
-import { messageOf, signOut } from "../lib/api";
+import { signOut } from "../lib/api";
+import { useLoad } from "../lib/load";
 import { ROLES } from "../lib/roles";
 import { loadMe, may, me } from "../lib/session";
 import { say, toast } from "../lib/toast";
@@ -25,19 +26,10 @@ const route = useRoute();
 const router = useRouter();
 const isAllowed = computed(() => !route.meta.permission || may(route.meta.permission));
 
-const status = ref<"loading" | "ready" | "error">("loading");
-const error = ref<string | null>(null);
-async function load() {
-  status.value = "loading";
+const { status, error, load } = useLoad(async () => {
   me.value = null; // Someone else may have signed in since.
-  try {
-    await loadMe();
-    status.value = "ready";
-  } catch (cause) {
-    error.value = messageOf(cause);
-    status.value = "error";
-  }
-}
+  await loadMe();
+});
 onMounted(load);
 
 const isMenuOpen = ref(false);

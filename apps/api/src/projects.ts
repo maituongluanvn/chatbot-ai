@@ -7,6 +7,7 @@ import {
   type UpdateProject,
 } from "@chatbot-ai/shared/schemas";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
+import { finishEach } from "./finish-each";
 import { log } from "./log";
 import type { Db } from "./resolve-model";
 import type { Env } from "./types";
@@ -199,6 +200,12 @@ export async function finishProjectDelete(db: Db, env: Env, id: string): Promise
   await db.delete(projects).where(eq(projects.id, id));
 }
 
+const logDeleteFailed = (projectId: string, error: unknown) =>
+  log.error("project.delete.failed", {
+    projectId,
+    error: error instanceof Error ? error.name : typeof error,
+  });
+
 /** Scheduled: finishes deletes that were interrupted. One failure does not stop the rest. */
 export async function retryProjectDeletes(
   db: Db,
@@ -211,31 +218,14 @@ export async function retryProjectDeletes(
     .where(lt(projects.deletedAt, new Date(now - RETRY_AFTER_MS)))
     .orderBy(projects.deletedAt)
     .limit(RETRY_BATCH);
-  let failed = 0;
-  for (const { id } of rows) {
-    try {
-      await finishProjectDelete(db, env, id);
-    } catch (error) {
-      failed += 1;
-      log.error("project.delete.failed", {
-        projectId: id,
-        error: error instanceof Error ? error.name : typeof error,
-      });
-    }
-  }
-  return { finished: rows.length - failed, failed };
+  return finishEach(
+    rows.map(({ id }) => id),
+    (id) => finishProjectDelete(db, env, id),
+    logDeleteFailed,
+  );
 }
 
 /** Only for projects already marked as deleted. The scheduled job retries a failure. */
 export async function clearProjects(db: Db, env: Env, ids: string[]): Promise<void> {
-  for (const id of ids) {
-    try {
-      await finishProjectDelete(db, env, id);
-    } catch (error) {
-      log.error("project.delete.failed", {
-        projectId: id,
-        error: error instanceof Error ? error.name : typeof error,
-      });
-    }
-  }
+  await finishEach(ids, (id) => finishProjectDelete(db, env, id), logDeleteFailed);
 }

@@ -24,13 +24,12 @@ import {
   removeConnection,
   saveConnection,
 } from "../lib/api";
+import { useLoad } from "../lib/load";
 import { say } from "../lib/toast";
 
 const connection = ref<AdminConnection | null>(null);
 const models = ref<AdminModel[]>([]);
 const defaultModel = computed(() => models.value.find(({ isDefault }) => isDefault));
-const status = ref<"loading" | "ready" | "error">("loading");
-const loadError = ref<string | null>(null);
 const form = reactive({
   mode: "token" as "binding" | "token",
   accountId: "",
@@ -53,19 +52,16 @@ function show(next: AdminConnection) {
   });
 }
 
-async function load() {
-  status.value = "loading";
-  try {
-    const [current, list] = await Promise.all([fetchConnection(), fetchModels()]);
-    models.value = list;
-    form.providerModelId = defaultModel.value?.providerModelId ?? "";
-    show(current);
-    status.value = "ready";
-  } catch (cause) {
-    loadError.value = messageOf(cause);
-    status.value = "error";
-  }
-}
+const {
+  status,
+  error: loadError,
+  load,
+} = useLoad(async () => {
+  const [current, list] = await Promise.all([fetchConnection(), fetchModels()]);
+  models.value = list;
+  form.providerModelId = defaultModel.value?.providerModelId ?? "";
+  show(current);
+});
 onMounted(load);
 
 const SOURCES = {

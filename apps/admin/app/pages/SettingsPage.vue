@@ -23,6 +23,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref } from "vue";
 import { onBeforeRouteLeave } from "vue-router";
 import SettingsGroup from "../components/SettingsGroup.vue";
 import { fetchModels, fetchSettings, messageOf, patchSettings, sendTestAlert } from "../lib/api";
+import { useLoad } from "../lib/load";
 import { may } from "../lib/session";
 import { say } from "../lib/toast";
 
@@ -44,8 +45,6 @@ type Key = (typeof GROUPS)[Group][number];
 const isReadonly = computed(() => !may("settings.edit"));
 const settings = ref<AdminSettings | null>(null);
 const models = ref<AdminModel[]>([]);
-const status = ref<"loading" | "ready" | "error">("loading");
-const loadError = ref<string | null>(null);
 const saving = ref<Group | "alerts" | null>(null);
 const errors = reactive<Partial<Record<Group | "alerts", string>>>({});
 
@@ -81,17 +80,14 @@ const isChanged = (key: Key) =>
 const hasChanges = (group: Group) => GROUPS[group].some(isChanged);
 const isDirty = computed(() => (Object.keys(GROUPS) as Group[]).some(hasChanges));
 
-async function load() {
-  status.value = "loading";
-  try {
-    [settings.value, models.value] = await Promise.all([fetchSettings(), fetchModels()]);
-    for (const key of Object.values(GROUPS).flat()) fill(key);
-    status.value = "ready";
-  } catch (cause) {
-    loadError.value = messageOf(cause);
-    status.value = "error";
-  }
-}
+const {
+  status,
+  error: loadError,
+  load,
+} = useLoad(async () => {
+  [settings.value, models.value] = await Promise.all([fetchSettings(), fetchModels()]);
+  for (const key of Object.values(GROUPS).flat()) fill(key);
+});
 onMounted(load);
 
 /** One setting after the other. After a failure, the rest stays in the fields. */

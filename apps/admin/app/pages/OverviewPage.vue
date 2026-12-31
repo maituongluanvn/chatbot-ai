@@ -10,8 +10,9 @@ import {
   Select,
 } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
-import { fetchConnection, fetchUsage, messageOf } from "../lib/api";
+import { fetchConnection, fetchUsage } from "../lib/api";
 import { number, usd } from "../lib/format";
+import { useLoad } from "../lib/load";
 import { isReady, testResult } from "../lib/model-text";
 import { may } from "../lib/session";
 import { useModels } from "../lib/use-models";
@@ -20,28 +21,19 @@ const list = useModels();
 const { models, error: modelError, busy } = list;
 const connection = ref<AdminConnection | null>(null);
 const usage = ref<UsageReport | null>(null);
-const status = ref<"loading" | "ready" | "error">("loading");
-const error = ref<string | null>(null);
 const chosenId = ref("");
 
 const current = computed(() => models.value.find(({ isDefault }) => isDefault));
 
-async function load() {
-  status.value = "loading";
-  try {
-    [connection.value, usage.value] = await Promise.all([
-      may("connection.manage") ? fetchConnection() : null,
-      fetchUsage(7),
-      list.load(),
-    ]);
-    if (modelError.value) throw new Error(modelError.value);
-    chosenId.value = current.value?.id ?? "";
-    status.value = "ready";
-  } catch (cause) {
-    error.value = messageOf(cause);
-    status.value = "error";
-  }
-}
+const { status, error, load } = useLoad(async () => {
+  [connection.value, usage.value] = await Promise.all([
+    may("connection.manage") ? fetchConnection() : null,
+    fetchUsage(7),
+    list.load(),
+  ]);
+  if (modelError.value) throw new Error(modelError.value);
+  chosenId.value = current.value?.id ?? "";
+});
 onMounted(load);
 
 const options = computed(() =>
