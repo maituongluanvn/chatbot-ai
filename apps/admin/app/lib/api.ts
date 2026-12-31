@@ -13,6 +13,8 @@ import {
   type AdminUser,
   type AdminUserPage,
   AdminUserPageSchema,
+  type AdminUserPassword,
+  AdminUserPasswordSchema,
   AdminUserSchema,
   type AuditPage,
   AuditPageSchema,
@@ -20,6 +22,7 @@ import {
   CatalogSchema,
   type CreateModel,
   type CreateTeamMember,
+  type CreateUser,
   type SaveConnection,
   type SavedConnection,
   SavedConnectionSchema,
@@ -148,3 +151,11 @@ export const signOutUser = async (id: string): Promise<AdminUser> =>
 
 export const messageOf = (error: unknown): string =>
   error instanceof Error && error.name === "Error" ? error.message : "Something went wrong.";
+
+export const createUser = async (values: CreateUser): Promise<AdminUserPassword> =>
+  AdminUserPasswordSchema.parse(await call("/users", "POST", values));
+
+export const resetUserPassword = async (id: string): Promise<AdminUserPassword> =>
+  AdminUserPasswordSchema.parse(
+    await call(`/users/${encodeURIComponent(id)}/password`, "POST", {}),
+  );

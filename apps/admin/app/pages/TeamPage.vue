@@ -16,6 +16,7 @@ import {
   Select,
 } from "@chatbot-ai/ui/components";
 import { computed, onMounted, ref } from "vue";
+import PasswordDialog from "../components/PasswordDialog.vue";
 import {
   addMember,
   changeMemberRole,
@@ -87,17 +88,6 @@ const hasChange = computed(() => {
 
 /** Kept only until its dialog closes. The server cannot show it again. */
 const created = ref<TeamMemberPassword | null>(null);
-const isCopied = ref(false);
-async function copy() {
-  if (!created.value) return;
-  try {
-    await navigator.clipboard.writeText(created.value.password);
-    isCopied.value = true;
-  } catch {
-    say("Could not copy. Select the password instead.");
-  }
-}
-
 const replace = (saved: TeamMember) => {
   members.value = members.value.map((member) => (member.id === saved.id ? saved : member));
 };
@@ -131,7 +121,6 @@ async function submit() {
   try {
     const result = await change(action.value, target.value);
     action.value = null;
-    isCopied.value = false;
     created.value = result;
     if (!result) say("Saved.");
   } catch (cause) {
@@ -238,22 +227,9 @@ async function submit() {
     </form>
   </Dialog>
 
-  <Dialog
-    :title="`Password for ${created?.member.username}`"
-    :open="created !== null"
+  <PasswordDialog
+    :name="created?.member.username ?? ''"
+    :password="created?.password ?? null"
     @close="created = null"
-  >
-    <div class="space-y-4">
-      <p class="text-ink-muted">
-        Copy it now and send it to them in a safe way. It is not shown again.
-      </p>
-      <p class="rounded-lg bg-surface p-3 font-mono text-sm text-ink select-all wrap-anywhere">
-        {{ created?.password }}
-      </p>
-      <div class="flex flex-wrap justify-end gap-2">
-        <Button type="button" variant="ghost" @click="created = null">Done</Button>
-        <Button type="button" @click="copy">{{ isCopied ? "Copied" : "Copy" }}</Button>
-      </div>
-    </div>
-  </Dialog>
+  />
 </template>
