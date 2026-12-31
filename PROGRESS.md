@@ -24,22 +24,22 @@ Passed locally with the mock model, not yet seen on the deployed site:
 - A web search by a real model of OpenAI (#81): the fee in the usage, the sources, and Stop during a search.
 - Titles, edits, reasoning and project memory from a real model: the mock has written all of them.
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
+- An account that an admin made signs in on the deployed site (#85).
 
 Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
   Auto (#43 step 2) has nothing to route between yet. The usage page has only added up mock answers.
 - Production was deployed from a local machine; the GitHub deploy workflow has not succeeded yet.
 - On a Mac, `wrangler dev` in Docker can restart in bursts and fail tests at random. Source in a Docker volume avoids it.
-- "a chat with 200 messages scrolls" fails on a Mac with a p90 frame near 117 ms, on master too. Not checked in CI yet.
 
 ## Waiting for the owner
 
-- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #79 and #81 who receives chats, the agent and project texts of
+- Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #79 and #81 who receives chats, #85 sign-in and privacy, the agent and project texts of
   #37/#34, and the four `agentTemplates`), in both languages.
 - `ALERT_WEBHOOK_URL` for production: `pnpm --filter api run set-alert-webhook`.
 - Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision.
 - Logs off in the AI Gateway settings. The privacy page says that prompts are not logged.
-- GitHub secret `CLOUDFLARE_ACCOUNT_ID`. New Google and GitHub client secrets (the first were pasted into a chat).
+- GitHub secret `CLOUDFLARE_ACCOUNT_ID`. New Google and GitHub client secrets (the first were pasted into a chat). #85 shows those buttons.
 
 ## Decisions that are easy to undo by mistake
 

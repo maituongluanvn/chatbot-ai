@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from
 import { useRoute, useRouter } from "vue-router";
 import { fetchSignInOptions } from "../lib/api";
 import { isGuest, type Provider, signIn, signInWithPassword, startGuest } from "../lib/auth";
+import { pathOnThisSite } from "../lib/return-to";
 import { showTurnstile } from "../lib/turnstile";
 
 const { t, locale } = useI18n();
@@ -69,11 +70,7 @@ const message = computed(() => {
   return route.query.error ? t("signIn.notFinished") : "";
 });
 
-/** Only a path on this site. "//host" would leave it. */
-const returnTo = () => {
-  const { next } = route.query;
-  return typeof next === "string" && /^\/(?![/\\])/.test(next) ? next : "/";
-};
+const returnTo = () => pathOnThisSite(route.query.next, window.location.origin);
 
 /** Shown only while the server lets guests start. Someone who is a guest already goes back. */
 const canStartGuest = computed(
