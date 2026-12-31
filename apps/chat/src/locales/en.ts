@@ -298,7 +298,6 @@ export const en = {
     dropFiles: "Drop the files to attach them",
     notFound: "Conversation not found",
     backToStart: "Back to start",
-    hint: "Type a message below to start.",
     offline: "You are offline. The chat continues when you are back.",
     reconnecting: "Reconnecting...",
     thinking: "Thinking...",

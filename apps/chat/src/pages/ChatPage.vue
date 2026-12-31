@@ -179,7 +179,6 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
           <h2 class="headline">
             {{ t("home.heading") }}
           </h2>
-          <p class="mt-2 text-ink-muted">{{ t("chat.hint") }}</p>
           <ul
             v-if="starters.length > 0"
             :aria-label="t('agents.starterList')"
