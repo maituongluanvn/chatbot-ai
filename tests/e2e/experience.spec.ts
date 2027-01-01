@@ -27,6 +27,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
 
     test("sends with Enter, and Shift Enter makes a new line", async ({ page }) => {
       await startChat(page);
+      await expect(box(page)).toHaveClass(/field-sizing-content/);
       await box(page).click();
       await page.keyboard.type("one");
       await page.keyboard.press("Shift+Enter");
@@ -44,7 +45,9 @@ for (const [name, viewport] of Object.entries(sizes)) {
 
       const edit = async (index: number, text: string) => {
         await page.getByRole("button", { name: "Edit", exact: true }).nth(index).click();
-        await page.getByRole("textbox", { name: "Edit message" }).fill(text);
+        const draft = page.getByRole("textbox", { name: "Edit message" });
+        await expect(draft).toHaveClass(/field-sizing-content/);
+        await draft.fill(text);
         await page.getByRole("button", { name: "Save and send" }).click();
       };
       await edit(1, "changed");
@@ -157,6 +160,7 @@ test("names a chat after the first answer, and finds it by title", async ({ page
   await page.keyboard.press("ControlOrMeta+K");
   const search = page.getByRole("searchbox", { name: "Search chats" });
   await expect(search).toBeFocused();
+  await expect(search).toHaveClass(/rounded-full/);
   await page.keyboard.type("mock");
   const links = page.getByRole("navigation", { name: "Chats" }).getByRole("list").getByRole("link");
   await expect(links).toHaveText(["Mock title"]);
