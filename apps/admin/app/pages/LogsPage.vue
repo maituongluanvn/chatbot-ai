@@ -45,7 +45,7 @@ const show = (value: unknown) =>
 </script>
 
 <template>
-  <PageHeader title="Audit" description="Every change on this site, newest first." />
+  <PageHeader title="Logs" description="Every change on this site, newest first." />
   <p v-if="status === 'ready' && entries.length === 0" class="text-ink-muted">No changes yet</p>
 
   <ul class="divide-y divide-hairline">

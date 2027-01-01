@@ -59,6 +59,14 @@ test("the admin site needs a login, and signing out ends it", async ({ page }) =
   await expect(page).toHaveURL(`${adminUrl}/login`);
 });
 
+test("/audit leads to /logs", async ({ page }) => {
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.goto(`${adminUrl}/audit`);
+  await expect(page).toHaveURL(`${adminUrl}/logs`);
+  await expect(page.getByRole("heading", { name: "Logs", exact: true, level: 1 })).toBeVisible();
+});
+
 test("a new default model answers the next message of an open chat", async ({ page, context }) => {
   const admin = await context.newPage();
   await signInAsAdmin(admin);
@@ -83,7 +91,7 @@ test("a new default model answers the next message of an open chat", async ({ pa
   const chosen = page.getByLabel("Model").locator("option:checked");
   await expect(chosen).toHaveText("Default (Gemma 4 26B)");
 
-  await openPage(admin, "Audit");
+  await openPage(admin, "Logs");
   await expect(admin.getByText("default_model_id").first()).toBeVisible();
   await setDefault(admin, "gpt-oss-120b");
   await page.evaluate(() => window.dispatchEvent(new Event("focus")));
@@ -258,13 +266,13 @@ test("leaving the settings with unsaved changes asks first", async ({ page }) =>
   await signInAsAdmin(page);
   await openPage(page, "Settings");
   await page.getByRole("textbox", { name: "System prompt" }).fill("Not saved");
-  await page.getByRole("link", { name: "Audit", exact: true }).click();
+  await page.getByRole("link", { name: "Logs", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Leave without saving?" });
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(page.getByRole("textbox", { name: "System prompt" })).toHaveValue("Not saved");
-  await page.getByRole("link", { name: "Audit", exact: true }).click();
+  await page.getByRole("link", { name: "Logs", exact: true }).click();
   await dialog.getByRole("button", { name: "Leave" }).click();
-  await expect(page.getByRole("heading", { name: "Audit", level: 1 })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Logs", level: 1 })).toBeVisible();
 });
 
 test("the connection form of a deployed site shows every field at first", async ({ page }) => {
@@ -438,7 +446,7 @@ test("the admin site works on a small phone, with the keyboard", async ({ page }
   await signInAsAdmin(page);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   const menu = page.getByRole("button", { name: "Menu" });
-  const names = ["Models", "Connection", "Usage", "Users", "Team", "Settings", "Audit", "Overview"];
+  const names = ["Models", "Connection", "Usage", "Users", "Team", "Settings", "Logs", "Overview"];
   for (const name of names) {
     await menu.focus();
     await page.keyboard.press("Enter");
