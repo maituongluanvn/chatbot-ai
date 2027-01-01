@@ -1,5 +1,6 @@
 import { i18n } from "@chatbot-ai/i18n";
 import type { AdminPermission } from "@chatbot-ai/shared/admin";
+import ui from "@nuxt/ui/vue-plugin";
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
@@ -52,4 +53,8 @@ const router = createRouter({
 });
 
 // The admin app is in English for now. Its shared components still need their texts.
-createApp(App).use(router).use(i18n).mount("#app");
+const app = createApp(App);
+app.use(ui);
+app.use(router);
+app.use(i18n);
+app.mount("#app");

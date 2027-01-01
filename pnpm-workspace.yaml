@@ -12,6 +12,7 @@ allowBuilds:
   sharp: true
   workerd: true
   ai: true
+  vue-demi: true
   vue-router: true
 
 catalog:
@@ -20,8 +21,9 @@ catalog:
   "@better-auth/drizzle-adapter": ^1.7.32
   "@cloudflare/ai-chat": ^0.13.0
   "@cloudflare/workers-types": ^5.20261223.1
+  "@iconify-json/lucide": ^1.2.171
+  "@nuxt/ui": ^4.13.3
   "@playwright/test": ^1.66.1
-  "@tailwindcss/vite": ^4.3.5
   "@types/node": ^24.0.0
   "@vitejs/plugin-vue": ^6.1.2
   agents: ^0.38.1

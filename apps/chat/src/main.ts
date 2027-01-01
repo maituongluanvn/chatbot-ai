@@ -1,4 +1,5 @@
 import { startI18n } from "@chatbot-ai/i18n";
+import ui from "@nuxt/ui/vue-plugin";
 import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
@@ -80,4 +81,10 @@ startI18n(
     vi: () => import("./locales/vi").then(({ vi }) => vi),
   },
   "title",
-).then((i18n) => createApp(App).use(router).use(i18n).mount("#app"));
+).then((i18n) => {
+  const app = createApp(App);
+  app.use(ui);
+  app.use(router);
+  app.use(i18n);
+  app.mount("#app");
+});

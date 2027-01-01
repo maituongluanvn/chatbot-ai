@@ -117,6 +117,26 @@ test("renders hostile Markdown as text, and requests nothing from it", async ({ 
   expect(requests.filter((url) => url.includes("evil.example"))).toEqual([]);
 });
 
+test("loads with no Content Security Policy errors and no Iconify requests", async ({ page }) => {
+  const policyErrors: string[] = [];
+  const iconRequests: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) policyErrors.push(message.text());
+  });
+  page.on("request", (request) => {
+    const host = new URL(request.url()).hostname;
+    if (host === "iconify.design" || host.endsWith(".iconify.design")) {
+      iconRequests.push(request.url());
+    }
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(policyErrors).toEqual([]);
+  expect(iconRequests).toEqual([]);
+});
+
 test("hides reasoning until it is opened", async ({ page }) => {
   await startChat(page);
   await ask(page, "think about it");

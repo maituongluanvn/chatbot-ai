@@ -1,9 +1,10 @@
-import tailwindcss from "@tailwindcss/vite";
+import { nuxtUiCspPlugin, nuxtUiOptions } from "@chatbot-ai/ui/vite";
+import ui from "@nuxt/ui/vite";
 import vue from "@vitejs/plugin-vue";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss()],
+  plugins: [nuxtUiCspPlugin(), vue(), ui({ ...nuxtUiOptions, colorMode: false })],
   ssr: {
     noExternal: ["@chatbot-ai/shared"],
   },

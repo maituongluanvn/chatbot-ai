@@ -5,6 +5,9 @@ const html = (page: Page) => page.locator("html");
 const background = (page: Page) =>
   page.evaluate(() => getComputedStyle(document.documentElement).backgroundColor);
 
+const hasDark = (page: Page) =>
+  html(page).evaluate((element) => element.classList.contains("dark"));
+
 const openSettings = async (page: Page) => {
   await page.getByRole("button", { name: "Settings" }).click();
   const dialog = page.getByRole("dialog", { name: "Settings" });
@@ -54,7 +57,8 @@ test("starts and applies the theme when storage is blocked", async ({ page }) =>
   const dialog = await openSettings(page);
   await dialog.getByLabel("Theme").selectOption("dark");
   await expect(html(page)).toHaveAttribute("data-theme", "dark");
-  await expect.poll(() => background(page)).toBe("rgb(10, 10, 10)");
+  await expect.poll(() => hasDark(page)).toBe(true);
+  await expect.poll(() => background(page)).toBe("rgb(15, 23, 42)");
 });
 
 test.describe("on a light device", () => {
@@ -62,7 +66,8 @@ test.describe("on a light device", () => {
 
   test("chooses Dark and keeps it after a reload", async ({ page }) => {
     await page.goto("/");
-    await expect.poll(() => background(page)).toBe("rgb(249, 248, 248)");
+    await expect.poll(() => background(page)).toBe("rgb(255, 255, 255)");
+    expect(await hasDark(page)).toBe(false);
     const dialog = await openSettings(page);
     const theme = dialog.getByLabel("Theme");
     await expect(theme).toHaveValue("system");
@@ -70,17 +75,19 @@ test.describe("on a light device", () => {
 
     await theme.selectOption("dark");
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
-    await expect.poll(() => background(page)).toBe("rgb(10, 10, 10)");
+    await expect.poll(() => hasDark(page)).toBe(true);
+    await expect.poll(() => background(page)).toBe("rgb(15, 23, 42)");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
       "content",
-      "rgb(10, 10, 10)",
+      "rgb(15, 23, 42)",
     );
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
-    await expect.poll(() => background(page)).toBe("rgb(10, 10, 10)");
+    await expect.poll(() => hasDark(page)).toBe(true);
+    await expect.poll(() => background(page)).toBe("rgb(15, 23, 42)");
   });
 
   test("sets the saved theme before the app loads", async ({ page }) => {
@@ -92,6 +99,7 @@ test.describe("on a light device", () => {
     );
     await page.reload({ waitUntil: "domcontentloaded" });
     await expect(html(page)).toHaveAttribute("data-theme", "dark");
+    await expect.poll(() => hasDark(page)).toBe(true);
   });
 
   test("System follows the device while the page is open", async ({ page }) => {
@@ -100,19 +108,22 @@ test.describe("on a light device", () => {
     const theme = dialog.getByLabel("Theme");
 
     await theme.selectOption("dark");
-    await expect.poll(() => background(page)).toBe("rgb(10, 10, 10)");
+    await expect.poll(() => background(page)).toBe("rgb(15, 23, 42)");
     await theme.selectOption("system");
     expect(await html(page).getAttribute("data-theme")).toBeNull();
+    await expect.poll(() => hasDark(page)).toBe(false);
 
     await page.emulateMedia({ colorScheme: "dark" });
-    await expect.poll(() => background(page)).toBe("rgb(10, 10, 10)");
+    await expect.poll(() => hasDark(page)).toBe(true);
+    await expect.poll(() => background(page)).toBe("rgb(15, 23, 42)");
     await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute(
       "content",
-      "rgb(10, 10, 10)",
+      "rgb(15, 23, 42)",
     );
 
     await page.emulateMedia({ colorScheme: "light" });
-    await expect.poll(() => background(page)).toBe("rgb(249, 248, 248)");
+    await expect.poll(() => hasDark(page)).toBe(false);
+    await expect.poll(() => background(page)).toBe("rgb(255, 255, 255)");
   });
 });
 
@@ -121,16 +132,19 @@ test.describe("on a dark device", () => {
 
   test("chooses Light and keeps it after a reload", async ({ page }) => {
     await page.goto("/");
-    await expect.poll(() => background(page)).toBe("rgb(10, 10, 10)");
+    await expect.poll(() => hasDark(page)).toBe(true);
+    await expect.poll(() => background(page)).toBe("rgb(15, 23, 42)");
     const dialog = await openSettings(page);
     await dialog.getByLabel("Theme").selectOption("light");
     await expect(html(page)).toHaveAttribute("data-theme", "light");
-    await expect.poll(() => background(page)).toBe("rgb(249, 248, 248)");
+    await expect.poll(() => hasDark(page)).toBe(false);
+    await expect.poll(() => background(page)).toBe("rgb(255, 255, 255)");
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
 
     await page.reload();
     await expect(html(page)).toHaveAttribute("data-theme", "light");
-    await expect.poll(() => background(page)).toBe("rgb(249, 248, 248)");
+    await expect.poll(() => hasDark(page)).toBe(false);
+    await expect.poll(() => background(page)).toBe("rgb(255, 255, 255)");
   });
 });
