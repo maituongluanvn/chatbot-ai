@@ -42,8 +42,8 @@ const remove = async (page: Page, username: string, ownPassword: string) => {
 };
 
 const PAGES: Record<string, string[]> = {
-  owner: ["Overview", "Models", "Connection", "Usage", "Users", "Team", "Settings", "Audit"],
-  admin: ["Overview", "Models", "Usage", "Users", "Team", "Settings", "Audit"],
+  owner: ["Overview", "Models", "Connection", "Usage", "Users", "Team", "Settings", "Logs"],
+  admin: ["Overview", "Models", "Usage", "Users", "Team", "Settings", "Logs"],
   support: ["Overview", "Models", "Usage", "Users", "Settings"],
   viewer: ["Overview", "Models", "Usage", "Settings"],
 };

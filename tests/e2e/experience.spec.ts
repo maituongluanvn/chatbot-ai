@@ -304,7 +304,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         ["Users", "The admin role does not open this site"],
         ["Team", "What each role can do"],
         ["Settings", "System prompt"],
-        ["Audit", "Audit"],
+        ["Logs", "Logs"],
       ]) {
         await page.getByRole("link", { name: link, exact: true }).click();
         await expect(page.getByText(ready).last()).toBeVisible();

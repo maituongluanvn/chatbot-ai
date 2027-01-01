@@ -17,7 +17,7 @@ const PAGES: { to: string; label: string; permission: AdminPermission }[] = [
   { to: "/users", label: "Users", permission: "users.view" },
   { to: "/team", label: "Team", permission: "team.manage" },
   { to: "/settings", label: "Settings", permission: "settings.view" },
-  { to: "/audit", label: "Audit", permission: "audit.view" },
+  { to: "/logs", label: "Logs", permission: "audit.view" },
 ];
 
 const pages = computed(() => PAGES.filter(({ permission }) => may(permission)));

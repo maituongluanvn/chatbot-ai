@@ -4,9 +4,9 @@ import { createApp } from "vue";
 import { createRouter, createWebHistory } from "vue-router";
 import App from "./App.vue";
 import AdminLayout from "./components/AdminLayout.vue";
-import AuditPage from "./pages/AuditPage.vue";
 import ConnectionPage from "./pages/ConnectionPage.vue";
 import LoginPage from "./pages/LoginPage.vue";
+import LogsPage from "./pages/LogsPage.vue";
 import ModelsPage from "./pages/ModelsPage.vue";
 import OverviewPage from "./pages/OverviewPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
@@ -43,7 +43,8 @@ const router = createRouter({
         { path: "users", component: UsersPage, meta: { permission: "users.view" } },
         { path: "team", component: TeamPage, meta: { permission: "team.manage" } },
         { path: "settings", component: SettingsPage, meta: { permission: "settings.view" } },
-        { path: "audit", component: AuditPage, meta: { permission: "audit.view" } },
+        { path: "logs", component: LogsPage, meta: { permission: "audit.view" } },
+        { path: "audit", redirect: "/logs" },
       ],
     },
     { path: "/:path(.*)*", redirect: "/overview" },

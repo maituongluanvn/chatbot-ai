@@ -52,3 +52,5 @@ looks right.
 - A menu inside a list row (the Models page `RowMenu`) uses fixed positioning clamped to the viewport and flips above
   when near the bottom, so the last row's menu stays on screen on a phone; it closes on outside pointerdown, and
   Escape closes it and returns focus to the trigger.
+- `signInAsAdmin` in `tests/e2e/admin.spec.ts` only clicks "Sign in". Wait for the Overview heading before
+  `page.goto`, or the login request is cut off and the page lands on `/login`.
