@@ -314,6 +314,10 @@ export const AuditPageSchema = z.object({
 
 export type AuditPage = z.infer<typeof AuditPageSchema>;
 
+export const LOG_LEVELS = ["info", "warn", "error"] as const;
+
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
 export const USAGE_RANGES = [7, 30, 90] as const;
 
 export const UsageQuerySchema = z.object({
