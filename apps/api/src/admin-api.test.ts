@@ -1,5 +1,5 @@
 import { schema } from "@chatbot-ai/db/schema";
-import type { AdminModel, AuditPage } from "@chatbot-ai/shared/admin";
+import type { AdminModel, AuditPage, LogsPage } from "@chatbot-ai/shared/admin";
 import { MockLanguageModelV4 } from "ai/test";
 import { drizzle } from "drizzle-orm/d1";
 import { SignJWT } from "jose";
@@ -35,6 +35,7 @@ const ROUTES = [
   ["GET", "/settings"],
   ["PATCH", "/settings"],
   ["GET", "/audit"],
+  ["GET", "/logs"],
   ["GET", "/usage"],
   ["POST", "/users"],
   ["POST", "/users/someone/password"],
@@ -465,6 +466,46 @@ describe("the audit log", () => {
     expect(first.entries.map(({ after }) => after)).toEqual(["3", "2"]);
     const rest = await callAdmin(`/audit?limit=2&before=${first.nextBefore}`);
     expect(await rest.json()).toMatchObject({ entries: [{ after: "1" }], nextBefore: null });
+  });
+});
+
+describe("the server logs", () => {
+  it("returns the rows that match the filters, newest first", async () => {
+    const now = Date.now();
+    const add = (level: string, event: string, requestId: string | null, fields: object) =>
+      env.DB.prepare(
+        "INSERT INTO server_logs (at, level, event, request_id, fields) VALUES (?, ?, ?, ?, ?)",
+      )
+        .bind(now, level, event, requestId, JSON.stringify(fields))
+        .run();
+    await add("info", "chat.turn.ended", "r1", { modelId: "m", latencyMs: 12 });
+    await add("warn", "admin.login.refused", "r2", {});
+    const page = await (
+      await callAdmin("/logs?level=warn&event=admin.login.refused&request=r2")
+    ).json<LogsPage>();
+    expect(page.entries).toHaveLength(1);
+    expect(page.entries[0]).toMatchObject({
+      level: "warn",
+      event: "admin.login.refused",
+      requestId: "r2",
+      fields: {},
+    });
+    const all = await (await callAdmin("/logs")).json<LogsPage>();
+    expect(all.entries.map(({ event }) => event)).toEqual([
+      "admin.login.refused",
+      "chat.turn.ended",
+    ]);
+    expect((await callAdmin("/logs?range=2d")).status).toBe(400);
+  });
+
+  it("returns no row older than 30 days", async () => {
+    await env.DB.prepare(
+      "INSERT INTO server_logs (at, level, event, request_id, fields) VALUES (?, 'info', 'old', NULL, '{}')",
+    )
+      .bind(Date.now() - 31 * 24 * 60 * 60 * 1000)
+      .run();
+    const page = await (await callAdmin("/logs?range=30d")).json<LogsPage>();
+    expect(page.entries).toEqual([]);
   });
 });
 

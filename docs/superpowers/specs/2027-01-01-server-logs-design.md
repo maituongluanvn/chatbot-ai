@@ -46,7 +46,7 @@ Cloudflare account and no extra token.
 - **Data:** `server_logs` (`id`, `at`, `level`, `event`, `request_id`, `fields` as JSON) with
   indexes for time, request ID, level and event; Drizzle schema; migration
   `0014_server_logs.sql`. The daily cron gets a `logs.cleaned` job that deletes rows older than
-  30 days.
+  30 days. Deleting an account also deletes the rows that name its chats or projects.
 - **Capture:** `log.ts` gains a writer that takes the Worker env: it logs to the console exactly
   as today and inserts the row, awaiting the insert and swallowing any failure. The call sites
   that have the env use it (requests, the AdminApi, the ChatAgent with its env, jobs and alerts).

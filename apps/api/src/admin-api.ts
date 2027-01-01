@@ -11,6 +11,7 @@ import {
   CreateTeamMemberSchema,
   CreateUserSchema,
   can,
+  LogsQuerySchema,
   SaveConnectionSchema,
   UpdateModelSchema,
   UpdateSettingsSchema,
@@ -25,6 +26,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { addMember, changeRole, listTeam, removeMember, resetPassword } from "./admin-accounts";
+import { listLogs } from "./admin-logs";
 import {
   AdminRuleError,
   addModel,
@@ -345,6 +347,12 @@ adminApp.get(
   "/api/admin/audit",
   needs("audit.view"),
   withQuery(AuditQuerySchema, async (c, query) => c.json(await listAudit(c.var.db, query))),
+);
+
+adminApp.get(
+  "/api/admin/logs",
+  needs("audit.view"),
+  withQuery(LogsQuerySchema, async (c, query) => c.json(await listLogs(c.var.db, query))),
 );
 
 adminApp.post("/api/admin/alerts/test", needs("settings.edit"), async (c) => {

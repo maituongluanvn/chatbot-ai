@@ -187,6 +187,7 @@ it("the daily job removes sessions that have ended, and no others", async () => 
     event: string;
   }>();
   expect(events.map(({ event }) => event)).toContain("usage.cleaned");
+  expect(events.map(({ event }) => event)).toContain("logs.cleaned");
 });
 
 describe("deleting an account that an admin made", () => {

@@ -24,6 +24,7 @@ import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { verifyAccessJwt } from "./access";
 import { clearOldSessions, deleteAccount, exportAccount } from "./account";
+import { cleanLogs } from "./admin-logs";
 import { createAgent, deleteAgent, getAgent, listAgents, ownsAgent, updateAgent } from "./agents";
 import { sendAlert } from "./alerts";
 import { allowsSignUps, createAuth, getAppOrigin, hasTurnstile, isBanned } from "./auth";
@@ -544,6 +545,7 @@ async function runDaily(env: Env, db: AppEnv["Variables"]["db"]): Promise<void> 
   const jobs = {
     "files.unsent.removed": async () => ({ count: await removeUnsentFiles(db, env) }),
     "usage.cleaned": () => cleanUsage(env),
+    "logs.cleaned": () => cleanLogs(env),
     "rates.cleaned": async () => ({ count: (await clearOldRates(env)).meta.changes }),
     "sessions.cleaned": async () => ({ count: (await clearOldSessions(env)).meta.changes }),
     "guests.removed": () => removeIdleGuests(db, env),

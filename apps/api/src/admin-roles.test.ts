@@ -31,6 +31,7 @@ const ACCESS: Record<string, readonly AdminRole[]> = {
   "GET /settings": EVERYONE,
   "PATCH /settings": MANAGERS,
   "GET /audit": MANAGERS,
+  "GET /logs": MANAGERS,
   "POST /alerts/test": MANAGERS,
   "GET /usage": EVERYONE,
   "GET /users": NOT_VIEWER,
@@ -100,8 +101,10 @@ describe("the four roles", () => {
   it("apply at once when they change", async () => {
     const sam = await signInAs("support", "sam");
     expect((await sam.call("/audit")).status).toBe(403);
+    expect((await sam.call("/logs")).status).toBe(403);
     await callAdmin(`/team/${sam.id}`, "PATCH", { role: "admin", password });
     expect((await sam.call("/audit")).status).toBe(200);
+    expect((await sam.call("/logs")).status).toBe(200);
     await callAdmin(`/team/${sam.id}`, "PATCH", { role: "viewer", password });
     expect((await sam.call("/users")).status).toBe(403);
   });
