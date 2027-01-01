@@ -107,3 +107,4 @@ unless forgetting it would break something in many kinds of task.
   or choose one. Better Auth needs an email, so it gets `<username>@account.invalid`, which no screen shows.
 - 2026-12-31: Sign-in shows on the deployed site again (`SHOWS_SIGN_IN`), so those accounts can use it (#85).
 - 2026-12-26: Google and GitHub for people who sign up themselves; nobody chooses a password here.
+- 2027-01-01: Tests never deploy. "Deploy production" is a manual workflow that deploys `master` right away, with no test gate (#101).
