@@ -319,6 +319,7 @@ async function readNewModel(
     label: found.label.slice(0, 60),
     maxOutputTokens: suggestOutputLimit(found.contextTokens, maxOutputTokens),
     reasoningEffort,
+    dailyMessages: null,
   });
   if (!parsed.success) {
     throw nothingSaved(

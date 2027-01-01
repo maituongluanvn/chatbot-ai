@@ -5,6 +5,7 @@ import {
   GUEST_LIMIT,
   isImage,
   type MessageMetadata,
+  USER_LIMIT,
 } from "@chatbot-ai/shared/schemas";
 import { AIChatAgent, type ChatResponseResult } from "@cloudflare/ai-chat";
 import { MessageType, type OutgoingMessage } from "@cloudflare/ai-chat/types";
@@ -72,7 +73,6 @@ const ANSWER_FAILED = "The model could not answer. Please try again.";
 
 const BUSY = "Wait until the current answer is finished.";
 const TOO_FAST = "You are sending messages too fast. Wait a minute and try again.";
-const USER_LIMIT = "You have reached your limit for today. It starts again at midnight UTC.";
 const SITE_LIMIT = "This site has reached its limit for today. Please try again tomorrow.";
 const FILE_GONE = "A file is no longer there. Attach it again.";
 const NOT_ACCEPTED = "The message was not accepted.";
@@ -264,6 +264,11 @@ export class ChatAgent extends AIChatAgent<Env> {
     );
     if (result === "guest-limit") throw new TurnRefusedError(GUEST_LIMIT);
     if (result === "user-limit") throw new TurnRefusedError(USER_LIMIT);
+    if (result === "model-limit") {
+      throw new TurnRefusedError(
+        `${resolved.model.label} has reached its limit for today. It starts again at midnight UTC.`,
+      );
+    }
     if (result === "site-limit") {
       this.ctx.waitUntil(this.alertSiteLimit());
       throw new TurnRefusedError(SITE_LIMIT);

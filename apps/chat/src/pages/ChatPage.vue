@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { useI18n } from "@chatbot-ai/i18n";
+import { useFormat, useI18n } from "@chatbot-ai/i18n";
 import {
   CHAT_ERRORS,
   type ChatMessage,
   GUEST_LIMIT,
   isImage,
+  USER_LIMIT,
   useConversation,
 } from "@chatbot-ai/shared";
 import { Button, Dialog, Toast } from "@chatbot-ai/ui/components";
@@ -18,8 +19,10 @@ import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
 import { useOnline } from "../lib/use-online";
 import { useStickToBottom } from "../lib/use-stick-to-bottom";
+import { refreshUsage } from "../lib/use-usage";
 
 const { t } = useI18n();
+const format = useFormat();
 
 const props = defineProps<{ id: string }>();
 const {
@@ -78,8 +81,15 @@ const isComplete = ref(false);
 // The chat session's own errors are codes. The server's are sentences.
 /** A guest who has sent all they may. Signing in keeps this chat. */
 const needsSignIn = computed(() => error.value === GUEST_LIMIT);
+const nextMidnightUtc = () => {
+  const now = new Date();
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+};
 const errorText = computed(() => {
   if (needsSignIn.value) return t("chat.guestLimit");
+  if (error.value === USER_LIMIT) {
+    return t("chat.userLimit", { time: format.time(nextMidnightUtc()) });
+  }
   if (error.value === CHAT_ERRORS.notDelivered) return t("errors.notDelivered");
   if (error.value === CHAT_ERRORS.answerFailed) return t("errors.answerFailed");
   return error.value;
@@ -89,7 +99,10 @@ watch(status, (value, before) => {
   if (value === "ready" && before === "streaming") isComplete.value = true;
   else if (value !== "ready") isComplete.value = false;
   // The answer may have come from a new default, which the model menu should name.
-  if (before === "thinking" || before === "streaming") loadModels();
+  if (before === "thinking" || before === "streaming") {
+    loadModels();
+    void refreshUsage();
+  }
 });
 watch(title, (value) => value && applyTitle(props.id, value, icon.value));
 

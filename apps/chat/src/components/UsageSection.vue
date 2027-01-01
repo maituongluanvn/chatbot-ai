@@ -1,25 +1,14 @@
 <script setup lang="ts">
 import { useFormat, useI18n } from "@chatbot-ai/i18n";
-import type { UserUsage } from "@chatbot-ai/shared";
 import { LoadState } from "@chatbot-ai/ui/components";
-import { computed, onMounted, ref } from "vue";
-import { fetchUsage } from "../lib/api";
+import { computed, onMounted } from "vue";
+import { useUsage } from "../lib/use-usage";
+import UsageLimits from "./UsageLimits.vue";
 
 const { t } = useI18n();
 const format = useFormat();
+const { usage, status, load } = useUsage();
 
-const usage = ref<UserUsage | null>(null);
-const status = ref<"loading" | "ready" | "error">("loading");
-
-async function load() {
-  status.value = "loading";
-  try {
-    usage.value = await fetchUsage();
-    status.value = "ready";
-  } catch {
-    status.value = "error";
-  }
-}
 onMounted(load);
 
 const days = computed(() => usage.value?.days.toReversed() ?? []);
@@ -33,18 +22,11 @@ const cell = "py-2 pr-4 text-right last:pr-0";
     <p class="mb-3 text-ink-muted">{{ t("usage.help") }}</p>
     <LoadState :status="status" :error="t('usage.loadFailed')" @retry="load">
       <div v-if="usage" class="space-y-6">
+        <UsageLimits :usage="usage" />
         <dl class="grid gap-4 sm:grid-cols-2">
           <div class="rounded-card border border-hairline p-4">
             <dt class="text-sm text-ink-muted">{{ t("usage.today") }}</dt>
             <dd class="text-lg font-medium text-ink">{{ format.usd(usage.today.costUsd) }}</dd>
-            <dd class="text-sm text-ink-muted">
-              {{
-                t("usage.messagesOf", {
-                  count: format.number(usage.today.messages),
-                  max: format.number(usage.limits.dailyMessages),
-                })
-              }}
-            </dd>
             <dd class="text-sm text-ink-muted">
               {{
                 t("usage.tokensOf", {

@@ -212,6 +212,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(settings).toBeHidden();
       await startChat(page);
       await scan(page);
+      await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+      await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible();
+      await scan(page);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("dialog", { name: "Usage" })).toBeHidden();
       await ask(
         page,
         "think\n\n# Title\n\n| a |\n| - |\n| 1 |\n\n```js\nconst a = 'x'; // y 1\n```\n\n[l](https://example.com) `c`",
@@ -229,6 +234,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(shortcuts).toBeVisible();
       await page.mouse.click(5, 5);
       await expect(shortcuts).toBeHidden();
+
+      await page.goto("/account");
+      await expect(page.getByRole("progressbar", { name: "Messages today" })).toBeVisible();
+      await scan(page);
     });
 
     test("agents page and form", async ({ page }) => {

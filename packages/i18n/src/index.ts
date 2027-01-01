@@ -122,6 +122,9 @@ export function useFormat() {
         month: "short",
         timeZone: "UTC",
       }).format(new Date(`${day}T00:00:00Z`)),
+    /** A time of day, in the browser's time zone. */
+    time: (ms: number): string =>
+      new Intl.DateTimeFormat(locale.value, { hour: "numeric", minute: "2-digit" }).format(ms),
     /** A month such as 2026-12, which is in UTC. */
     month: (month: string): string =>
       new Intl.DateTimeFormat(locale.value, {

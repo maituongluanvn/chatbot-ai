@@ -6,6 +6,12 @@ unless forgetting it would break something in many kinds of task.
 
 ## Product and operations
 
+- 2026-12-31: Usage bars count settled messages in `usage_daily` (#72): an account sees today against the daily
+  limit, a guest sees every day against the guest limit. The model menu opens the usage dialog, and `/account`
+  shows the same bars; tokens and cost stay on `/account`.
+- 2027-01-01: A model's own daily message limit (#72 step 2) is checked in the same reservation `INSERT` as the
+  user's and the site's limits, from `models.daily_messages` (NULL means none), and counted on the model that
+  answered, so a fallback's answer counts against the fallback.
 - 2026-12-31: The theme is System (default), Light or Dark (#70), kept in the browser with the language. `styles.css`
   holds each light/dark pair once in `light-dark()`, switched by `color-scheme` from `data-theme` on `<html>` and
   from `prefers-color-scheme` when it is absent. `apps/chat/public/theme.js` sets the attribute before the first

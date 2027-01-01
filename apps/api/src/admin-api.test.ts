@@ -222,6 +222,7 @@ describe("models", () => {
     reasoningEffort: null,
     inputPrice: 0.1,
     outputPrice: 0.2,
+    dailyMessages: null,
   };
 
   it("start disabled, and can be enabled only after a test passes", async () => {
@@ -259,6 +260,31 @@ describe("models", () => {
       { kind: "mock" },
       expect.objectContaining({ id: "gpt-oss-120b" }),
     );
+  });
+
+  it("can have their own daily message limit for each user, or none", async () => {
+    expect(await getModelRow("gpt-oss-120b")).toMatchObject({ dailyMessages: null });
+    const limited = await callAdmin("/models/gpt-oss-120b", "PATCH", { dailyMessages: 25 });
+    expect(limited.status).toBe(200);
+    expect(await limited.json()).toMatchObject({ dailyMessages: 25 });
+    expect(await getModelRow("gpt-oss-120b")).toMatchObject({ health: "ok", dailyMessages: 25 });
+    expect(await callAdmin("/models/gpt-oss-120b", "PATCH", { dailyMessages: null })).toMatchObject(
+      { status: 200 },
+    );
+    for (const dailyMessages of [-1, 100_001, "five"]) {
+      expect(
+        (await callAdmin("/models/gpt-oss-120b", "PATCH", { dailyMessages })).status,
+        String(dailyMessages),
+      ).toBe(400);
+    }
+    const added = await callAdmin("/models", "POST", {
+      ...newModel,
+      providerModelId: "@cf/example/limited-1b",
+      dailyMessages: 5,
+    });
+    expect(added.status).toBe(201);
+    expect(await added.json()).toMatchObject({ id: "limited-1b", dailyMessages: 5 });
+    expect((await callAdmin("/models/limited-1b", "DELETE")).status).toBe(204);
   });
 
   it("need a new test when the reasoning effort changes", async () => {
@@ -371,6 +397,7 @@ describe("deleting a model", () => {
       reasoningEffort: null,
       inputPrice: 0.1,
       outputPrice: 0.2,
+      dailyMessages: null,
     });
     expect(await remove("unused")).toBe(204);
     expect(await getModelRow("unused")).toBeUndefined();
