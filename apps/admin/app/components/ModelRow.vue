@@ -45,7 +45,7 @@ const usd = (price: number) =>
 const isOpen = ref(false);
 const detailId = useId();
 const itemClass =
-  "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-highlighted hover:bg-elevated focus:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
+  "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-highlighted hover:bg-elevated focus:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
 </script>
 
 <template>

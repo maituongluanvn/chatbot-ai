@@ -125,7 +125,6 @@ async function disableInstead() {
     <div class="w-40"><Select v-model="state" :options="states" aria-label="State" /></div>
   </div>
 
-
   <ErrorNotice v-if="status === 'ready' && error" :message="error" class="mb-4" />
   <p v-if="progress" role="status" class="mb-4 text-sm text-toned">
     Tested {{ progress.done }} of {{ progress.total }}
