@@ -28,18 +28,16 @@ const nextMidnightUtc = computed(() => {
   const now = new Date();
   return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
 });
+const dailyResetText = computed(() =>
+  t("usage.dailyReset", { time: format.time(nextMidnightUtc.value) }),
+);
 const resetText = computed(() =>
-  isGuest.value
-    ? t("usage.guestLimitReached")
-    : t("usage.dailyReset", { time: format.time(nextMidnightUtc.value) }),
+  isGuest.value ? t("usage.guestLimitReached") : dailyResetText.value,
 );
-const usedOf = computed(() =>
-  t("usage.usedOf", {
-    count: format.number(total.value.used),
-    max: format.number(total.value.max),
-  }),
-);
+const usedOf = (count: number, max: number) =>
+  t("usage.usedOf", { count: format.number(count), max: format.number(max) });
 const messages = (count: number) => t("usage.modelMessages", { count }, { plural: count });
+const modelAtLimit = (messages: number, limit: number) => messages >= limit;
 </script>
 
 <template>
@@ -47,9 +45,14 @@ const messages = (count: number) => t("usage.modelMessages", { count }, { plural
     <div class="space-y-2">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
         <h3 class="text-sm font-medium text-ink">{{ total.label }}</h3>
-        <p class="text-sm tabular-nums text-ink-muted">{{ usedOf }}</p>
+        <p class="text-sm tabular-nums text-ink-muted">{{ usedOf(total.used, total.max) }}</p>
       </div>
-      <ProgressBar :value="total.used" :max="total.max" :label="total.label" :value-text="usedOf" />
+      <ProgressBar
+        :value="total.used"
+        :max="total.max"
+        :label="total.label"
+        :value-text="usedOf(total.used, total.max)"
+      />
       <p v-if="atLimit" role="status" class="text-sm text-ink">{{ resetText }}</p>
     </div>
     <div>
@@ -58,10 +61,34 @@ const messages = (count: number) => t("usage.modelMessages", { count }, { plural
         <li
           v-for="model in usage.modelsToday"
           :key="model.id"
-          class="flex items-baseline justify-between gap-3 border-t border-hairline py-1.5"
+          class="border-t border-hairline py-2"
         >
-          <span class="text-ink wrap-anywhere">{{ model.label }}</span>
-          <span class="shrink-0 tabular-nums text-ink-muted">{{ messages(model.messages) }}</span>
+          <div class="flex items-baseline justify-between gap-3">
+            <span class="text-ink wrap-anywhere">{{ model.label }}</span>
+            <span class="shrink-0 tabular-nums text-ink-muted">
+              {{
+                model.limit === null
+                  ? messages(model.messages)
+                  : usedOf(model.messages, model.limit)
+              }}
+            </span>
+          </div>
+          <template v-if="model.limit !== null">
+            <ProgressBar
+              class="mt-1"
+              :value="model.messages"
+              :max="model.limit"
+              :label="t('usage.modelLimit', { model: model.label })"
+              :value-text="usedOf(model.messages, model.limit)"
+            />
+            <p
+              v-if="modelAtLimit(model.messages, model.limit)"
+              role="status"
+              class="mt-1 text-ink"
+            >
+              {{ dailyResetText }}
+            </p>
+          </template>
         </li>
       </ul>
       <p v-else class="text-sm text-ink-muted">{{ t("usage.noModels") }}</p>

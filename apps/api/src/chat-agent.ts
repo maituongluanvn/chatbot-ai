@@ -264,6 +264,11 @@ export class ChatAgent extends AIChatAgent<Env> {
     );
     if (result === "guest-limit") throw new TurnRefusedError(GUEST_LIMIT);
     if (result === "user-limit") throw new TurnRefusedError(USER_LIMIT);
+    if (result === "model-limit") {
+      throw new TurnRefusedError(
+        `${resolved.model.label} has reached its limit for today. It starts again at midnight UTC.`,
+      );
+    }
     if (result === "site-limit") {
       this.ctx.waitUntil(this.alertSiteLimit());
       throw new TurnRefusedError(SITE_LIMIT);

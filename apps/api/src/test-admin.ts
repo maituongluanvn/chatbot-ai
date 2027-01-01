@@ -22,7 +22,7 @@ export async function resetModels() {
       "DELETE FROM usage_events",
       "DELETE FROM usage_daily",
       "DELETE FROM user_quotas",
-      "UPDATE models SET failures = 0, last_error = NULL",
+      "UPDATE models SET failures = 0, last_error = NULL, daily_messages = NULL",
     ].map((sql) => env.DB.prepare(sql)),
   );
 }

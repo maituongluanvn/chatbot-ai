@@ -66,6 +66,7 @@ export const en = {
     dailyReset: "Daily limit reached. It resets at {time}.",
     guestLimitReached: "Guest limit reached. It does not reset.",
     modelsToday: "By model today",
+    modelLimit: "{model} messages today",
     modelMessages: "{count} message | {count} messages",
     noModels: "No models are enabled.",
     tokensOf: "Tokens: {count} of {max}",

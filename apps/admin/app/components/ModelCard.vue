@@ -60,7 +60,8 @@ const usd = (price: number) =>
         <dt class="text-ink-muted">Limits</dt>
         <dd class="text-ink">
           {{ model.contextTokens.toLocaleString() }} context,
-          {{ model.maxOutputTokens.toLocaleString() }} output
+          {{ model.maxOutputTokens.toLocaleString() }} output<template v-if="model.dailyMessages !== null">,
+            {{ model.dailyMessages.toLocaleString() }} messages a day per user</template>
         </dd>
       </div>
     </dl>

@@ -68,6 +68,8 @@ something here does not match what you see, then correct this file.
 - Better Auth limits `/sign-in/*` to 10 a minute, so e2e files run back to back can fail with 429. Wait a minute.
 - The running dev stack applies a new D1 migration only at start: `docker compose exec dev pnpm --filter api run
   db:migrate:local`.
+- When adding a column to `models`, reset it in `resetModels()` (`apps/api/src/test-admin.ts`); API tests share D1
+  state and a leftover value breaks later tests.
 - A new admin route goes below the session check in `admin-api.ts` with `needs(permission)`, into `ROUTES` in
   `admin-api.test.ts` and into `ACCESS` in `admin-roles.test.ts`.
 
@@ -91,6 +93,8 @@ something here does not match what you see, then correct this file.
   `apps/api` keeps local data.
 - The Workers runtime needs glibc. Use a Debian image, not Alpine.
 - Docker on Windows drives may miss file changes. Turn on `WATCH_POLLING`.
+- After changing a schema in `packages/shared`, the admin app in the dev container can keep parsing API answers
+  with the old module (new fields disappear); `docker compose restart dev` fixes it.
 - Playwright browsers in Docker: `pnpm exec playwright install --with-deps` needs
   passwordless sudo/system-package access. The GitHub-hosted runner provides that, so
   keep browser installation in `.github/workflows/test.yml`; the dev container does

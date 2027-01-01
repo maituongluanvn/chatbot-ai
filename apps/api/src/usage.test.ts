@@ -121,6 +121,30 @@ describe("reserving usage", () => {
     await reserve(id, "a", { userDailyMessages: 1 }, late);
     expect(await reserve(id, "b", { userDailyMessages: 1 }, late + 60_000)).toBe("reserved");
   });
+
+  it("keeps ten parallel requests of a model to its daily limit, apart from other models and users", async () => {
+    await env.DB.prepare("UPDATE models SET daily_messages = 3 WHERE id = 'gpt-oss-120b'").run();
+    const ids = await Promise.all(Array.from({ length: 10 }, () => createConversation()));
+    const results = await Promise.all(ids.map((id) => reserve(id, `${id}:r`)));
+    expect(count(results, "reserved")).toBe(3);
+    expect(count(results, "model-limit")).toBe(7);
+
+    const bob = await createConversation("bob");
+    expect(await reserve(bob, "bob:r")).toBe("reserved");
+    const other = await createConversation("carol");
+    const qwen = await reserveUsage(
+      env,
+      {
+        requestId: "qwen:r",
+        conversationId: other,
+        modelId: "qwen3.8-27b",
+        tokens: TOKENS,
+        costMicros: 1000,
+      },
+      LIMITS,
+    );
+    expect(qwen).toBe("reserved");
+  });
 });
 
 describe("recording usage", () => {
@@ -235,6 +259,18 @@ describe("the limits in a chat", () => {
     expect((await bob.waitForEnd("r1")).error).not.toBe(true);
   });
 
+  it("names the model whose own daily limit is reached, and calls nothing", async () => {
+    await callAdmin("/models/gpt-oss-120b", "PATCH", { dailyMessages: 1 });
+    const tab = await openTab(id);
+    tab.send("r1", "Hello");
+    await tab.waitForEnd("r1");
+    tab.send("r2", "Again");
+    const end = await tab.waitForEnd("r2");
+    expect(end.error).toBe(true);
+    expect(end.body).toContain("GPT-OSS 120B has reached its limit for today");
+    expect(await savedMessages(id)).toHaveLength(2);
+  });
+
   it("lets ten parallel chats of one user take only what is left", async () => {
     await callAdmin("/settings", "PATCH", { userDailyMessages: 3 });
     const ids = await Promise.all(Array.from({ length: 10 }, () => createConversation()));
@@ -338,6 +374,23 @@ describe("the limits in a chat", () => {
       isFallback: true,
       costMicros: Math.ceil(10 * 0.45 + 20 * 3.2),
     });
+
+    // The answer counted against the model that answered, not the one that was chosen.
+    await env.DB.prepare("UPDATE models SET daily_messages = 1 WHERE id = 'qwen3.8-27b'").run();
+    const next = await createConversation();
+    expect(
+      await reserveUsage(
+        env,
+        {
+          requestId: "after-fallback",
+          conversationId: next,
+          modelId: "qwen3.8-27b",
+          tokens: TOKENS,
+          costMicros: 1000,
+        },
+        LIMITS,
+      ),
+    ).toBe("model-limit");
   });
 
   it.each([

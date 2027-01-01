@@ -75,6 +75,43 @@ test("the account page and model menu show the user's own limit as a bar", async
   await expect(usage.getByRole("table")).toHaveCount(2);
 });
 
+test("a model with its own limit has a bar, and one without has only its count", async ({
+  page,
+}) => {
+  const current = await (await page.request.get("/api/usage")).json();
+  const [first, second] = current.modelsToday;
+  const limited = first.label as string;
+  const unlimited = second.label as string;
+  await page.route("**/api/usage", async (route) => {
+    const response = await route.fetch();
+    const usage = await response.json();
+    for (const model of usage.modelsToday) {
+      if (model.label === limited) {
+        model.limit = 2;
+        model.messages = 2;
+      } else if (model.label === unlimited) {
+        model.limit = null;
+        model.messages = 3;
+      }
+    }
+    await route.fulfill({ response, json: usage });
+  });
+  await page.goto("/account");
+  const usage = page.getByRole("region", { name: "Usage" });
+  const modelBar = usage.getByRole("progressbar", { name: `${limited} messages today` });
+  await expect(modelBar).toHaveAttribute("aria-valuenow", "2");
+  await expect(modelBar).toHaveAttribute("aria-valuemax", "2");
+  await expect(modelBar).toHaveAttribute("aria-valuetext", "2 of 2");
+  await expect(usage.getByRole("listitem").filter({ hasText: limited })).toContainText("2 of 2");
+  await expect(usage.getByText(/Daily limit reached\. It resets at .+\./)).toBeVisible();
+  await expect(usage.getByRole("progressbar", { name: `${unlimited} messages today` })).toHaveCount(
+    0,
+  );
+  await expect(usage.getByRole("listitem").filter({ hasText: unlimited })).toContainText(
+    "3 messages",
+  );
+});
+
 test("at the limit the bar says when it resets", async ({ page }) => {
   await page.route("**/api/usage", async (route) => {
     const response = await route.fetch();

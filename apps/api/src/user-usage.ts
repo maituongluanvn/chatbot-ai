@@ -113,6 +113,11 @@ export async function getUserUsage(
     models: byModel.results as unknown as UserUsage["models"],
     modelsToday: rows
       .filter(({ enabled }) => enabled)
-      .map(({ id, label }) => ({ id, label, messages: todayByModel.get(id) ?? 0 })),
+      .map(({ id, label, dailyMessages }) => ({
+        id,
+        label,
+        messages: todayByModel.get(id) ?? 0,
+        limit: dailyMessages,
+      })),
   };
 }

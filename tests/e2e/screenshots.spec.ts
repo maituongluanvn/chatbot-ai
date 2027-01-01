@@ -51,6 +51,7 @@ const model = (id: string, label: string, values: object = {}) => ({
   reasoningEffort: null,
   inputPrice: 0.35,
   outputPrice: 0.75,
+  dailyMessages: null,
   enabled: true,
   isDefault: false,
   fallbackModelId: null,

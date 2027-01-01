@@ -61,9 +61,9 @@ describe("GET /api/usage", () => {
     expect(usage.months).toHaveLength(12);
     expect(usage.months.at(-1)?.month).toBe(dayOf(Date.now()).slice(0, 7));
     expect(usage.models).toEqual([]);
-    expect(usage.modelsToday.map(({ id, messages }) => [id, messages])).toEqual([
-      ["gpt-oss-120b", 0],
-      ["qwen3.8-27b", 0],
+    expect(usage.modelsToday.map(({ id, messages, limit }) => [id, messages, limit])).toEqual([
+      ["gpt-oss-120b", 0, null],
+      ["qwen3.8-27b", 0, null],
     ]);
     expect(usage.limits).toEqual({
       dailyMessages: 100,
@@ -92,10 +92,11 @@ describe("GET /api/usage", () => {
     await add(today, "models-today", "gemma-4-26b-a4b-it", 9, 9_000);
     await add(today, "someone-else", "gpt-oss-120b", 9, 9_000);
 
+    await env.DB.prepare("UPDATE models SET daily_messages = 4 WHERE id = 'gpt-oss-120b'").run();
     const usage = await usageOf("models-today");
     expect(usage.modelsToday).toEqual([
-      { id: "gpt-oss-120b", label: "GPT-OSS 120B", messages: 2 },
-      { id: "qwen3.8-27b", label: "Qwen 3.8 27B", messages: 1 },
+      { id: "gpt-oss-120b", label: "GPT-OSS 120B", messages: 2, limit: 4 },
+      { id: "qwen3.8-27b", label: "Qwen 3.8 27B", messages: 1, limit: null },
     ]);
     expect(usage.today.messages).toBe(12);
   });
