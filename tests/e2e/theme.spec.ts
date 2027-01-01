@@ -1,3 +1,4 @@
+import type { Locator } from "@playwright/test";
 import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
@@ -129,6 +130,25 @@ test.describe("on a light device", () => {
 
 test.describe("on a dark device", () => {
   test.use({ colorScheme: "dark" });
+
+  test("sidebar hover, current rows and dividers stand out in dark mode", async ({ page }) => {
+    await page.goto("/my-agents");
+    await expect.poll(() => hasDark(page)).toBe(true);
+    const sidebar = page.getByRole("navigation", { name: "Chats" });
+    const current = sidebar.getByRole("link", { name: "Agents", exact: true });
+    const projects = sidebar.getByRole("link", { name: "Projects", exact: true });
+    await expect(current).toHaveAttribute("aria-current", "page");
+    const background = (locator: Locator) =>
+      locator.evaluate((element) => getComputedStyle(element).backgroundColor);
+    const borderTop = (locator: Locator) =>
+      locator.evaluate((element) => getComputedStyle(element).borderTopColor);
+    const sidebarBackground = await background(sidebar);
+    expect(await background(current)).not.toBe(sidebarBackground);
+    await projects.hover();
+    await expect.poll(() => background(projects)).not.toBe(sidebarBackground);
+    const footer = sidebar.getByRole("link", { name: /^Your account:/ }).locator("..");
+    expect(await borderTop(footer)).not.toBe(sidebarBackground);
+  });
 
   test("chooses Light and keeps it after a reload", async ({ page }) => {
     await page.goto("/");

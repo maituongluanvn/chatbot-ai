@@ -164,7 +164,7 @@ const confirmDelete = async () => {
         <RouterLink
           to="/my-agents"
           :class="[
-            'flex items-center gap-2 rounded-md px-2 py-2 text-toned hover:bg-elevated hover:text-highlighted aria-[current=page]:bg-elevated aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+            'flex items-center gap-2 rounded-md px-2 py-2 text-toned hover:bg-accented hover:text-highlighted aria-[current=page]:bg-accented aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
             linkFocus,
           ]"
         >
@@ -174,7 +174,7 @@ const confirmDelete = async () => {
         <RouterLink
           to="/projects"
           :class="[
-            'flex items-center gap-2 rounded-md px-2 py-2 text-toned hover:bg-elevated hover:text-highlighted aria-[current=page]:bg-elevated aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+            'flex items-center gap-2 rounded-md px-2 py-2 text-toned hover:bg-accented hover:text-highlighted aria-[current=page]:bg-accented aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
             linkFocus,
           ]"
         >
@@ -187,7 +187,7 @@ const confirmDelete = async () => {
               :to="`/projects/${project.id}`"
               :title="project.name"
               :class="[
-                'block truncate rounded-md px-2 py-1.5 text-toned hover:bg-elevated hover:text-highlighted aria-[current=page]:bg-elevated aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+                'block truncate rounded-md px-2 py-1.5 text-toned hover:bg-accented hover:text-highlighted aria-[current=page]:bg-accented aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
                 linkFocus,
               ]"
             >
@@ -224,8 +224,8 @@ const confirmDelete = async () => {
             v-for="conversation in group.conversations"
             :key="conversation.id"
             :class="[
-              'group flex items-center rounded-md pr-1 hover:bg-elevated focus-within:bg-elevated',
-              route.params.id === conversation.id && 'bg-elevated',
+              'group flex items-center rounded-md pr-1 hover:bg-accented focus-within:bg-accented',
+              route.params.id === conversation.id && 'bg-accented',
             ]"
           >
             <RouterLink
@@ -269,13 +269,13 @@ const confirmDelete = async () => {
       </template>
     </div>
 
-    <div v-if="isGuest" class="space-y-2 border-t border-default px-4 py-3">
+    <div v-if="isGuest" class="space-y-2 border-t border-accented px-4 py-3">
       <p class="text-toned">{{ showsSignIn ? t("sidebar.guestHelp") : t("sidebar.guestOnly") }}</p>
       <Button v-if="showsSignIn" variant="secondary" size="sm" class="w-full justify-center" @click="signInHere">
         {{ t("sidebar.signIn") }}
       </Button>
     </div>
-    <div v-else class="flex items-center gap-2 border-t border-default px-4 py-3">
+    <div v-else class="flex items-center gap-2 border-t border-accented px-4 py-3">
       <RouterLink
         to="/account"
         :class="['min-w-0 flex-1 rounded-md text-default hover:text-highlighted hover:underline', linkFocus]"
