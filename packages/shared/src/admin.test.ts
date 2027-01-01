@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { SaveConnectionSchema, suggestOutputLimit } from "./admin";
+import { LogsQuerySchema, SaveConnectionSchema, suggestOutputLimit } from "./admin";
 
 const values = {
   mode: "token",
@@ -48,4 +48,39 @@ it("suggests an output limit below the context size", () => {
   expect(suggestOutputLimit(4096)).toBe(2048);
   expect(suggestOutputLimit(null)).toBe(8192);
   expect(suggestOutputLimit(1_000_000, 4096)).toBe(4096);
+});
+
+describe("LogsQuerySchema", () => {
+  it("fills in the defaults and takes every filter", () => {
+    expect(LogsQuerySchema.parse({})).toEqual({
+      range: "24h",
+      event: "",
+      request: "",
+      limit: 50,
+    });
+    expect(
+      LogsQuerySchema.parse({
+        range: "30d",
+        level: "error",
+        event: " chat.turn.failed ",
+        request: " r1 ",
+        before: "12",
+        limit: "10",
+      }),
+    ).toEqual({
+      range: "30d",
+      level: "error",
+      event: "chat.turn.failed",
+      request: "r1",
+      before: 12,
+      limit: 10,
+    });
+  });
+
+  it.each([{ range: "2d" }, { level: "debug" }, { limit: "101" }, { before: "-1" }])(
+    "refuses %j",
+    (bad) => {
+      expect(LogsQuerySchema.safeParse(bad).success).toBe(false);
+    },
+  );
 });

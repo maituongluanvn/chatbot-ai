@@ -116,6 +116,62 @@ const ADMIN_DATA: Record<string, object> = {
     hasAlertWebhook: false,
     allowsSignUps: false,
   },
+  audit: {
+    entries: [
+      {
+        id: 2,
+        actor: "olga",
+        action: "connection.save",
+        target: "chatbot-ai",
+        before: null,
+        after: { gatewayId: "chatbot-ai" },
+        at: 1_798_400_000_000,
+      },
+    ],
+    nextBefore: null,
+  },
+  logs: {
+    entries: [
+      {
+        id: 3,
+        at: 1_798_400_000_000,
+        level: "info",
+        event: "chat.turn.ended",
+        requestId: "a1b2c3d4",
+        fields: {
+          conversationId: "c1",
+          modelId: "mock:@cf/openai/gpt-oss-120b",
+          inputTokens: 10,
+          outputTokens: 20,
+          latencyMs: 840,
+          status: "completed",
+        },
+      },
+      {
+        id: 2,
+        at: 1_798_399_900_000,
+        level: "warn",
+        event: "admin.login.refused",
+        requestId: "e5f6a7b8",
+        fields: {},
+      },
+      {
+        id: 1,
+        at: 1_798_399_800_000,
+        level: "error",
+        event: "chat.turn.failed",
+        requestId: "c9d0e1f2",
+        fields: {
+          conversationId: "c2",
+          modelId: "mock:@cf/openai/gpt-oss-120b",
+          latencyMs: 1200,
+          status: "error",
+          error: "CloudflareAIError 410 code 3036",
+        },
+      },
+    ],
+    nextBefore: 1,
+  },
 };
 
 const sizes = { desktop: { width: 1280, height: 800 }, phone: { width: 390, height: 844 } };
@@ -170,6 +226,7 @@ for (const colorScheme of ["light", "dark"] as const) {
           ["models", "Old model"],
           ["connection", "Change the connection"],
           ["team", "What each role can do"],
+          ["logs", "Saved connection"],
           ["settings", "Largest file"],
         ]) {
           await page.goto(`${adminUrl}/${path}`);
@@ -180,6 +237,11 @@ for (const colorScheme of ["light", "dark"] as const) {
           await page.getByRole("button", { name: "Menu" }).click();
           await shoot(page, "admin-menu");
         }
+        await page.goto(`${adminUrl}/logs?tab=server`);
+        await expect(page.getByText("chat.turn.failed", { exact: true }).first()).toBeVisible({
+          timeout: 15_000,
+        });
+        await shoot(page, "admin-logs-server");
       });
     });
   }

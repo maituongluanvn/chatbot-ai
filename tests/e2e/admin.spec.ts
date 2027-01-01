@@ -67,6 +67,35 @@ test("/audit leads to /logs", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Logs", exact: true, level: 1 })).toBeVisible();
 });
 
+test("server logs filter by level, event and request", async ({ page }) => {
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  const refused = await page.request.post(`${adminUrl}/api/admin/session`, {
+    headers: { Origin: adminUrl },
+    data: { username: "nobody", password: "wrong-password" },
+  });
+  expect(refused.status()).toBe(401);
+  const requestId = refused.headers()["x-request-id"];
+  expect(requestId).toBeTruthy();
+
+  await openPage(page, "Logs");
+  await page.getByRole("tab", { name: "Server logs" }).click();
+  await page.getByLabel("Level").selectOption("warn");
+  await page.getByLabel("Event").fill("admin.login.refused");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  const row = page.getByRole("listitem").filter({ hasText: "admin.login.refused" });
+  await expect(row.first()).toBeVisible();
+  await expect(row.first()).toContainText("Warning");
+
+  await page.getByLabel("Request ID").fill(requestId as string);
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(row).toHaveCount(1);
+
+  await page.getByLabel("Request ID").fill("no-such-request");
+  await page.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(page.getByText("No server logs in this time range")).toBeVisible();
+});
+
 test("a new default model answers the next message of an open chat", async ({ page, context }) => {
   const admin = await context.newPage();
   await signInAsAdmin(admin);

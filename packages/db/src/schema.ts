@@ -254,6 +254,26 @@ export const userQuotas = sqliteTable("user_quotas", {
   dailyTokens: integer("daily_tokens"),
 });
 
+/** Server log events for the admin Logs page (rule 9: no message text or secrets). */
+export const serverLogs = sqliteTable(
+  "server_logs",
+  {
+    id: integer("id").primaryKey({ autoIncrement: true }),
+    at: integer("at", { mode: "timestamp_ms" }).notNull(),
+    level: text("level", { enum: ["info", "warn", "error"] }).notNull(),
+    event: text("event").notNull(),
+    requestId: text("request_id"),
+    /** JSON object of allowlisted fields from log.ts. */
+    fields: text("fields").notNull(),
+  },
+  (table) => [
+    index("idx_server_logs_at").on(table.at),
+    index("idx_server_logs_request").on(table.requestId),
+    index("idx_server_logs_level_at").on(table.level, table.at),
+    index("idx_server_logs_event_at").on(table.event, table.at),
+  ],
+);
+
 export const schema = {
   ...authSchema,
   conversations,
@@ -265,6 +285,7 @@ export const schema = {
   aiConnection,
   adminAccounts,
   adminAudit,
+  serverLogs,
   usageEvents,
   usageDaily,
   userQuotas,

@@ -314,6 +314,43 @@ export const AuditPageSchema = z.object({
 
 export type AuditPage = z.infer<typeof AuditPageSchema>;
 
+export const LOG_LEVELS = ["info", "warn", "error"] as const;
+
+export type LogLevel = (typeof LOG_LEVELS)[number];
+
+export const LOG_RANGES = ["1h", "24h", "7d", "30d"] as const;
+
+export type LogRange = (typeof LOG_RANGES)[number];
+
+export const LogsQuerySchema = z.object({
+  range: z.enum(LOG_RANGES).default("24h"),
+  level: z.enum(LOG_LEVELS).optional(),
+  event: z.string().trim().max(100).default(""),
+  request: z.string().trim().max(100).default(""),
+  before: z.coerce.number().int().positive().optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
+export type LogsQuery = z.infer<typeof LogsQuerySchema>;
+
+export const ServerLogEntrySchema = z.object({
+  id: z.number(),
+  at: z.number(),
+  level: z.enum(LOG_LEVELS),
+  event: z.string(),
+  requestId: z.string().nullable(),
+  fields: z.record(z.string(), z.unknown()),
+});
+
+export type ServerLogEntry = z.infer<typeof ServerLogEntrySchema>;
+
+export const LogsPageSchema = z.object({
+  entries: z.array(ServerLogEntrySchema),
+  nextBefore: z.number().nullable(),
+});
+
+export type LogsPage = z.infer<typeof LogsPageSchema>;
+
 export const USAGE_RANGES = [7, 30, 90] as const;
 
 export const UsageQuerySchema = z.object({

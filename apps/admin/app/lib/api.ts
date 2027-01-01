@@ -23,6 +23,10 @@ import {
   type CreateModel,
   type CreateTeamMember,
   type CreateUser,
+  type LogLevel,
+  type LogRange,
+  type LogsPage,
+  LogsPageSchema,
   type SaveConnection,
   type SavedConnection,
   SavedConnectionSchema,
@@ -130,6 +134,18 @@ export const patchSettings = async (change: UpdateSettings): Promise<AdminSettin
 
 export const fetchAudit = async (before: number | null): Promise<AuditPage> =>
   AuditPageSchema.parse(await call(`/audit${before ? `?before=${before}` : ""}`));
+
+export const fetchLogs = async (
+  filters: { range: LogRange; level: LogLevel | ""; event: string; request: string },
+  before: number | null,
+): Promise<LogsPage> => {
+  const query = new URLSearchParams({ range: filters.range });
+  if (filters.level) query.set("level", filters.level);
+  if (filters.event.trim()) query.set("event", filters.event.trim());
+  if (filters.request.trim()) query.set("request", filters.request.trim());
+  if (before !== null) query.set("before", String(before));
+  return LogsPageSchema.parse(await call(`/logs?${query}`));
+};
 
 export const sendTestAlert = async (): Promise<void> => {
   await call("/alerts/test", "POST");

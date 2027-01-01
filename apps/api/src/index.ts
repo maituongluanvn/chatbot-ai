@@ -24,6 +24,7 @@ import { createMiddleware } from "hono/factory";
 import { routePath } from "hono/route";
 import { verifyAccessJwt } from "./access";
 import { clearOldSessions, deleteAccount, exportAccount } from "./account";
+import { cleanLogs } from "./admin-logs";
 import { createAgent, deleteAgent, getAgent, listAgents, ownsAgent, updateAgent } from "./agents";
 import { sendAlert } from "./alerts";
 import { allowsSignUps, createAuth, getAppOrigin, hasTurnstile, isBanned } from "./auth";
@@ -42,7 +43,7 @@ import { deleteUnsentFile, FileRefusedError, getFile, removeUnsentFiles, saveFil
 import { mayStartGuest, moveGuest, removeIdleGuests } from "./guests";
 import { addSecurityHeaders } from "./headers";
 import { checkModels } from "./health";
-import { log } from "./log";
+import { logTo } from "./log";
 import {
   clearProjects,
   createProject,
@@ -113,9 +114,9 @@ const withQuery =
     return handler(c, parsed.data);
   };
 
-app.onError((error, c) => {
+app.onError(async (error, c) => {
   // Database errors can carry the query's values, so log only the name.
-  log.error("request.failed", {
+  await logTo(c.env, "error", "request.failed", {
     requestId: c.var.requestId,
     path: routePath(c),
     error: error.name,
@@ -325,7 +326,7 @@ app.delete("/api/conversations/:id", async (c) => {
     await finishDelete(db, c.env, id);
   } catch (error) {
     // Already gone for the user. The scheduled job clears what is left.
-    log.error("conversation.delete.failed", {
+    await logTo(c.env, "error", "conversation.delete.failed", {
       requestId: c.var.requestId,
       conversationId: id,
       error: error instanceof Error ? error.name : typeof error,
@@ -495,7 +496,7 @@ app.delete(
       await finishProjectDelete(db, c.env, id);
     } catch (error) {
       // Already gone for the user. The scheduled job clears what is left.
-      log.error("project.delete.failed", {
+      await logTo(c.env, "error", "project.delete.failed", {
         requestId: c.var.requestId,
         projectId: id,
         error: error instanceof Error ? error.name : typeof error,
@@ -544,6 +545,7 @@ async function runDaily(env: Env, db: AppEnv["Variables"]["db"]): Promise<void> 
   const jobs = {
     "files.unsent.removed": async () => ({ count: await removeUnsentFiles(db, env) }),
     "usage.cleaned": () => cleanUsage(env),
+    "logs.cleaned": () => cleanLogs(env),
     "rates.cleaned": async () => ({ count: (await clearOldRates(env)).meta.changes }),
     "sessions.cleaned": async () => ({ count: (await clearOldSessions(env)).meta.changes }),
     "guests.removed": () => removeIdleGuests(db, env),
@@ -552,10 +554,13 @@ async function runDaily(env: Env, db: AppEnv["Variables"]["db"]): Promise<void> 
   const failed: string[] = [];
   for (const [event, job] of Object.entries(jobs)) {
     try {
-      log.info(event, await job());
+      await logTo(env, "info", event, await job());
     } catch (error) {
       failed.push(event);
-      log.error("job.failed", { job: event, error: error instanceof Error ? error.name : "" });
+      await logTo(env, "error", "job.failed", {
+        job: event,
+        error: error instanceof Error ? error.name : "",
+      });
     }
   }
   if (failed.length > 0) await sendAlert(env, `A daily job failed: ${failed.join(", ")}.`);
@@ -576,12 +581,12 @@ export default {
       ["project.delete.retried", projects],
     ] as const) {
       if (outcome.status === "rejected") {
-        log.error("job.failed", {
+        await logTo(env, "error", "job.failed", {
           job: event,
           error: outcome.reason instanceof Error ? outcome.reason.name : "",
         });
       } else if (outcome.value.finished || outcome.value.failed) {
-        log.info(event, outcome.value);
+        await logTo(env, "info", event, outcome.value);
       }
     }
   },

@@ -32,7 +32,7 @@ import {
   toModelMessages,
 } from "./file-context";
 import { findFiles, markFiles, toFileInfo } from "./files";
-import { log } from "./log";
+import { log, logTo } from "./log";
 import { MEMORY_BUDGET, memoryInstructions } from "./memory";
 import { describeError, explainFailure, getModel } from "./models";
 import { nameConversation, type PostTurn, saveMemories } from "./post-turn";
@@ -198,11 +198,17 @@ export class ChatAgent extends AIChatAgent<Env> {
       } catch (error) {
         const isRefusal = error instanceof TurnRefusedError;
         if (!isRefusal) {
-          this.logger.error("chat.request.failed", {
-            conversationId: this.name,
-            requestId: frame.id,
-            error: describeError(error),
-          });
+          await logTo(
+            this.env,
+            "error",
+            "chat.request.failed",
+            {
+              conversationId: this.name,
+              requestId: frame.id,
+              error: describeError(error),
+            },
+            this.logger,
+          );
         }
         this.reject(connection, frame.id, isRefusal ? error.message : ANSWER_FAILED);
       } finally {
@@ -211,10 +217,16 @@ export class ChatAgent extends AIChatAgent<Env> {
     };
 
     const handleConnect = this.onConnect.bind(this);
-    this.onConnect = (connection, context) => {
+    this.onConnect = async (connection, context) => {
       const requestId = context.request.headers.get("X-Request-Id");
       connection.setState({ requestId });
-      this.logger.info("chat.socket.opened", { conversationId: this.name, requestId });
+      await logTo(
+        this.env,
+        "info",
+        "chat.socket.opened",
+        { conversationId: this.name, requestId },
+        this.logger,
+      );
       return handleConnect(connection, context);
     };
   }
@@ -545,14 +557,20 @@ export class ChatAgent extends AIChatAgent<Env> {
       const turn = this.turns.get(requestId);
       this.turns.delete(requestId);
       const reason = describeError(error);
-      this.logger.error("chat.turn.failed", {
-        conversationId: this.name,
-        requestId,
-        connectionRequestId: turn?.connectionRequestId ?? null,
-        latencyMs: Date.now() - startedAt,
-        status: "error",
-        error: reason,
-      });
+      await logTo(
+        this.env,
+        "error",
+        "chat.turn.failed",
+        {
+          conversationId: this.name,
+          requestId,
+          connectionRequestId: turn?.connectionRequestId ?? null,
+          latencyMs: Date.now() - startedAt,
+          status: "error",
+          error: reason,
+        },
+        this.logger,
+      );
       if (turn) {
         const [model] = turn.models;
         await this.settle(requestId, {
@@ -577,12 +595,18 @@ export class ChatAgent extends AIChatAgent<Env> {
         await settleUsage(this.env, { requestId: this.usageKey(requestId), ...outcome });
         return;
       } catch (error) {
-        this.logger.error("usage.write.failed", {
-          conversationId: this.name,
-          requestId,
-          attempt,
-          error: describeError(error),
-        });
+        await logTo(
+          this.env,
+          "error",
+          "usage.write.failed",
+          {
+            conversationId: this.name,
+            requestId,
+            attempt,
+            error: describeError(error),
+          },
+          this.logger,
+        );
         await pause(attempt * 100);
       }
     }
@@ -618,8 +642,11 @@ export class ChatAgent extends AIChatAgent<Env> {
       status,
     };
     const error = status === "error" ? (turn?.error ?? "unknown") : undefined;
-    if (error) this.logger.error("chat.turn.failed", { ...fields, error });
-    else this.logger.info("chat.turn.ended", fields);
+    if (error) {
+      await logTo(this.env, "error", "chat.turn.failed", { ...fields, error }, this.logger);
+    } else {
+      await logTo(this.env, "info", "chat.turn.ended", fields, this.logger);
+    }
 
     if (turn) {
       const answeredBy =

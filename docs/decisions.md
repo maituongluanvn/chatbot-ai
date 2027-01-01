@@ -39,9 +39,11 @@ unless forgetting it would break something in many kinds of task.
 
 ## Admin site
 
-- 2027-01-01: Server logs (#87) will be kept in D1 (`server_logs`), not read from the Workers Observability API: no
-  new Cloudflare token, works with an empty `.env`, 30 days retention, `audit.view` (owner+admin), and an allowlist
-  of fields so message text and secrets never reach the table.
+- 2027-01-01: The server logs (#87) live in D1 (`server_logs`), not in the Workers Observability API: no new
+  Cloudflare token, works with an empty `.env`, 30 days retention, `audit.view` (owner+admin), and an allowlist of
+  fields (`STORED_FIELDS` in `log.ts`) so message text and secrets never reach the table. A new log field is dropped
+  unless it is added there. A failed log write never fails its caller. Deleting an account removes the rows that name
+  its chats or projects.
 - 2026-12-27: Four admin roles. `PERMISSIONS` in `packages/shared/src/admin.ts` is the only list of who may do what;
   AdminApi checks it, the admin app only hides what would be refused. The built-in `admin` is always an owner and has
   no D1 row. Only an owner changes an owner. Nobody changes their own role or removes themselves.
