@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:worker": "wrangler dev --local --env local --port 8788 --inspector-port 9230",
+    "dev:worker": "wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8788 --inspector-port 9230",
     "typecheck": "node prepare-ui.mjs && vue-tsc",
     "lint": "biome check .",
     "test": "vitest run",

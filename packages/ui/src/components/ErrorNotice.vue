@@ -14,7 +14,7 @@ const { t } = useI18n();
     color="error"
     variant="subtle"
     :title="message"
-    class="wrap-anywhere text-highlighted"
+    class="wrap-anywhere text-highlighted!"
   >
     <template v-if="canRetry" #actions>
       <Button variant="secondary" size="sm" @click="emit('retry')">

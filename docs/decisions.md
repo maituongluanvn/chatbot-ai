@@ -13,7 +13,12 @@ unless forgetting it would break something in many kinds of task.
   `nuxtUiCspPlugin()` in `packages/ui/nuxt-ui.mjs` replaces Nuxt UI's runtime colors plugin, which
   injects an inline `<style>`, with a static palette in `packages/ui/src/styles.css`, and patches
   `useDark()` to `useDark({ disableTransition: false })` because its default also injects one.
-  See `DESIGN.md`.
+  Accessibility overrides stay in `styles.css`: control borders (`--ui-border-accented`), dimmed
+  text/placeholders (`--ui-text-dimmed`) and focus colours (primary-600 light, primary-400 dark,
+  unlayered so they beat Nuxt UI's utility order). Solid primary buttons share
+  `PRIMARY_BUTTON_CLASS` with important hover/active shades because Nuxt UI's `hover:bg-primary/75`
+  sorts after plain overrides. The built chat and admin apps are tested under their real `_headers`
+  in `launch.spec.ts` (the admin Worker is mapped on port 8788). See `DESIGN.md`.
 - 2026-12-31: Usage bars count settled messages in `usage_daily` (#72): an account sees today against the daily
   limit, a guest sees every day against the guest limit. The model menu opens the usage dialog, and `/account`
   shows the same bars; tokens and cost stay on `/account`.

@@ -1,10 +1,14 @@
 import { readFileSync } from "node:fs";
 import AxeBuilder from "@axe-core/playwright";
 import { test as signedOut } from "@playwright/test";
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
 // The Worker serves the built app with its security headers. Vite does not.
 const workerUrl = `http://localhost:${process.env.API_PORT || 8787}`;
+const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
+// The built admin Worker has its own port, for its _headers.
+const adminWorkerUrl = `http://localhost:${process.env.ADMIN_WORKER_PORT || 8788}`;
 
 const scan = async (page: Page) => {
   // Nuxt UI modals fade in; wait for running animations so contrast is checked at rest.
@@ -122,8 +126,15 @@ test("a user downloads their data and deletes their account", async ({ page }) =
 
 test("the built app works under its Content-Security-Policy", async ({ page, baseURL }) => {
   const problems: string[] = [];
+  const external = new Set<string>();
   page.on("console", (message) => {
     if (/Content.Security.Policy/i.test(message.text())) problems.push(message.text());
+  });
+  page.on("request", (request) => {
+    const host = new URL(request.url()).hostname;
+    if (!["localhost", "127.0.0.1", "challenges.cloudflare.com"].includes(host)) {
+      external.add(host);
+    }
   });
   // Chrome takes a page from page.route for one on the internet, and guards localhost from it.
   await page.context().grantPermissions(["local-network-access"]);
@@ -159,6 +170,16 @@ test("the built app works under its Content-Security-Policy", async ({ page, bas
   await page.getByRole("textbox", { name: "Message" }).fill("```js\nconst a = 1;\n```");
   await page.getByRole("button", { name: "Send" }).click();
   await expect(page.getByText("Mock response to:")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Send" })).toBeVisible();
+
+  // A dialog with two portalled Nuxt UI selects.
+  await page.getByRole("button", { name: "Settings" }).click();
+  const settings = page.getByRole("dialog", { name: "Settings" });
+  await expect(settings).toBeVisible();
+  await choose(settings, "Theme", "Light");
+  await choose(settings, "Language", "English");
+  await page.keyboard.press("Escape");
+  await expect(settings).toBeHidden();
 
   for (const path of ["/account", "/privacy"]) {
     await page.goto(path);
@@ -168,6 +189,7 @@ test("the built app works under its Content-Security-Policy", async ({ page, bas
   await page.goto("/sign-in");
   await page.waitForFunction(() => "pass" in window);
   expect(problems).toEqual([]);
+  expect([...external]).toEqual([]);
 
   // Shows that a break of the policy would have been seen.
   await page.evaluate(() => {
@@ -177,5 +199,60 @@ test("the built app works under its Content-Security-Policy", async ({ page, bas
   });
   await expect.poll(() => problems.length).toBeGreaterThan(0);
   expect(await page.evaluate(() => "injected" in window)).toBe(false);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
+});
+
+test("the built admin app works under its Content-Security-Policy", async ({ page }) => {
+  const problems: string[] = [];
+  const external = new Set<string>();
+  page.on("console", (message) => {
+    if (/Content.Security.Policy/i.test(message.text())) problems.push(message.text());
+  });
+  page.on("request", (request) => {
+    const host = new URL(request.url()).hostname;
+    if (!["localhost", "127.0.0.1"].includes(host)) external.add(host);
+  });
+  await page.context().grantPermissions(["local-network-access"]);
+  await page.route(
+    (url) => url.origin === adminUrl && !/^\/api\//.test(url.pathname),
+    async (route) => {
+      const { pathname, search } = new URL(route.request().url());
+      await route.fulfill({
+        response: await route.fetch({ url: `${adminWorkerUrl}${pathname}${search}` }),
+      });
+    },
+  );
+
+  const response = await page.goto(`${adminUrl}/login`);
+  const headers = response?.headers() ?? {};
+  expect(headers["content-security-policy"]).toContain("default-src 'none'");
+  expect(headers["content-security-policy"]).not.toContain("unsafe");
+  expect(headers["x-content-type-options"]).toBe("nosniff");
+
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("adminadmin");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Default model" })).toBeVisible();
+  await page.getByRole("link", { name: "Models", exact: true }).click();
+  const more = page.getByRole("button", { name: /^More for / }).first();
+  await expect(more).toBeVisible();
+  await more.click();
+  await expect(page.getByRole("menu")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("menu")).toBeHidden();
+  await expect(more).toBeFocused();
+
+  // A dialog with a portalled select.
+  await page.getByRole("button", { name: "Edit", exact: true }).first().click();
+  const edit = page.getByRole("dialog", { name: /^Edit / });
+  await expect(edit).toBeVisible();
+  await edit.getByRole("combobox", { name: "Reasoning effort" }).click();
+  await expect(page.getByRole("option").first()).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeHidden();
+  expect(problems).toEqual([]);
+  expect([...external]).toEqual([]);
   await page.unrouteAll({ behavior: "ignoreErrors" });
 });

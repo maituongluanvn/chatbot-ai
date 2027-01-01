@@ -1,3 +1,5 @@
+import AxeBuilder from "@axe-core/playwright";
+import { textContrast } from "./contrast";
 import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
@@ -187,7 +189,12 @@ test("an image stops at a model that cannot read it, which offers one that can",
     mimeType: "image/png",
     buffer: PNG,
   });
-  await expect(page.getByText("GPT-OSS 120B cannot read images.")).toBeVisible();
+  const notice = page.getByRole("alert").filter({ hasText: "cannot read images." });
+  await expect(notice).toBeVisible();
+  expect(await textContrast(notice.locator('[data-slot="title"]'))).toBeGreaterThanOrEqual(4.5);
+  expect(await textContrast(notice.locator('[data-slot="icon"]'))).toBeGreaterThanOrEqual(3);
+  const axe = await new AxeBuilder({ page }).include('[role="alert"]').analyze();
+  expect(axe.violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
   await page.getByRole("textbox", { name: "Message" }).fill("What is it?");
   const send = page.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();

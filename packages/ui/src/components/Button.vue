@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import UButton from "@nuxt/ui/components/Button.vue";
 import { computed } from "vue";
+import { PRIMARY_BUTTON_CLASS } from "./buttonClasses";
 
 export interface ButtonProps {
   variant?: "primary" | "secondary" | "ghost";
@@ -24,12 +25,8 @@ const look = computed(() => {
   }
 });
 
-// White text needs 4.5:1; the default primary green is too light for it in the light theme.
-const contrast = computed(() =>
-  props.variant === "primary"
-    ? "bg-primary-700 hover:bg-primary-800 active:bg-primary-800 disabled:bg-primary-700 aria-disabled:bg-primary-700 dark:bg-primary dark:hover:bg-primary/75 dark:active:bg-primary/75 dark:disabled:bg-primary dark:aria-disabled:bg-primary"
-    : undefined,
-);
+// Shared palette keeps white text at 4.5:1 in the light theme.
+const contrast = computed(() => (props.variant === "primary" ? PRIMARY_BUTTON_CLASS : undefined));
 </script>
 
 <template>

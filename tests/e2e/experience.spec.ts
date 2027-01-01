@@ -1,4 +1,11 @@
 import AxeBuilder from "@axe-core/playwright";
+import {
+  outlineContrast,
+  placeholderContrast,
+  ringContrast,
+  settle,
+  textContrast,
+} from "./contrast";
 import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
@@ -121,9 +128,9 @@ test("renders hostile Markdown as text, and requests nothing from it", async ({ 
   expect(requests.filter((url) => url.includes("evil.example"))).toEqual([]);
 });
 
-test("loads both apps with no Content Security Policy errors and no Iconify requests", async ({
-  page,
-}) => {
+// The Vite dev servers send no CSP header; launch.spec.ts checks the built apps under their
+// _headers. Keep listening here in case a dev policy is added, and check for Iconify requests.
+test("loads both apps in development with no Iconify requests", async ({ page }) => {
   const policyErrors: string[] = [];
   const iconRequests: string[] = [];
   page.on("console", (message) => {
@@ -232,11 +239,33 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("chat and sidebar", async ({ page }) => {
       await page.goto("/");
       await expect(page.getByText("Your chats will appear here.")).toBeVisible();
+      const search = page.getByRole("searchbox", { name: "Search chats" });
+      expect(await ringContrast(search)).toBeGreaterThanOrEqual(3);
+      expect(await placeholderContrast(search)).toBeGreaterThanOrEqual(4.5);
+      expect(
+        await ringContrast(page.getByRole("button", { name: "New chat", exact: true })),
+      ).toBeGreaterThanOrEqual(3);
       await scan(page);
       // Settings opens in the device's theme, and the other theme has no findings either.
       await page.getByRole("button", { name: "Settings" }).click();
       const settings = page.getByRole("dialog", { name: "Settings" });
       await scan(page);
+      // A keyboard focus outline and ring on a Nuxt UI select meet 3:1.
+      const theme = settings.getByRole("combobox", { name: "Theme" });
+      for (
+        let step = 0;
+        step < 8 && !(await theme.evaluate((element) => document.activeElement === element));
+        step += 1
+      ) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(theme).toBeFocused();
+      expect(await theme.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+      await settle(page);
+      const selectOutline = await outlineContrast(theme);
+      expect(selectOutline.style).toBe("solid");
+      expect(selectOutline.ratio).toBeGreaterThanOrEqual(3);
+      expect(await ringContrast(theme)).toBeGreaterThanOrEqual(3);
       await choose(settings, "Theme", colorScheme === "light" ? "Dark" : "Light");
       await scan(page);
       await page.keyboard.press("Escape");
@@ -249,6 +278,30 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(settings).toBeHidden();
       await startChat(page);
       await scan(page);
+      // A hovered primary button keeps white text at 4.5:1, and its keyboard focus outline is 3:1.
+      await box(page).fill("check contrast");
+      const send = page.getByRole("button", { name: "Send" });
+      await expect(send).toBeEnabled();
+      await send.hover();
+      await settle(page);
+      expect(await textContrast(send)).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.move(0, 0);
+      await settle(page);
+      await box(page).focus();
+      for (
+        let step = 0;
+        step < 6 && !(await send.evaluate((element) => document.activeElement === element));
+        step += 1
+      ) {
+        await page.keyboard.press("Tab");
+      }
+      expect(await send.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+      await settle(page);
+      const buttonOutline = await outlineContrast(send);
+      expect(buttonOutline.style).toBe("solid");
+      expect(buttonOutline.width).toBe("3px");
+      expect(buttonOutline.ratio).toBeGreaterThanOrEqual(3);
+      await box(page).fill("");
       await choose(page, "Model", "Usage…");
       await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible();
       await scan(page);

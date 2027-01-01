@@ -8,7 +8,7 @@ import {
   USER_LIMIT,
   useConversation,
 } from "@chatbot-ai/shared";
-import { Button, Dialog, Toast } from "@chatbot-ai/ui/components";
+import { Button, Dialog, PRIMARY_BUTTON_CLASS, Toast } from "@chatbot-ai/ui/components";
 import UAlert from "@nuxt/ui/components/Alert.vue";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
@@ -170,8 +170,7 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
 const LINK =
   "text-primary-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
 /** Matches the shared primary Button, for the one link that starts sign-in. */
-const PRIMARY_BUTTON =
-  "inline-flex items-center justify-center rounded-md bg-primary-700 px-2.5 py-1.5 text-sm font-medium text-inverted hover:bg-primary-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:bg-primary dark:hover:bg-primary/75 dark:focus-visible:outline-primary-400";
+const PRIMARY_BUTTON = `inline-flex items-center justify-center rounded-md px-2.5 py-1.5 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400 ${PRIMARY_BUTTON_CLASS}`;
 </script>
 
 <template>
@@ -239,7 +238,7 @@ const PRIMARY_BUTTON =
           variant="subtle"
           orientation="vertical"
           :title="errorText"
-          class="text-highlighted"
+          class="text-highlighted!"
         >
           <template #description>
             {{ showsSignIn ? t("chat.guestLimitHelp") : t("chat.guestLimitNoSignIn") }}
@@ -260,7 +259,7 @@ const PRIMARY_BUTTON =
           variant="subtle"
           orientation="vertical"
           :title="errorText"
-          class="text-highlighted"
+          class="text-highlighted!"
           :ui="{ title: 'text-error-700 dark:text-error-400' }"
         >
           <template v-if="lastQuestion" #actions>

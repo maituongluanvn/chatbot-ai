@@ -1,4 +1,6 @@
+import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
+import { textContrast } from "./contrast";
 import { choose } from "./select";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
@@ -107,6 +109,15 @@ test("a guest who used all their messages is asked to sign in, and keeps the cha
   const alert = page.getByRole("alert");
   await expect(alert).toContainText("You have used all the messages of a guest.");
   await expect(page.getByText("Mock response to: Second")).toBeHidden();
+  expect(await textContrast(alert.locator('[data-slot="title"]'))).toBeGreaterThanOrEqual(4.5);
+  expect(await textContrast(alert.locator('[data-slot="description"]'))).toBeGreaterThanOrEqual(
+    4.5,
+  );
+  expect(await textContrast(alert.getByRole("link", { name: "Sign in" }))).toBeGreaterThanOrEqual(
+    4.5,
+  );
+  const axe = await new AxeBuilder({ page }).include('[role="alert"]').analyze();
+  expect(axe.violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
 
   await choose(page, "Model", "Usage…");
   const usageDialog = page.getByRole("dialog", { name: "Usage" });

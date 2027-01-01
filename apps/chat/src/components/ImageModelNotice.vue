@@ -49,7 +49,7 @@ const choose = async (id: string) => {
     variant="subtle"
     icon="i-lucide-triangle-exclamation-point"
     :title="blockedMessage"
-    class="mb-2 text-highlighted"
+    class="mb-2 text-highlighted!"
   >
     <template v-if="hasFailed" #description>
       <p class="text-sm text-error-700 dark:text-error-400">{{ t("models.changeFailed") }}</p>

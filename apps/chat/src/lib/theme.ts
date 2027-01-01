@@ -43,7 +43,7 @@ function show(next: Theme) {
   // No attribute means the device's choice, through the media query in styles.css.
   if (next === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = next;
-  // Nuxt UI's theme, utilities and old light-dark() tokens all follow the dark class.
+  // Nuxt UI's theme and utilities follow the dark class.
   const dark = next === "dark" || (next === "system" && deviceIsDark());
   document.documentElement.classList.toggle("dark", dark);
   showColor();

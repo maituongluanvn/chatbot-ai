@@ -1,5 +1,6 @@
 export { default as AppShell } from "./AppShell.vue";
 export { default as Button } from "./Button.vue";
+export { PRIMARY_BUTTON_CLASS } from "./buttonClasses";
 export { default as Card } from "./Card.vue";
 export { default as ConfirmDialog } from "./ConfirmDialog.vue";
 export { default as Dialog } from "./Dialog.vue";

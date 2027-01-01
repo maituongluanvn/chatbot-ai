@@ -269,13 +269,13 @@ const confirmDelete = async () => {
       </template>
     </div>
 
-    <div v-if="isGuest" class="space-y-2 border-t border-accented px-4 py-3">
+    <div v-if="isGuest" class="space-y-2 border-t border-muted px-4 py-3">
       <p class="text-toned">{{ showsSignIn ? t("sidebar.guestHelp") : t("sidebar.guestOnly") }}</p>
       <Button v-if="showsSignIn" variant="secondary" size="sm" class="w-full justify-center" @click="signInHere">
         {{ t("sidebar.signIn") }}
       </Button>
     </div>
-    <div v-else class="flex items-center gap-2 border-t border-accented px-4 py-3">
+    <div v-else class="flex items-center gap-2 border-t border-muted px-4 py-3">
       <RouterLink
         to="/account"
         :class="['min-w-0 flex-1 rounded-md text-default hover:text-highlighted hover:underline', linkFocus]"

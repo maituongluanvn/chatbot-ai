@@ -32,8 +32,10 @@ test("opens Settings with the keyboard and closes it with Escape", async ({ page
 test("changes the language in Settings at once", async ({ page }) => {
   await page.goto("/");
   const dialog = await openSettings(page);
+  await expect(dialog.getByRole("button", { name: "Close" })).toBeVisible();
   await choose(dialog, "Language", "Tiếng Việt");
   await expect(html(page)).toHaveAttribute("lang", "vi");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Đóng" })).toBeVisible();
   await expect(page.getByRole("dialog")).toBeVisible();
   await page.keyboard.press("Escape");
   await page.reload();

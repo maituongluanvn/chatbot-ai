@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useI18n, useText } from "@chatbot-ai/i18n";
 import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
-import { Textarea } from "@chatbot-ai/ui/components";
+import { PRIMARY_BUTTON_CLASS, Textarea } from "@chatbot-ai/ui/components";
 import UButton from "@nuxt/ui/components/Button.vue";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { isGuest } from "../lib/auth";
@@ -94,10 +94,6 @@ const onPick = () => {
   input.value = "";
   focus();
 };
-
-/** Nuxt UI's primary fill, darkened so white text keeps 4.5:1 in the light theme. */
-const SEND =
-  "bg-primary-700 text-inverted hover:bg-primary-800 active:bg-primary-800 disabled:bg-primary-700 dark:bg-primary dark:hover:bg-primary/75 dark:active:bg-primary/75 dark:disabled:bg-primary";
 </script>
 
 <template>
@@ -110,7 +106,7 @@ const SEND =
     <p v-if="notice" role="alert" class="mb-2 text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ say(notice) }}</p>
     <AttachmentList :attachments="attachments" @remove="remove" @retry="retry" />
     <div
-      class="rounded-lg bg-default p-2 ring ring-default has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary-600 dark:has-[textarea:focus-visible]:outline-primary-400"
+      class="rounded-lg bg-default p-2 ring ring-accented has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary-600 dark:has-[textarea:focus-visible]:outline-primary-400"
     >
       <input
         ref="picker"
@@ -169,7 +165,7 @@ const SEND =
           icon="i-lucide-arrow-up"
           square
           class="size-10 rounded-full"
-          :class="SEND"
+          :class="PRIMARY_BUTTON_CLASS"
           :aria-label="t('composer.send')"
           :title="t('composer.send')"
           :disabled="!canSubmit"

@@ -2,15 +2,19 @@
 import { useI18n } from "@chatbot-ai/i18n";
 import { Button } from "@chatbot-ai/ui/components";
 import UApp from "@nuxt/ui/components/App.vue";
+import { en as uiEn, vi as uiVi } from "@nuxt/ui/locale";
+import { computed } from "vue";
 import { isUnavailable } from "./lib/auth";
 
-const { t } = useI18n();
+const { t, locale } = useI18n();
+/** Nuxt UI's own labels (modal close, select search, ...) follow the app language. */
+const uiLocale = computed(() => (locale.value === "vi" ? uiVi : uiEn));
 
 const reload = () => window.location.reload();
 </script>
 
 <template>
-  <UApp>
+  <UApp :locale="uiLocale">
     <main
       v-if="isUnavailable"
       class="flex min-h-dvh flex-col items-center justify-center gap-6 bg-default p-6 text-center text-default"

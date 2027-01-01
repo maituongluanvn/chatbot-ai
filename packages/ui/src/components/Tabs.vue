@@ -36,7 +36,7 @@ const move = (event: KeyboardEvent) => {
       :aria-controls="`${idPrefix}-${tab.value}`"
       :tabindex="tab.value === modelValue ? 0 : -1"
       :class="[
-        '-mb-px border-b-2 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        '-mb-px border-b-2 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400',
         tab.value === modelValue
           ? 'border-primary font-medium text-highlighted'
           : 'border-transparent text-toned hover:text-default',

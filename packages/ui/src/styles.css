@@ -164,10 +164,43 @@
     --ui-warning: var(--ui-color-warning-400);
     --ui-error: var(--ui-color-error-400);
   }
+
+  /* Nuxt UI's defaults for control borders and placeholders are too light for the project's
+     accessibility rules: --ui-border-accented is neutral-300 (1.49:1 on white) and
+     --ui-text-dimmed is neutral-400 (2.63:1 on white), while the dark border is neutral-700
+     (1.72:1 on neutral-900). Keep the palette, but move those two tokens to shades that reach
+     3:1 for control borders and 4.5:1 for placeholder text in both themes. */
+  :root {
+    --ui-border-accented: var(--ui-color-neutral-500);
+    --ui-text-dimmed: var(--ui-color-neutral-500);
+  }
+
+  :root.dark {
+    --ui-border-accented: var(--ui-color-neutral-500);
+    --ui-text-dimmed: var(--ui-color-neutral-400);
+  }
 }
 
 @layer base {
   :root {
     @apply bg-default text-default;
   }
+}
+
+/* Nuxt UI's focus outline is primary at 25% alpha and its 1px focus ring is primary-500 in
+   light (2.22:1 on white), below the project's 3:1 rule. Give every Nuxt UI control the same
+   focus colour as the hand-styled rings: primary-600 in light (3.22:1 on white) and primary-400
+   in dark. These rules are unlayered so they win over the generated utility classes regardless
+   of their order. */
+:root {
+  --ui-focus-color: var(--ui-color-primary-600);
+}
+
+:root.dark {
+  --ui-focus-color: var(--ui-color-primary-400);
+}
+
+[data-slot="base"]:focus-visible {
+  outline-color: var(--ui-focus-color);
+  --tw-ring-color: var(--ui-focus-color);
 }
