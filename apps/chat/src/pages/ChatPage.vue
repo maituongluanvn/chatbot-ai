@@ -9,6 +9,7 @@ import {
   useConversation,
 } from "@chatbot-ai/shared";
 import { Button, Dialog, Toast } from "@chatbot-ai/ui/components";
+import UAlert from "@nuxt/ui/components/Alert.vue";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
@@ -92,7 +93,7 @@ const errorText = computed(() => {
   }
   if (error.value === CHAT_ERRORS.notDelivered) return t("errors.notDelivered");
   if (error.value === CHAT_ERRORS.answerFailed) return t("errors.answerFailed");
-  return error.value;
+  return error.value ?? "";
 });
 watch(status, (value, before) => {
   if (value === "signed-out") goToSignIn();
@@ -165,18 +166,24 @@ const tryAgain = () => {
 };
 
 const isEmpty = computed(() => messages.value.length === 0 && status.value === "ready");
+
+const LINK =
+  "text-primary-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
+/** Matches the shared primary Button, for the one link that starts sign-in. */
+const PRIMARY_BUTTON =
+  "inline-flex items-center justify-center rounded-md bg-primary-700 px-2.5 py-1.5 text-sm font-medium text-inverted hover:bg-primary-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:bg-primary dark:hover:bg-primary/75 dark:focus-visible:outline-primary-400";
 </script>
 
 <template>
   <div
-    :class="['relative flex min-h-0 flex-1 flex-col', isEmpty && 'sky justify-center pb-[14vh]']"
+    :class="['relative flex min-h-0 flex-1 flex-col', isEmpty && 'justify-center pb-[14vh]']"
     @dragover="onDrag"
     @dragleave.self="isDragging = false"
     @drop="onDrop"
   >
     <div
       v-if="isDragging"
-      class="absolute inset-2 z-10 flex items-center justify-center rounded-card border-2 border-dashed border-focus bg-canvas text-ink"
+      class="absolute inset-2 z-10 flex items-center justify-center rounded-lg border-2 border-dashed border-primary-700 bg-default text-highlighted dark:border-primary-400"
       @dragleave="isDragging = false"
     >
       {{ t("chat.dropFiles") }}
@@ -184,12 +191,12 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
     <main ref="scroller" :class="['overflow-y-auto', !isEmpty && 'flex-1']" tabindex="-1">
       <div ref="content" class="mx-auto max-w-3xl space-y-6 px-4 py-6 text-base leading-[1.6]">
         <div v-if="status === 'not-found'" class="py-12 text-center">
-          <p class="mb-2 text-ink">{{ t("chat.notFound") }}</p>
-          <RouterLink to="/" class="text-link">{{ t("chat.backToStart") }}</RouterLink>
+          <p class="mb-2 text-highlighted">{{ t("chat.notFound") }}</p>
+          <RouterLink to="/" :class="LINK">{{ t("chat.backToStart") }}</RouterLink>
         </div>
 
         <div v-else-if="isEmpty" class="text-center">
-          <h2 class="headline">
+          <h2 class="text-2xl font-semibold tracking-tight text-highlighted sm:text-3xl">
             {{ t("home.heading") }}
           </h2>
           <ul
@@ -221,29 +228,47 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
           @regenerate="regenerateAnswer(index, message)"
         />
 
-        <p role="status" class="text-sm text-ink-muted">
+        <p role="status" class="text-sm text-toned">
           {{ progress }}<span class="sr-only">{{ isComplete ? t("chat.complete") : "" }}</span>
         </p>
 
-        <div v-if="needsSignIn" role="alert" class="rounded-card border border-hairline bg-raised p-4">
-          <p class="font-medium text-ink">{{ errorText }}</p>
-          <p class="mt-1 text-ink-muted">
+        <UAlert
+          v-if="needsSignIn"
+          role="alert"
+          color="primary"
+          variant="subtle"
+          orientation="vertical"
+          :title="errorText"
+          class="text-highlighted"
+        >
+          <template #description>
             {{ showsSignIn ? t("chat.guestLimitHelp") : t("chat.guestLimitNoSignIn") }}
-          </p>
-          <RouterLink
-            v-if="showsSignIn"
-            :to="{ path: '/sign-in', query: { next: `/c/${id}` } }"
-            class="mt-3 inline-flex items-center justify-center rounded-full bg-action px-3 py-1.5 text-sm font-medium text-on-action hover:opacity-85 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
-          >
-            {{ t("sidebar.signIn") }}
-          </RouterLink>
-        </div>
-        <div v-else-if="error" role="alert" class="rounded-card border border-danger p-4">
-          <p class="text-danger">{{ errorText }}</p>
-          <Button v-if="lastQuestion" variant="secondary" size="sm" class="mt-3" @click="tryAgain">
-            {{ t("ui.tryAgain") }}
-          </Button>
-        </div>
+          </template>
+          <template v-if="showsSignIn" #actions>
+            <RouterLink
+              :to="{ path: '/sign-in', query: { next: `/c/${id}` } }"
+              :class="PRIMARY_BUTTON"
+            >
+              {{ t("sidebar.signIn") }}
+            </RouterLink>
+          </template>
+        </UAlert>
+        <UAlert
+          v-else-if="error"
+          role="alert"
+          color="error"
+          variant="subtle"
+          orientation="vertical"
+          :title="errorText"
+          class="text-highlighted"
+          :ui="{ title: 'text-error-700 dark:text-error-400' }"
+        >
+          <template v-if="lastQuestion" #actions>
+            <Button variant="secondary" size="sm" @click="tryAgain">
+              {{ t("ui.tryAgain") }}
+            </Button>
+          </template>
+        </UAlert>
       </div>
     </main>
 
@@ -272,7 +297,7 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
     </footer>
 
     <Dialog :title="t('chat.removeLater')" :open="pending !== null" @close="pending = null">
-      <p class="text-ink-muted">
+      <p class="text-toned">
         {{
           t("chat.removeLaterHelp", { count: pending?.removed ?? 0 }, { plural: pending?.removed ?? 0 })
         }}

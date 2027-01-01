@@ -32,7 +32,10 @@ test("the account page and model menu show the user's own limit as a bar", async
   await page.getByRole("button", { name: "New chat", exact: true }).first().click();
   // The modal hides the page behind it from the accessibility tree.
   const picker = page.getByRole("combobox", { name: "Model", includeHidden: true });
+  // Wait for the label to settle, so the comparison after closing the dialog is not vacuous.
+  await expect(picker).not.toHaveText("");
   const shown = ((await picker.textContent()) ?? "").trim();
+  expect(shown).not.toBe("");
   await choose(page, "Model", "Usage…");
   const dialog = page.getByRole("dialog", { name: "Usage" });
   await expect(dialog).toBeVisible();

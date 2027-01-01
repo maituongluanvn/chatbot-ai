@@ -52,7 +52,7 @@ const Content = () => {
       <button
         type="button"
         :aria-label="t('copy.code')"
-        class="rounded-lg px-2 py-1 text-code-ink focus-visible:outline-2 focus-visible:outline-focus"
+        class="rounded-md px-2 py-1 text-code-ink hover:bg-code-line focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-400"
         @click="copy(code)"
       >
         <span aria-live="polite">{{ label }}</span>
@@ -62,7 +62,7 @@ const Content = () => {
       tabindex="0"
       role="region"
       :aria-label="t('code.label')"
-      class="overflow-x-auto p-3 text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-focus"
+      class="overflow-x-auto p-3 text-sm leading-relaxed focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary-400"
     ><code><Content /></code></pre>
   </div>
 </template>

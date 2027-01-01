@@ -2,7 +2,8 @@
 import { useI18n } from "@chatbot-ai/i18n";
 import { type ChatMessage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Textarea } from "@chatbot-ai/ui/components";
-import { computed, nextTick, ref, useTemplateRef } from "vue";
+import UButton from "@nuxt/ui/components/Button.vue";
+import { type ComponentPublicInstance, computed, nextTick, ref, useTemplateRef } from "vue";
 import { useCopy } from "../lib/copy-text";
 import MarkdownText from "./MarkdownText.vue";
 import MessageFiles from "./MessageFiles.vue";
@@ -44,7 +45,7 @@ const files = computed(() =>
 
 const draft = ref<string | null>(null);
 const editor = useTemplateRef<HTMLFormElement>("editor");
-const editButton = useTemplateRef<HTMLButtonElement>("editButton");
+const editButton = useTemplateRef<ComponentPublicInstance>("editButton");
 
 const startEdit = async () => {
   draft.value = text.value;
@@ -54,14 +55,15 @@ const startEdit = async () => {
 const cancelEdit = async () => {
   draft.value = null;
   await nextTick();
-  editButton.value?.focus();
+  (editButton.value?.$el as HTMLElement | null | undefined)?.focus();
 };
 const saveEdit = () => {
   if (draft.value?.trim() && props.canChange) emit("edit", draft.value);
 };
 
-const ACTION =
-  "rounded-lg px-2 py-1 text-sm text-ink-muted enabled:hover:text-ink disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-focus";
+/** Links in answers keep the primary colour readable and have a focus ring in both themes. */
+const LINK =
+  "text-primary-700 underline underline-offset-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
 </script>
 
 <template>
@@ -97,67 +99,65 @@ const ACTION =
       <p
         v-if="isUser && text"
         data-text
-        class="max-w-[85%] rounded-bubble bg-surface px-4 py-2.5 text-ink whitespace-pre-wrap wrap-anywhere"
+        class="max-w-[85%] rounded-2xl bg-elevated px-4 py-2.5 text-highlighted whitespace-pre-wrap wrap-anywhere"
       >{{ text }}</p>
       <template v-if="!isUser">
         <details v-if="reasoning" class="mb-3 text-sm">
           <summary
-            class="w-fit cursor-pointer rounded-lg text-ink-muted focus-visible:outline-2 focus-visible:outline-focus"
+            class="w-fit cursor-pointer rounded-sm text-toned hover:text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400"
           >
             {{ isWriting && !text ? t("message.reasoningNow") : t("message.reasoning") }}
           </summary>
-          <p class="mt-2 border-l-2 border-hairline pl-4 text-ink-muted whitespace-pre-wrap wrap-anywhere">{{ reasoning }}</p>
+          <p class="mt-2 border-l-2 border-default pl-4 text-toned whitespace-pre-wrap wrap-anywhere">{{ reasoning }}</p>
         </details>
-        <p v-if="isSearching" role="status" class="mb-3 text-sm text-ink-muted">
+        <p v-if="isSearching" role="status" class="mb-3 text-sm text-toned">
           {{ t("message.searching") }}
         </p>
-        <MarkdownText data-text :text="text" class="text-ink" />
+        <MarkdownText data-text :text="text" class="text-default" />
         <section v-if="sources.length > 0 && !isWriting" class="mt-3 text-sm">
-          <h3 :id="`${message.id}-sources`" class="text-ink-muted">{{ t("message.sources") }}</h3>
+          <h3 :id="`${message.id}-sources`" class="text-toned">{{ t("message.sources") }}</h3>
           <ul :aria-labelledby="`${message.id}-sources`" class="mt-1 space-y-1">
             <li v-for="{ url, title, host } in sources" :key="url" class="wrap-anywhere">
-              <a
-                :href="url"
-                target="_blank"
-                rel="noopener noreferrer nofollow"
-                class="text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-                >{{ title }}</a
-              >
-              <span v-if="title !== host" class="ml-2 text-ink-muted">{{ host }}</span>
+              <a :href="url" target="_blank" rel="noopener noreferrer nofollow" :class="LINK">{{ title }}</a>
+              <span v-if="title !== host" class="ml-2 text-toned">{{ host }}</span>
             </li>
           </ul>
         </section>
-        <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-ink-muted">
+        <p v-if="message.metadata?.unavailableModel" class="mt-2 text-sm text-toned">
           {{ t("message.unavailableModel", { model: message.metadata.unavailableModel }) }}
         </p>
-        <p v-if="message.metadata?.cutFiles?.length" class="mt-2 text-sm text-ink-muted">
+        <p v-if="message.metadata?.cutFiles?.length" class="mt-2 text-sm text-toned">
           {{ t("message.cutFiles", { files: message.metadata.cutFiles.join(", ") }) }}
         </p>
       </template>
 
-      <div v-if="!isWriting" class="-mx-2 mt-1 flex">
-        <button v-if="text" type="button" :class="ACTION" @click="copy(text)">
+      <div v-if="!isWriting" class="-ms-2.5 mt-1 flex items-center">
+        <UButton v-if="text" type="button" color="neutral" variant="ghost" size="md" @click="copy(text)">
           <span aria-live="polite">{{ copyLabel }}</span>
-        </button>
-        <button
+        </UButton>
+        <UButton
           v-if="isUser"
           ref="editButton"
           type="button"
-          :class="ACTION"
+          color="neutral"
+          variant="ghost"
+          size="md"
           :disabled="!canChange"
           @click="startEdit"
         >
           {{ t("message.edit") }}
-        </button>
-        <button
+        </UButton>
+        <UButton
           v-else
           type="button"
-          :class="ACTION"
+          color="neutral"
+          variant="ghost"
+          size="md"
           :disabled="!canChange"
           @click="emit('regenerate')"
         >
           {{ t("message.regenerate") }}
-        </button>
+        </UButton>
       </div>
     </template>
   </article>
