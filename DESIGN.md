@@ -40,17 +40,18 @@ paint, through `public/theme.js`.
 - One main action per view uses the solid primary button; send is a primary icon button. Secondary
   actions use outline or ghost neutral buttons. Links are underlined in text.
 - Use Nuxt UI components where they fit: `UButton`, `UInput`, `UTextarea`, `USelect`,
-  `UFormField`, `UModal`, `UTabs`, `UProgress`, `UCard`, `UDropdownMenu`, `UBadge`, `UAlert`,
-  `USkeleton`, `UEmpty`, and `UApp` + `useToast`. Shared patterns are wrapped in
-  `packages/ui/src/components`; never copy a styled component into an app.
+  `UCheckbox`, `URadioGroup`, `UFormField`, `UModal`, `USlideover`, `UProgress`, `UCard`, `UBadge`,
+  `UAlert`, `USkeleton`, `UEmpty`, `USeparator`, `UKbd`, `UIcon`, and `UApp` + `useToast`. Shared
+  patterns are wrapped in `packages/ui/src/components`; never copy a styled component into an app.
+  The shared `Tabs` wrapper and the admin `RowMenu` stay custom on plain elements.
 - Icons are Lucide through Nuxt UI's `UIcon` or `icon` props (`i-lucide-*`). `@iconify-json/lucide`
   is bundled at build time through `icon.clientBundle.scan`; nothing is requested from an Iconify
   host at runtime.
 
 # Components and imports
-- Apps import shared components from `@chatbot-ai/ui/components` only, styles from
-  `@chatbot-ai/ui/styles.css`, and shared Nuxt UI options and the CSP plugin from
-  `@chatbot-ai/ui/vite`.
+- Shared components come from `@chatbot-ai/ui/components`; a one-off Nuxt UI component is imported
+  explicitly from `@nuxt/ui/components/*.vue`. Apps import styles from `@chatbot-ai/ui/styles.css`
+  and shared Nuxt UI options and the CSP plugin from `@chatbot-ai/ui/vite`.
 - Nuxt UI runs in plain Vue 3 + Vite mode: each app adds `ui()` from `@nuxt/ui/vite`, installs
   `@nuxt/ui/vue-plugin` in `main.ts`, and wraps its root in `UApp`.
 - Auto-imports are off (`autoImport: false`, `components: false`). Import components and

@@ -22,7 +22,7 @@ export function nuxtUiCspPlugin() {
       const path = id.split("?")[0].replace(/\\/g, "/");
       if (path.endsWith(COLORS_PLUGIN)) return "export default { install() {} };";
       if (path.endsWith(COLOR_MODE_PLUGIN)) {
-        const patched = code.replace("useDark()", "useDark({ disableTransition: false })");
+        const patched = code.replaceAll("useDark()", "useDark({ disableTransition: false })");
         if (patched === code) {
           throw new Error(
             `chatbot-ai:nuxt-ui-csp: useDark() not found in ${COLOR_MODE_PLUGIN}; check the @nuxt/ui version`,

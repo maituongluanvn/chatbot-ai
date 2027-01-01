@@ -22,7 +22,7 @@ unless forgetting it would break something in many kinds of task.
   answered, so a fallback's answer counts against the fallback.
 - 2026-12-31: The theme is System (default), Light or Dark (#70), kept in the browser with the language. `styles.css`
   holds each light/dark pair once in `light-dark()`, switched by `color-scheme` from `data-theme` on `<html>` and
-  from `prefers-color-scheme` when it is absent. `apps/chat/public/theme.js` sets the attribute before the first
+  from `prefers-color-scheme` when it is absent (replaced by #103). `apps/chat/public/theme.js` sets the attribute before the first
   paint, because the CSP blocks inline scripts. The admin app has no choice and follows the device.
 - 2026-12-28: Premium issues (#39, #40, #42, #44) wait for an enterprise offering: #46 lists them, #45 is plan gating.
 - 2026-12-28 (replaced by #103): The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.

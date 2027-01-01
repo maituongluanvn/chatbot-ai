@@ -142,6 +142,13 @@ test("loads both apps with no Content Security Policy errors and no Iconify requ
   await page.goto(`${adminUrl}/login`);
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await page.waitForLoadState("networkidle");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("adminadmin");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Default model" })).toBeVisible();
+  await page.goto(`${adminUrl}/models`);
+  await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
   expect(policyErrors).toEqual([]);
   expect(iconRequests).toEqual([]);
 });

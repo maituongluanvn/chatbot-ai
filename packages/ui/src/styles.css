@@ -6,8 +6,8 @@
 @import "@fontsource/be-vietnam-pro/700.css";
 @source "./";
 
-/* color-scheme drives native controls and light-dark(). The theme script sets data-theme
-   and the dark class on <html>; without them, the device decides. */
+/* color-scheme drives native controls. The theme script sets data-theme and the dark class
+   on <html>; without them, the device decides. */
 :root {
   color-scheme: light;
 
