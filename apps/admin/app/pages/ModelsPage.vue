@@ -125,8 +125,9 @@ async function disableInstead() {
     <div class="w-40"><Select v-model="state" :options="states" aria-label="State" /></div>
   </div>
 
+
   <ErrorNotice v-if="status === 'ready' && error" :message="error" class="mb-4" />
-  <p v-if="progress" role="status" class="mb-4 text-sm text-ink-muted">
+  <p v-if="progress" role="status" class="mb-4 text-sm text-toned">
     Tested {{ progress.done }} of {{ progress.total }}
   </p>
 
@@ -137,10 +138,10 @@ async function disableInstead() {
         :key="group.id"
         :aria-labelledby="`models-${group.id}`"
       >
-        <h2 :id="`models-${group.id}`" class="mb-2 text-base font-medium text-ink">
+        <h2 :id="`models-${group.id}`" class="mb-2 text-base font-semibold text-highlighted">
           {{ group.title }}
         </h2>
-        <ul class="divide-y divide-hairline rounded-card border border-hairline bg-raised">
+        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
           <ModelRow
             v-for="model in group.models"
             :key="model.id"

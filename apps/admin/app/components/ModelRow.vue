@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import type { AdminModel } from "@chatbot-ai/shared/admin";
 import { Button } from "@chatbot-ai/ui/components";
+import UBadge from "@nuxt/ui/components/Badge.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import { computed, ref, useId } from "vue";
 import { isReady, testResult } from "../lib/model-text";
 import RowMenu from "./RowMenu.vue";
@@ -25,6 +27,17 @@ const state = computed(() => {
   const { isDefault, enabled } = props.model;
   return isDefault ? "Default" : enabled ? "Enabled" : "Disabled";
 });
+const stateColor = computed<"primary" | "success" | "neutral">(() => {
+  const { isDefault, enabled } = props.model;
+  return isDefault ? "primary" : enabled ? "success" : "neutral";
+});
+// The default success and primary subtle badges are too light for 4.5:1 in the light theme.
+const stateClass = computed(() => {
+  const { isDefault, enabled } = props.model;
+  if (isDefault) return "text-primary-700 dark:text-primary-400";
+  if (enabled) return "text-success-700 dark:text-success-400";
+  return undefined;
+});
 const needsTest = computed(() => !props.model.enabled && props.model.health !== "ok");
 const usd = (price: number) =>
   price.toLocaleString("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 4 });
@@ -32,7 +45,7 @@ const usd = (price: number) =>
 const isOpen = ref(false);
 const detailId = useId();
 const itemClass =
-  "w-full rounded-lg px-3 py-2 text-left text-sm text-ink hover:bg-surface disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+  "flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-sm text-highlighted hover:bg-elevated focus:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent";
 </script>
 
 <template>
@@ -40,37 +53,40 @@ const itemClass =
     <div class="flex items-start gap-3">
       <button
         type="button"
-        class="min-w-0 flex-1 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+        class="min-w-0 flex-1 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400"
         :aria-expanded="isOpen"
         :aria-controls="detailId"
         @click="isOpen = !isOpen"
       >
         <span class="sr-only">{{ isOpen ? "Hide" : "Show" }} details for {{ model.label }}: </span>
-        <span class="flex flex-wrap items-baseline gap-x-2">
-          <span class="font-medium text-ink wrap-anywhere">{{ model.label }}</span>
-          <span class="text-sm text-ink" :class="model.enabled && 'font-medium'">{{ state }}</span>
-          <svg
-            viewBox="0 0 24 24"
-            class="ml-auto size-4 shrink-0 self-center text-ink-muted transition-transform motion-reduce:transition-none"
+        <span class="flex items-start gap-2">
+          <span class="min-w-0 flex-1">
+            <span class="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span class="font-medium text-highlighted wrap-anywhere">{{ model.label }}</span>
+              <UBadge :color="stateColor" variant="subtle" :label="state" :class="stateClass" />
+            </span>
+            <span class="block text-sm text-toned wrap-anywhere">{{ model.providerModelId }}</span>
+            <span class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
+              <span
+                :class="
+                  model.health === 'failed' && !testing
+                    ? 'text-error-700 dark:text-error-400'
+                    : 'text-default'
+                "
+              >
+                <span role="status">{{ testing ? "Testing..." : testResult(model) }}</span>
+              </span>
+              <span class="text-toned">
+                {{ usd(model.inputPrice) }} in, {{ usd(model.outputPrice) }} out per 1M tokens
+              </span>
+            </span>
+          </span>
+          <UIcon
+            name="i-lucide-chevron-down"
+            class="mt-1 size-4 shrink-0 text-toned transition-transform motion-reduce:transition-none"
             :class="isOpen && 'rotate-180'"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
             aria-hidden="true"
-          >
-            <path d="m6 9 6 6 6-6" />
-          </svg>
-        </span>
-        <span class="block text-sm text-ink-muted wrap-anywhere">{{ model.providerModelId }}</span>
-        <span class="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-          <span :class="model.health === 'failed' && !testing ? 'text-danger' : 'text-ink'">
-            <span role="status">{{ testing ? "Testing..." : testResult(model) }}</span>
-          </span>
-          <span class="text-ink-muted">
-            {{ usd(model.inputPrice) }} in, {{ usd(model.outputPrice) }} out per 1M tokens
-          </span>
+          />
         </span>
       </button>
       <div v-if="editable" class="flex shrink-0 items-center gap-1">
@@ -84,6 +100,7 @@ const itemClass =
             :class="itemClass"
             @click="emit('test')"
           >
+            <UIcon name="i-lucide-play" class="size-4 shrink-0" aria-hidden="true" />
             Test
           </button>
           <template v-if="!model.isDefault">
@@ -95,6 +112,7 @@ const itemClass =
               :class="itemClass"
               @click="emit('default')"
             >
+              <UIcon name="i-lucide-star" class="size-4 shrink-0" aria-hidden="true" />
               {{ isReady(model) ? "Set as default" : "Test and set as default" }}
             </button>
             <button
@@ -106,6 +124,7 @@ const itemClass =
               :class="itemClass"
               @click="emit('enable', !model.enabled)"
             >
+              <UIcon name="i-lucide-power" class="size-4 shrink-0" aria-hidden="true" />
               {{ model.enabled ? "Disable" : "Enable" }}
             </button>
             <button
@@ -116,6 +135,7 @@ const itemClass =
               :class="itemClass"
               @click="emit('delete')"
             >
+              <UIcon name="i-lucide-trash-2" class="size-4 shrink-0" aria-hidden="true" />
               Delete
             </button>
           </template>
@@ -125,15 +145,15 @@ const itemClass =
     <dl
       v-if="isOpen"
       :id="detailId"
-      class="mt-3 grid gap-x-6 gap-y-2 border-t border-hairline pt-3 text-sm sm:grid-cols-2"
+      class="mt-3 grid gap-x-6 gap-y-2 border-t border-default pt-3 text-sm sm:grid-cols-2"
     >
       <div>
-        <dt class="text-ink-muted">Fallback</dt>
-        <dd class="text-ink">{{ fallback }}</dd>
+        <dt class="text-toned">Fallback</dt>
+        <dd class="text-default">{{ fallback }}</dd>
       </div>
       <div>
-        <dt class="text-ink-muted">Limits</dt>
-        <dd class="text-ink">
+        <dt class="text-toned">Limits</dt>
+        <dd class="text-default">
           {{ model.contextTokens.toLocaleString() }} context,
           {{ model.maxOutputTokens.toLocaleString() }} output<template v-if="model.dailyMessages !== null">,
             {{ model.dailyMessages.toLocaleString() }} messages a day per user</template>

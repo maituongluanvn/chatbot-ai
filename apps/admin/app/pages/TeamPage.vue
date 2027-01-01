@@ -7,6 +7,7 @@ import {
 } from "@chatbot-ai/shared/admin";
 import {
   Button,
+  Card,
   Dialog,
   ErrorNotice,
   Field,
@@ -15,6 +16,7 @@ import {
   PageHeader,
   Select,
 } from "@chatbot-ai/ui/components";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import { computed, onMounted, ref } from "vue";
 import PasswordDialog from "../components/PasswordDialog.vue";
 import {
@@ -135,44 +137,43 @@ async function submit() {
 
   <LoadState :status="status" :error="loadError" @retry="load">
     <ul class="space-y-4">
-      <li
-        v-for="member in members"
-        :key="member.id"
-        :aria-label="member.username"
-        class="rounded-card border border-hairline bg-raised p-4"
-      >
-        <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-          <h2 class="font-medium text-ink wrap-anywhere">
-            {{ member.username }}{{ isMe(member) ? " (you)" : "" }}
-          </h2>
-          <span class="text-sm text-ink">{{ ROLES[member.role].label }}</span>
-        </div>
-        <p class="text-sm text-ink-muted">
-          {{
-            member.createdAt === null
-              ? "Built in. Its password is set on the server."
-              : `Added ${new Date(member.createdAt).toLocaleDateString()}`
-          }}
-        </p>
-        <div v-if="canChange(member)" class="-ml-3 mt-3 flex flex-wrap gap-1">
-          <Button v-if="!isMe(member)" variant="ghost" size="sm" @click="ask('role', member)">
-            Change role
-          </Button>
-          <Button variant="ghost" size="sm" @click="ask('password', member)">New password</Button>
-          <Button v-if="!isMe(member)" variant="ghost" size="sm" @click="ask('remove', member)">
-            Remove
-          </Button>
-        </div>
+      <li v-for="member in members" :key="member.id" :aria-label="member.username">
+        <Card>
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+            <h2 class="font-medium text-highlighted wrap-anywhere">
+              {{ member.username }}{{ isMe(member) ? " (you)" : "" }}
+            </h2>
+            <UBadge color="neutral" variant="subtle" :label="ROLES[member.role].label" />
+          </div>
+          <p class="text-sm text-toned">
+            {{
+              member.createdAt === null
+                ? "Built in. Its password is set on the server."
+                : `Added ${new Date(member.createdAt).toLocaleDateString()}`
+            }}
+          </p>
+          <div v-if="canChange(member)" class="-ml-3 mt-3 flex flex-wrap gap-1">
+            <Button v-if="!isMe(member)" variant="ghost" size="sm" @click="ask('role', member)">
+              Change role
+            </Button>
+            <Button variant="ghost" size="sm" @click="ask('password', member)">New password</Button>
+            <Button v-if="!isMe(member)" variant="ghost" size="sm" @click="ask('remove', member)">
+              Remove
+            </Button>
+          </div>
+        </Card>
       </li>
     </ul>
 
-    <h2 class="mt-8 mb-3 font-medium text-ink">What each role can do</h2>
-    <dl class="divide-y divide-hairline text-sm">
-      <div v-for="key in ADMIN_ROLES" :key="key" class="gap-4 py-2 sm:flex">
-        <dt class="w-24 shrink-0 text-ink">{{ ROLES[key].label }}</dt>
-        <dd class="text-ink-muted">{{ ROLES[key].description }}</dd>
-      </div>
-    </dl>
+    <Card class="mt-8">
+      <h2 class="mb-3 font-semibold text-highlighted">What each role can do</h2>
+      <dl class="divide-y divide-default text-sm">
+        <div v-for="key in ADMIN_ROLES" :key="key" class="gap-4 py-2 sm:flex">
+          <dt class="w-24 shrink-0 text-default">{{ ROLES[key].label }}</dt>
+          <dd class="text-toned">{{ ROLES[key].description }}</dd>
+        </div>
+      </dl>
+    </Card>
   </LoadState>
 
   <Dialog
@@ -181,10 +182,10 @@ async function submit() {
     @close="action = null"
   >
     <form v-if="action" class="space-y-4" @submit.prevent="submit">
-      <p v-if="action === 'password'" class="text-ink-muted">
+      <p v-if="action === 'password'" class="text-toned">
         The old password stops working and they are signed out.
       </p>
-      <p v-if="action === 'remove'" class="text-ink-muted">
+      <p v-if="action === 'remove'" class="text-toned">
         They are signed out at once and cannot sign in again.
       </p>
       <Field

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Button } from "@chatbot-ai/ui/components";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import { nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from "vue";
 
 const props = defineProps<{ label: string; disabled?: boolean }>();
@@ -134,7 +135,7 @@ onBeforeUnmount(unlisten);
         @click="toggle"
         @keydown="onTriggerKeydown"
       >
-        ⋯
+        <UIcon name="i-lucide-ellipsis" class="size-4 shrink-0" aria-hidden="true" />
       </Button>
     </span>
     <div
@@ -142,7 +143,7 @@ onBeforeUnmount(unlisten);
       ref="menu"
       role="menu"
       :aria-label="`Actions for ${label}`"
-      class="fixed z-30 flex min-w-44 max-w-[calc(100vw-1rem)] flex-col rounded-card border border-hairline bg-raised p-1"
+      class="fixed z-30 flex min-w-44 max-w-[calc(100vw-1rem)] flex-col rounded-lg border border-default bg-default p-1 shadow-lg"
       :style="{ top: `${position.top}px`, left: `${position.left}px` }"
       @keydown="onMenuKeydown"
       @click="onMenuClick"
