@@ -6,25 +6,10 @@
 @import "@fontsource/be-vietnam-pro/700.css";
 @source "./";
 
-/* Values come from DESIGN.md. light-dark() holds each pair in one place. The theme
-   script sets data-theme and the dark class on <html>; without them, the device decides. */
+/* color-scheme drives native controls and light-dark(). The theme script sets data-theme
+   and the dark class on <html>; without them, the device decides. */
 :root {
   color-scheme: light;
-
-  --canvas: light-dark(#f9f8f8, #0a0a0a);
-  --surface: light-dark(#ebf2f9, #1a2230);
-  --raised: light-dark(#ffffff, #141414);
-  --sky: light-dark(#becfea, #254163);
-  --ink: light-dark(#1e232c, #ffffff);
-  --ink-muted: light-dark(#575757, #a0a4ab);
-  --headline: light-dark(#152443, #ffffff);
-  --hairline: light-dark(#dfe3ea, #2a2e36);
-  --control: light-dark(#737983, #7a7f88);
-  --action: light-dark(#17181c, #ffffff);
-  --on-action: light-dark(#ffffff, #0a0a0a);
-  --link: light-dark(#2b5fcf, #7da5f5);
-  --focus: light-dark(#2b5fcf, #7da5f5);
-  --danger: light-dark(#b3261e, #ff6961);
 
   /* Code is dark in both modes. */
   --code-surface: #1d1d1d;
@@ -60,21 +45,6 @@
 }
 
 @theme inline {
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-raised: var(--raised);
-  --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
-  --color-headline: var(--headline);
-  --color-hairline: var(--hairline);
-  --color-control: var(--control);
-  --color-action: var(--action);
-  --color-on-action: var(--on-action);
-  --color-accent: #4176e6;
-  --color-link: var(--link);
-  --color-focus: var(--focus);
-  --color-danger: var(--danger);
-
   --color-code-surface: var(--code-surface);
   --color-code-line: var(--code-line);
   --color-code-ink: var(--code-ink);
@@ -82,16 +52,12 @@
   --color-code-string: var(--code-string);
   --color-code-value: var(--code-value);
   --color-code-comment: var(--code-comment);
-
-  --radius-lg: 10px;
-  --radius-control: 12px;
-  --radius-card: 16px;
-  --radius-bubble: 18px;
-  --radius-composer: 24px;
 }
 
 /* Nuxt UI theme colors, static so no inline <style> is needed under the CSP.
-   Values match the Tailwind v4 palette for Nuxt UI's defaults (primary green, neutral slate). */
+   Values follow the Tailwind v4 palette for Nuxt UI's defaults (primary green, neutral slate),
+   except neutral-900 is #0f172a (rgb(15, 23, 42)) while the raw oklch conversion is #0f172b
+   (rgb(15, 23, 43)), a 1/255 deviation. Keep this palette in sync with ui.colors in nuxt-ui.mjs. */
 @layer theme {
   :root,
   :host {
@@ -203,37 +169,5 @@
 @layer base {
   :root {
     @apply bg-default text-default;
-  }
-}
-
-/* A pale sky that fades into the page. */
-@utility sky {
-  background-color: var(--canvas);
-  background-image:
-    radial-gradient(60% 45% at 25% 0%, var(--sky), transparent),
-    radial-gradient(55% 55% at 80% 5%, var(--sky), transparent);
-  background-repeat: no-repeat;
-}
-
-@utility headline {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  line-height: 1.35;
-  color: var(--headline);
-
-  @media (width >= 48rem) {
-    font-size: 40px;
-  }
-}
-
-@utility glass {
-  background-color: var(--surface);
-
-  @supports (backdrop-filter: blur(12px)) {
-    @media not (prefers-reduced-transparency: reduce) {
-      background-color: color-mix(in srgb, var(--surface) 80%, transparent);
-      backdrop-filter: blur(12px);
-    }
   }
 }

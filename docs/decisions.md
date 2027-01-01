@@ -6,6 +6,14 @@ unless forgetting it would break something in many kinds of task.
 
 ## Product and operations
 
+- 2027-01-01: Both apps use Nuxt UI 4's default design system (#103): primary green, neutral slate,
+  default `--ui-radius` (0.25rem), Nuxt UI shadows, Lucide icons bundled at build time and Be
+  Vietnam Pro 400/500/600/700. Shared components stay in `packages/ui`, rebuilt on Nuxt UI with
+  explicit imports (`autoImport: false`, `components: false`). The CSP stays `style-src 'self'`:
+  `nuxtUiCspPlugin()` in `packages/ui/nuxt-ui.mjs` replaces Nuxt UI's runtime colors plugin, which
+  injects an inline `<style>`, with a static palette in `packages/ui/src/styles.css`, and patches
+  `useDark()` to `useDark({ disableTransition: false })` because its default also injects one.
+  See `DESIGN.md`.
 - 2026-12-31: Usage bars count settled messages in `usage_daily` (#72): an account sees today against the daily
   limit, a guest sees every day against the guest limit. The model menu opens the usage dialog, and `/account`
   shows the same bars; tokens and cost stay on `/account`.
@@ -17,7 +25,7 @@ unless forgetting it would break something in many kinds of task.
   from `prefers-color-scheme` when it is absent. `apps/chat/public/theme.js` sets the attribute before the first
   paint, because the CSP blocks inline scripts. The admin app has no choice and follows the device.
 - 2026-12-28: Premium issues (#39, #40, #42, #44) wait for an enterprise offering: #46 lists them, #45 is plan gating.
-- 2026-12-28: The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
+- 2026-12-28 (replaced by #103): The owner chose a new look for both apps, adapted from the DeepSeek design analysis. See `DESIGN.md`.
 - 2026-12-27: The default model is `@cf/openai/gpt-oss-120b` with Gemma as its fallback, because the Workers Free plan
   refuses DeepSeek V4.1 Flash. Other models start disabled until a test passes.
 - 2026-12-28: The chat site is public at `chatbot.mailuan.app` (#63), a custom domain of the `chat-staging` Worker.

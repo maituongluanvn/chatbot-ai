@@ -121,7 +121,9 @@ test("renders hostile Markdown as text, and requests nothing from it", async ({ 
   expect(requests.filter((url) => url.includes("evil.example"))).toEqual([]);
 });
 
-test("loads with no Content Security Policy errors and no Iconify requests", async ({ page }) => {
+test("loads both apps with no Content Security Policy errors and no Iconify requests", async ({
+  page,
+}) => {
   const policyErrors: string[] = [];
   const iconRequests: string[] = [];
   page.on("console", (message) => {
@@ -136,6 +138,9 @@ test("loads with no Content Security Policy errors and no Iconify requests", asy
 
   await page.goto("/");
   await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.goto(`${adminUrl}/login`);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
   await page.waitForLoadState("networkidle");
   expect(policyErrors).toEqual([]);
   expect(iconRequests).toEqual([]);
