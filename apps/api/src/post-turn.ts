@@ -1,6 +1,6 @@
 import { type ChatMessage, MEMORY_FRAME, TITLE_FRAME } from "@chatbot-ai/shared/schemas";
 import { loadConnection } from "./connection";
-import type { log } from "./log";
+import { type log, logTo } from "./log";
 import { writeMemories } from "./memory";
 import { describeError, type getModel } from "./models";
 import { storeOf } from "./projects";
@@ -65,13 +65,25 @@ export async function nameConversation({
       .bind(title, icon, conversationId)
       .first();
     if (saved) broadcast(JSON.stringify({ type: TITLE_FRAME, title, icon }));
-    logger.info("chat.title.ended", {
-      ...fields,
-      modelId: model.providerModelId,
-      latencyMs: Date.now() - startedAt,
-    });
+    await logTo(
+      env,
+      "info",
+      "chat.title.ended",
+      {
+        ...fields,
+        modelId: model.providerModelId,
+        latencyMs: Date.now() - startedAt,
+      },
+      logger,
+    );
   } catch (error) {
-    logger.error("chat.title.failed", { ...fields, error: describeError(error) });
+    await logTo(
+      env,
+      "error",
+      "chat.title.failed",
+      { ...fields, error: describeError(error) },
+      logger,
+    );
   }
 }
 
@@ -137,13 +149,25 @@ export async function saveMemories({
         memories: memories.map(({ id, text }) => ({ id, text })),
       }),
     );
-    logger.info("chat.memory.ended", {
-      ...fields,
-      count: memories.length,
-      modelId: model.providerModelId,
-      latencyMs: Date.now() - startedAt,
-    });
+    await logTo(
+      env,
+      "info",
+      "chat.memory.ended",
+      {
+        ...fields,
+        count: memories.length,
+        modelId: model.providerModelId,
+        latencyMs: Date.now() - startedAt,
+      },
+      logger,
+    );
   } catch (error) {
-    logger.error("chat.memory.failed", { ...fields, error: describeError(error) });
+    await logTo(
+      env,
+      "error",
+      "chat.memory.failed",
+      { ...fields, error: describeError(error) },
+      logger,
+    );
   }
 }

@@ -9,7 +9,7 @@ import {
 } from "@chatbot-ai/db/schema";
 import { getAgentByName } from "agents";
 import { and, asc, eq, isNull } from "drizzle-orm";
-import { log } from "./log";
+import { logTo } from "./log";
 import { storeOf } from "./projects";
 import type { Db } from "./resolve-model";
 import type { Env } from "./types";
@@ -115,8 +115,8 @@ export async function exportAccount(db: Db, env: Env, userId: string): Promise<R
         // Null says that these messages are missing here, not that there are none.
         const messages = await getAgentByName(env.ChatAgent, chat.id)
           .then((agent) => agent.exportMessages())
-          .catch((error) => {
-            log.error("account.export.failed", {
+          .catch(async (error) => {
+            await logTo(env, "error", "account.export.failed", {
               conversationId: chat.id,
               error: error instanceof Error ? error.name : typeof error,
             });
@@ -206,6 +206,14 @@ export function removalOf({ DB }: Pick<Env, "DB">, userId: string): D1PreparedSt
     run(
       "UPDATE usage_events SET user_id = ?2, conversation_id = '' WHERE user_id = ?1",
       DELETED_USER,
+    ),
+    // Log rows that name this user's chats or projects go with the account.
+    run(
+      `DELETE FROM server_logs
+       WHERE json_extract(fields, '$.conversationId') IN (
+           SELECT id FROM conversations WHERE user_id = ?1)
+         OR json_extract(fields, '$.projectId') IN (
+           SELECT id FROM projects WHERE user_id = ?1)`,
     ),
     run("DELETE FROM user_quotas WHERE user_id = ?1"),
     run("DELETE FROM agents WHERE user_id = ?1"),

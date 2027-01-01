@@ -59,7 +59,7 @@ import { sendAlert } from "./alerts";
 import { listCatalog } from "./catalog";
 import { getConnection, removeConnection, saveConnection } from "./connection";
 import { addSecurityHeaders } from "./headers";
-import { log } from "./log";
+import { logTo } from "./log";
 import { ModelSetupError } from "./models";
 import type { Db } from "./resolve-model";
 import { type Env, version } from "./types";
@@ -128,11 +128,11 @@ function getAdminOrigin(env: Env): string | null {
   return env.ENVIRONMENT === "local" ? `http://localhost:${env.ADMIN_PORT || 5174}` : null;
 }
 
-adminApp.onError((error, c) => {
+adminApp.onError(async (error, c) => {
   if (error instanceof AdminRuleError) return c.json({ error: error.message }, error.status);
   // Its message names settings, never their values.
   if (error instanceof ModelSetupError) return c.json({ error: error.message }, 409);
-  log.error("admin.request.failed", {
+  await logTo(c.env, "error", "admin.request.failed", {
     requestId: c.var.requestId,
     path: routePath(c),
     error: error.name,
@@ -175,7 +175,7 @@ async function tryPassword(
   if (!(await mayTryLogin(c.env, address, login.username))) return "blocked";
   const admin = await checkAdminLogin(c.env, c.var.password, login);
   if (!admin) {
-    log.warn("admin.login.refused", { requestId: c.var.requestId });
+    await logTo(c.env, "warn", "admin.login.refused", { requestId: c.var.requestId });
     return "wrong";
   }
   await clearLoginAttempts(c.env, address, login.username);

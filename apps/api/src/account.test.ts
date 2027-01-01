@@ -183,6 +183,10 @@ it("the daily job removes sessions that have ended, and no others", async () => 
     "SELECT user_id FROM session WHERE user_id IN ('old-session', 'live-session')",
   ).all();
   expect(results).toEqual([{ user_id: "live-session" }]);
+  const { results: events } = await env.DB.prepare("SELECT DISTINCT event FROM server_logs").all<{
+    event: string;
+  }>();
+  expect(events.map(({ event }) => event)).toContain("usage.cleaned");
 });
 
 describe("deleting an account that an admin made", () => {

@@ -8,7 +8,7 @@ import {
 } from "@chatbot-ai/shared/schemas";
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm";
 import { finishEach } from "./finish-each";
-import { log } from "./log";
+import { logTo } from "./log";
 import type { Db } from "./resolve-model";
 import type { Env } from "./types";
 
@@ -200,8 +200,8 @@ export async function finishProjectDelete(db: Db, env: Env, id: string): Promise
   await db.delete(projects).where(eq(projects.id, id));
 }
 
-const logDeleteFailed = (projectId: string, error: unknown) =>
-  log.error("project.delete.failed", {
+const logDeleteFailed = (env: Pick<Env, "DB">) => (projectId: string, error: unknown) =>
+  logTo(env, "error", "project.delete.failed", {
     projectId,
     error: error instanceof Error ? error.name : typeof error,
   });
@@ -221,11 +221,11 @@ export async function retryProjectDeletes(
   return finishEach(
     rows.map(({ id }) => id),
     (id) => finishProjectDelete(db, env, id),
-    logDeleteFailed,
+    logDeleteFailed(env),
   );
 }
 
 /** Only for projects already marked as deleted. The scheduled job retries a failure. */
 export async function clearProjects(db: Db, env: Env, ids: string[]): Promise<void> {
-  await finishEach(ids, (id) => finishProjectDelete(db, env, id), logDeleteFailed);
+  await finishEach(ids, (id) => finishProjectDelete(db, env, id), logDeleteFailed(env));
 }

@@ -10,7 +10,7 @@ import { and, desc, eq, exists, isNull, lt, or, sql } from "drizzle-orm";
 import type { DrizzleD1Database } from "drizzle-orm/d1";
 import { deleteFiles } from "./files";
 import { finishEach } from "./finish-each";
-import { log } from "./log";
+import { logTo } from "./log";
 import { DEFAULT_MODEL_ID } from "./models";
 import type { Env } from "./types";
 
@@ -215,8 +215,8 @@ export async function finishDelete(db: Db, env: Env, id: string): Promise<void> 
   await db.delete(conversations).where(eq(conversations.id, id));
 }
 
-const logDeleteFailed = (conversationId: string, error: unknown) =>
-  log.error("conversation.delete.failed", {
+const logDeleteFailed = (env: Pick<Env, "DB">) => (conversationId: string, error: unknown) =>
+  logTo(env, "error", "conversation.delete.failed", {
     conversationId,
     error: error instanceof Error ? error.name : typeof error,
   });
@@ -237,11 +237,11 @@ export async function retryDeletes(
   return finishEach(
     rows.map(({ id }) => id),
     (id) => finishDelete(db, env, id),
-    logDeleteFailed,
+    logDeleteFailed(env),
   );
 }
 
 /** Only for conversations already marked as deleted. The scheduled job retries a failure. */
 export async function clearConversations(db: Db, env: Env, ids: string[]): Promise<void> {
-  await finishEach(ids, (id) => finishDelete(db, env, id), logDeleteFailed);
+  await finishEach(ids, (id) => finishDelete(db, env, id), logDeleteFailed(env));
 }

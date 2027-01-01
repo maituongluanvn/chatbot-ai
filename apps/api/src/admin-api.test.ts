@@ -108,6 +108,20 @@ describe("signing in to AdminApi", () => {
     }
   });
 
+  it("writes a refused login to the server logs, without the password", async () => {
+    const response = await login("wrong-password", { ip: "192.0.2.9" });
+    expect(response.status).toBe(401);
+    const requestId = response.headers.get("X-Request-Id");
+    expect(requestId).toEqual(expect.any(String));
+    const { results } = await env.DB.prepare(
+      "SELECT level, event, request_id, fields FROM server_logs WHERE event = 'admin.login.refused'",
+    ).all<{ level: string; event: string; request_id: string | null; fields: string }>();
+    expect(results).toEqual([
+      { level: "warn", event: "admin.login.refused", request_id: requestId, fields: "{}" },
+    ]);
+    expect(JSON.stringify(results)).not.toContain("wrong-password");
+  });
+
   it("refuses every route without a valid session", async () => {
     const session = await createAdminSession(deployed, PASSWORD);
     const [header, claims] = session.split(".");

@@ -75,6 +75,18 @@ describe("the automatic title", () => {
     await vi.waitFor(() =>
       expect(logger.info).toHaveBeenCalledWith("chat.title.ended", expect.anything()),
     );
+    await vi.waitFor(async () => {
+      const row = await env.DB.prepare(
+        "SELECT request_id, fields FROM server_logs WHERE event = 'chat.title.ended'",
+      ).first<{ request_id: string | null; fields: string }>();
+      expect(row?.request_id).toBe("r1");
+      const fields = JSON.parse(row?.fields ?? "{}");
+      expect(fields).toMatchObject({
+        conversationId: id,
+        latencyMs: expect.any(Number),
+      });
+      expect(typeof fields.modelId).toBe("string");
+    });
     expect(await titleOf(id)).toBe("Mine");
   });
 

@@ -71,6 +71,22 @@ describe("ChatAgent", () => {
         }),
       ),
     );
+    await vi.waitFor(async () => {
+      const { results } = await env.DB.prepare(
+        "SELECT level, event, request_id, fields FROM server_logs WHERE event = 'chat.turn.ended'",
+      ).all<{ level: string; event: string; request_id: string | null; fields: string }>();
+      const row = results.find((each) => JSON.parse(each.fields).conversationId === id);
+      expect(row?.level).toBe("info");
+      expect(JSON.parse(row?.fields ?? "{}")).toMatchObject({
+        conversationId: id,
+        modelId: "mock:@cf/openai/gpt-oss-120b",
+        inputTokens: 10,
+        outputTokens: 20,
+        status: "completed",
+      });
+      expect(JSON.parse(row?.fields ?? "{}").latencyMs).toEqual(expect.any(Number));
+      expect(row?.fields).not.toContain("Hello");
+    });
   });
 
   it("asks for more than the 256 tokens that Workers AI gives by default", async () => {

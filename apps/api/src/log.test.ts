@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { sendAlert } from "./alerts";
 import { log, logTo } from "./log";
 import { resetModels } from "./test-admin";
 import { env } from "./test-chat";
@@ -73,5 +74,12 @@ describe("logTo", () => {
       },
     } as unknown as Pick<typeof env, "DB">;
     await expect(logTo(broken, "info", "test.event")).resolves.toBeUndefined();
+  });
+
+  it("records an alert without a webhook", async () => {
+    expect(await sendAlert({ DB: env.DB }, "Problem")).toBe(false);
+    const [row] = await rows();
+    expect(row).toMatchObject({ level: "error", event: "alert" });
+    expect(JSON.parse(row?.fields ?? "{}")).toEqual({ text: "Problem" });
   });
 });

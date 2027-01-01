@@ -5,7 +5,7 @@
 export async function finishEach(
   ids: string[],
   finish: (id: string) => Promise<void>,
-  onError: (id: string, error: unknown) => void,
+  onError: (id: string, error: unknown) => void | Promise<void>,
 ): Promise<{ finished: number; failed: number }> {
   let failed = 0;
   for (const id of ids) {
@@ -13,7 +13,7 @@ export async function finishEach(
       await finish(id);
     } catch (error) {
       failed += 1;
-      onError(id, error);
+      await onError(id, error);
     }
   }
   return { finished: ids.length - failed, failed };
