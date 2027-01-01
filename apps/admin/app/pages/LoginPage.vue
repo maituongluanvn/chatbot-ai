@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Button, Field, Input } from "@chatbot-ai/ui/components";
+import { Button, Card, Field, Input } from "@chatbot-ai/ui/components";
 import { ref } from "vue";
 import { useRouter } from "vue-router";
 import { messageOf, signIn } from "../lib/api";
@@ -28,29 +28,37 @@ const submit = async () => {
 </script>
 
 <template>
-  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 sky p-6">
-    <h1 class="headline">Sign in to admin</h1>
-    <form class="w-full max-w-xs space-y-4" @submit.prevent="submit">
-      <Field label="Username">
-        <Input v-model="username" name="username" autocomplete="username" autocapitalize="none" />
-      </Field>
-      <Field label="Password">
-        <Input
-          v-model="password"
-          type="password"
-          name="password"
-          autocomplete="current-password"
-        />
-      </Field>
-      <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>
-      <Button
-        type="submit"
-        class="w-full"
-        :disabled="isSigningIn || !username.trim() || !password"
-      >
-        {{ isSigningIn ? "Signing in..." : "Sign in" }}
-      </Button>
-      <p v-if="localHint" class="text-center text-sm text-ink-muted">{{ localHint }}</p>
-    </form>
+  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 bg-default p-6 text-default">
+    <h1 class="text-2xl font-bold text-highlighted sm:text-3xl">Sign in to admin</h1>
+    <Card class="w-full max-w-sm">
+      <form class="space-y-4" @submit.prevent="submit">
+        <Field label="Username">
+          <Input v-model="username" name="username" autocomplete="username" autocapitalize="none" />
+        </Field>
+        <Field label="Password">
+          <Input
+            v-model="password"
+            type="password"
+            name="password"
+            autocomplete="current-password"
+          />
+        </Field>
+        <p
+          v-if="error"
+          role="alert"
+          class="text-sm text-error-700 wrap-anywhere dark:text-error-400"
+        >
+          {{ error }}
+        </p>
+        <Button
+          type="submit"
+          class="w-full justify-center"
+          :disabled="isSigningIn || !username.trim() || !password"
+        >
+          {{ isSigningIn ? "Signing in..." : "Sign in" }}
+        </Button>
+        <p v-if="localHint" class="text-center text-sm text-toned">{{ localHint }}</p>
+      </form>
+    </Card>
   </main>
 </template>
