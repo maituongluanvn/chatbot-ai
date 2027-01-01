@@ -6,9 +6,8 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page), steps 1-2 of #34 (projects, memory), #70 (theme in Settings), #85 (accounts made by an admin), #72 (usage bars and a limit per model), #90 (models as rows), #88 (Logs at `/logs`).
-- **Next:** #87 (server logs; design approved: D1 store, owner+admin, 30 days; plan next), then #89 (Users);
-  plan in `docs/superpowers/plans/`. Later: #38, #34 step 3 (needs #38), #43 step 2 (Auto), #71 (files).
+  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page), steps 1-2 of #34 (projects, memory), #70 (theme in Settings), #85 (accounts made by an admin), #72 (usage bars and a limit per model), #90 (models as rows), #88 (Logs at `/logs`), #87 (server logs).
+- **Next:** #89 (Users; plan in `docs/superpowers/plans/`), then #38, #34 step 3 (needs #38), #43 step 2 (Auto), #71 (files).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
 ## Open tasks
@@ -24,7 +23,8 @@ Passed locally with the mock, not seen on the deployed site:
 - A web search by a real model of OpenAI (#81): the fee in the usage, the sources, and Stop during a search.
 - Titles, edits, reasoning and project memory from a real model: the mock has written all of them.
 - A guest keeps their chats after a real Google or GitHub sign-in (#57); only a stubbed GitHub was tried.
-- #85, #70, #88 and #90 are merged, not deployed: an admin-made account signs in, Settings works on a phone, `/audit` leads to Logs; Models rows checked locally only.
+- #70, #85, #87, #88 and #90 are merged, not deployed: the checks below await the site.
+- #87 on the deployed site: real chat turn and failed login rows, and the daily `logs.cleaned`; only local so far.
 
 Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so

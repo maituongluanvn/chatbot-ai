@@ -68,8 +68,7 @@ something here does not match what you see, then correct this file.
 - Better Auth limits `/sign-in/*` to 10 a minute, so e2e files run back to back can fail with 429. Wait a minute.
 - The running dev stack applies a new D1 migration only at start: `docker compose exec dev pnpm --filter api run
   db:migrate:local`.
-- When adding a column to `models`, reset it in `resetModels()` (`apps/api/src/test-admin.ts`); API tests share D1
-  state and a leftover value breaks later tests.
+- When adding a column to `models` or a table that tests fill, clear it in `resetModels()` (`apps/api/src/test-admin.ts`); API tests share D1 state and leftovers break later tests. Account tests scan every table for a deleted user's IDs: a new table that names chats or projects needs a DELETE in `removalOf()` (`account.ts`).
 - A new admin route goes below the session check in `admin-api.ts` with `needs(permission)`, into `ROUTES` in
   `admin-api.test.ts` and into `ACCESS` in `admin-roles.test.ts`.
 
