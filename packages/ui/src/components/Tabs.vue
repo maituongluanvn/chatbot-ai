@@ -25,7 +25,7 @@ const move = (event: KeyboardEvent) => {
 </script>
 
 <template>
-  <div ref="list" role="tablist" :aria-label="label" class="flex gap-1 border-b border-hairline" @keydown="move">
+  <div ref="list" role="tablist" :aria-label="label" class="flex gap-1 border-b border-default" @keydown="move">
     <button
       v-for="tab in tabs"
       :id="`${idPrefix}-tab-${tab.value}`"
@@ -36,8 +36,10 @@ const move = (event: KeyboardEvent) => {
       :aria-controls="`${idPrefix}-${tab.value}`"
       :tabindex="tab.value === modelValue ? 0 : -1"
       :class="[
-        '-mb-px border-b-2 px-3 py-2 text-sm text-ink focus-visible:outline-2 focus-visible:outline-focus',
-        tab.value === modelValue ? 'border-ink font-medium' : 'border-transparent text-ink-muted hover:text-ink',
+        '-mb-px border-b-2 px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary',
+        tab.value === modelValue
+          ? 'border-primary font-medium text-highlighted'
+          : 'border-transparent text-toned hover:text-default',
       ]"
       @click="emit('update:modelValue', tab.value)"
     >

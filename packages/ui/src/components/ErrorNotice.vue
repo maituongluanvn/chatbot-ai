@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
+import UAlert from "@nuxt/ui/components/Alert.vue";
 import Button from "./Button.vue";
 
 defineProps<{ message: string; canRetry?: boolean }>();
@@ -8,10 +9,17 @@ const { t } = useI18n();
 </script>
 
 <template>
-  <div role="alert" class="rounded-card border border-danger p-4">
-    <p class="text-danger wrap-anywhere">{{ message }}</p>
-    <Button v-if="canRetry" variant="secondary" size="sm" class="mt-3" @click="emit('retry')">
-      {{ t("ui.tryAgain") }}
-    </Button>
-  </div>
+  <UAlert
+    role="alert"
+    color="error"
+    variant="subtle"
+    :title="message"
+    class="wrap-anywhere text-highlighted"
+  >
+    <template v-if="canRetry" #actions>
+      <Button variant="secondary" size="sm" @click="emit('retry')">
+        {{ t("ui.tryAgain") }}
+      </Button>
+    </template>
+  </UAlert>
 </template>

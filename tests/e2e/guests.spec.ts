@@ -1,4 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
+import { choose } from "./select";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
 
@@ -69,7 +70,7 @@ test("a visitor chooses to chat as a guest, with only what a guest can use", asy
   await expect(page.getByText("Mock response to: Hello as a guest")).toBeVisible();
 
   // A guest sees the messages of every day against their total limit, from the model menu.
-  await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+  await choose(page, "Model", "Usage…");
   const usageDialog = page.getByRole("dialog", { name: "Usage" });
   const guestBar = usageDialog.getByRole("progressbar", { name: "Messages as a guest" });
   await expect(guestBar).toHaveAttribute("aria-valuenow", "1");
@@ -107,7 +108,7 @@ test("a guest who used all their messages is asked to sign in, and keeps the cha
   await expect(alert).toContainText("You have used all the messages of a guest.");
   await expect(page.getByText("Mock response to: Second")).toBeHidden();
 
-  await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+  await choose(page, "Model", "Usage…");
   const usageDialog = page.getByRole("dialog", { name: "Usage" });
   const guestBar = usageDialog.getByRole("progressbar", { name: "Messages as a guest" });
   await expect(guestBar).toHaveAttribute("aria-valuenow", "1");

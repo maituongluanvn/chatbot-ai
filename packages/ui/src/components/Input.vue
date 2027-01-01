@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UInput from "@nuxt/ui/components/Input.vue";
+
 export interface InputProps {
   modelValue: string;
   placeholder?: string;
@@ -6,24 +8,24 @@ export interface InputProps {
   type?: string;
 }
 
-defineProps<InputProps>();
-defineEmits<{
+const props = defineProps<InputProps>();
+const emit = defineEmits<{
   "update:modelValue": [value: string];
 }>();
+
+/** A number field gives a number back; the models here hold strings. */
+const onUpdate = (value: string | number | null | undefined) => {
+  emit("update:modelValue", value == null ? "" : String(value));
+};
 </script>
 
 <template>
-  <input
-    :value="modelValue"
-    :type="type || 'text'"
-    :placeholder="placeholder"
-    :disabled="disabled"
-    @input="$emit('update:modelValue', ($event.target as HTMLInputElement).value)"
-    :class="[
-      'w-full px-3 py-2 border rounded-control',
-      'bg-raised border-control text-ink placeholder:text-ink-muted',
-      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-      disabled && 'opacity-50 cursor-not-allowed',
-    ]"
+  <UInput
+    class="w-full"
+    :model-value="props.modelValue"
+    :type="props.type || 'text'"
+    :placeholder="props.placeholder"
+    :disabled="props.disabled"
+    @update:model-value="onUpdate"
   />
 </template>

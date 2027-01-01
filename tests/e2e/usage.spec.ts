@@ -1,3 +1,4 @@
+import { choose } from "./select";
 import { expect, test } from "./signed-in";
 
 /** The same formatting as the page: `format.number` follows the browser's locale, en-US here. */
@@ -30,13 +31,14 @@ test("the account page and model menu show the user's own limit as a bar", async
   await page.goto("/");
   await page.getByRole("button", { name: "New chat", exact: true }).first().click();
   const picker = page.getByRole("combobox", { name: "Model" });
-  await picker.selectOption({ label: "Usage…" });
+  const shown = ((await picker.textContent()) ?? "").trim();
+  await choose(page, "Model", "Usage…");
   const dialog = page.getByRole("dialog", { name: "Usage" });
   await expect(dialog).toBeVisible();
   const dialogBar = dialog.getByRole("progressbar", { name: "Messages today" });
   await expect(dialogBar).toHaveAttribute("aria-valuenow", "0");
   await expect(dialogBar).toHaveAttribute("aria-valuemax", String(dailyMessages));
-  await expect(picker).toHaveValue("");
+  await expect(picker).toHaveText(shown);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
 
@@ -52,7 +54,7 @@ test("the account page and model menu show the user's own limit as a bar", async
 
   // The numbers load again after the answer.
   await expect.poll(() => usageRequests).toBeGreaterThan(0);
-  await picker.selectOption({ label: "Usage…" });
+  await choose(page, "Model", "Usage…");
   await expect(dialog).toBeVisible();
   await expect(dialogBar).toHaveAttribute("aria-valuenow", "1");
   await page.keyboard.press("Escape");

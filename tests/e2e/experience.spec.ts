@@ -1,4 +1,5 @@
 import AxeBuilder from "@axe-core/playwright";
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
@@ -220,19 +221,19 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Settings" }).click();
       const settings = page.getByRole("dialog", { name: "Settings" });
       await scan(page);
-      await settings.getByLabel("Theme").selectOption(colorScheme === "light" ? "dark" : "light");
+      await choose(settings, "Theme", colorScheme === "light" ? "Dark" : "Light");
       await scan(page);
       await page.keyboard.press("Escape");
       await expect(settings).toBeHidden();
       await scan(page);
       // Back to the device's theme for the rest of the page.
       await page.getByRole("button", { name: "Settings" }).click();
-      await settings.getByLabel("Theme").selectOption("system");
+      await choose(settings, "Theme", "System");
       await page.keyboard.press("Escape");
       await expect(settings).toBeHidden();
       await startChat(page);
       await scan(page);
-      await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+      await choose(page, "Model", "Usage…");
       await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible();
       await scan(page);
       await page.keyboard.press("Escape");

@@ -1,3 +1,4 @@
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
 const answer = (page: Page) => page.locator('[data-role="assistant"] [data-text]').last();
@@ -52,7 +53,7 @@ test("create a project, set instructions, chat in it, use its memory, move a cha
     .first()
     .click();
   const move = page.getByRole("dialog", { name: "Move to a project" });
-  await move.getByLabel("Project").selectOption({ label: "Thesis" });
+  await choose(move, "Project", "Thesis");
   await move.getByRole("button", { name: "Move" }).click();
   await expect(move).toBeHidden();
 
