@@ -310,6 +310,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         await expect(page.getByText(ready).last()).toBeVisible();
         await scan(page);
       }
+      await page.getByRole("tab", { name: "Server logs" }).click();
+      await page.getByRole("button", { name: "Filter", exact: true }).waitFor();
+      await scan(page);
     });
   });
 }
