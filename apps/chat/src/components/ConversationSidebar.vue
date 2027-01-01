@@ -2,6 +2,8 @@
 import { useI18n } from "@chatbot-ai/i18n";
 import { type Conversation, MAX_TITLE_LENGTH } from "@chatbot-ai/shared";
 import { Button, Dialog, Field, Input, Select } from "@chatbot-ai/ui/components";
+import UButton from "@nuxt/ui/components/Button.vue";
+import UIcon from "@nuxt/ui/components/Icon.vue";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { getUser, isGuest, showsSignIn, signOut } from "../lib/auth";
@@ -39,6 +41,15 @@ const projectOptions = computed(() => {
 const isBusy = ref(false);
 const isShowingShortcuts = ref(false);
 const isShowingSettings = ref(false);
+
+const ACTION_ICONS = {
+  rename: "i-lucide-pencil",
+  move: "i-lucide-folder-input",
+  delete: "i-lucide-trash",
+} as const;
+/** Focus ring and link colours that keep 3:1 / 4.5:1 on both themes. */
+const linkFocus =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400";
 
 const SEARCH_DELAY_MS = 250;
 const nav = useTemplateRef<HTMLElement>("nav");
@@ -143,41 +154,47 @@ const confirmDelete = async () => {
 </script>
 
 <template>
-  <nav ref="nav" :aria-label="t('sidebar.label')" class="flex h-full flex-col bg-surface text-sm">
+  <nav ref="nav" :aria-label="t('sidebar.label')" class="flex h-full flex-col bg-muted text-sm text-default">
     <div class="space-y-2 p-3">
-      <Button variant="ghost" size="sm" class="w-full border border-control" :disabled="isBusy" @click="startChat">
+      <Button variant="secondary" size="sm" class="w-full justify-center" :disabled="isBusy" @click="startChat">
+        <UIcon name="i-lucide-plus" class="size-4 shrink-0" aria-hidden="true" />
         {{ t("sidebar.newChat") }}
       </Button>
       <div v-if="!isGuest" class="space-y-0.5">
-      <RouterLink
-        to="/my-agents"
-        class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
-      >
-        <svg viewBox="0 0 20 20" class="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M7 8a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 17c.5-3 3-5 6-5s5.5 2 6 5" />
-        </svg>
-        {{ t("sidebar.agents") }}
-      </RouterLink>
-      <RouterLink
-        to="/projects"
-        class="flex items-center gap-2 rounded-lg px-2 py-2 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
-      >
-        <svg viewBox="0 0 20 20" class="size-4 shrink-0 text-ink-muted" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M3 6.5V15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-6L8.5 5H4a1 1 0 0 0-1 1.5z" />
-        </svg>
-        {{ t("sidebar.projects") }}
-      </RouterLink>
-      <ul v-if="projects.active.value.length > 0" :aria-label="t('sidebar.projects')" class="ml-6">
-        <li v-for="project in projects.active.value" :key="project.id">
-          <RouterLink
-            :to="`/projects/${project.id}`"
-            :title="project.name"
-            class="block truncate rounded-lg px-2 py-1.5 text-ink hover:bg-canvas aria-[current=page]:bg-canvas aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            {{ project.name }}
-          </RouterLink>
-        </li>
-      </ul>
+        <RouterLink
+          to="/my-agents"
+          :class="[
+            'flex items-center gap-2 rounded-md px-2 py-2 text-toned hover:bg-elevated hover:text-highlighted aria-[current=page]:bg-elevated aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+            linkFocus,
+          ]"
+        >
+          <UIcon name="i-lucide-bot" class="size-4 shrink-0" aria-hidden="true" />
+          {{ t("sidebar.agents") }}
+        </RouterLink>
+        <RouterLink
+          to="/projects"
+          :class="[
+            'flex items-center gap-2 rounded-md px-2 py-2 text-toned hover:bg-elevated hover:text-highlighted aria-[current=page]:bg-elevated aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+            linkFocus,
+          ]"
+        >
+          <UIcon name="i-lucide-folder" class="size-4 shrink-0" aria-hidden="true" />
+          {{ t("sidebar.projects") }}
+        </RouterLink>
+        <ul v-if="projects.active.value.length > 0" :aria-label="t('sidebar.projects')" class="ml-6">
+          <li v-for="project in projects.active.value" :key="project.id">
+            <RouterLink
+              :to="`/projects/${project.id}`"
+              :title="project.name"
+              :class="[
+                'block truncate rounded-md px-2 py-1.5 text-toned hover:bg-elevated hover:text-highlighted aria-[current=page]:bg-elevated aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+                linkFocus,
+              ]"
+            >
+              {{ project.name }}
+            </RouterLink>
+          </li>
+        </ul>
       </div>
       <Input
         v-model="query"
@@ -189,78 +206,79 @@ const confirmDelete = async () => {
       />
     </div>
 
-    <p v-if="failure && !dialog" role="alert" class="px-4 pb-2 text-danger">{{ t(failure) }}</p>
+    <p v-if="failure && !dialog" role="alert" class="px-4 pb-2 text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ t(failure) }}</p>
 
     <div class="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
-      <p v-if="results && hasSearchFailed" role="alert" class="px-2 py-3 text-danger">
+      <p v-if="results && hasSearchFailed" role="alert" class="px-2 py-3 text-sm text-error-700 dark:text-error-400">
         {{ t("sidebar.searchFailed") }}
       </p>
-      <p v-else-if="results?.length === 0" role="status" class="px-2 py-3 text-ink-muted">
+      <p v-else-if="results?.length === 0" role="status" class="px-2 py-3 text-toned">
         {{ t("sidebar.noMatch") }}
       </p>
-      <p v-else-if="isEmpty" class="px-2 py-3 text-ink-muted">{{ t("sidebar.empty") }}</p>
+      <p v-else-if="isEmpty" class="px-2 py-3 text-toned">{{ t("sidebar.empty") }}</p>
 
       <section v-for="group in sections" :key="group.label" class="mb-3" :aria-label="t(group.label)">
-        <h2 class="px-2 py-1 font-medium text-ink-muted">{{ t(group.label) }}</h2>
+        <h2 class="px-2 py-1 text-xs font-semibold text-toned">{{ t(group.label) }}</h2>
         <ul>
           <li
             v-for="conversation in group.conversations"
             :key="conversation.id"
             :class="[
-              'group flex items-center rounded-lg pr-1 hover:bg-canvas focus-within:bg-canvas',
-              route.params.id === conversation.id && 'bg-canvas',
+              'group flex items-center rounded-md pr-1 hover:bg-elevated focus-within:bg-elevated',
+              route.params.id === conversation.id && 'bg-elevated',
             ]"
           >
             <RouterLink
               :to="`/c/${conversation.id}`"
               :title="titleOf(conversation)"
-              class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-2 py-2 text-ink aria-[current=page]:font-medium focus-visible:outline-2 focus-visible:outline-focus"
+              :class="[
+                'flex min-w-0 flex-1 items-center gap-2 rounded-md px-2 py-2 text-default hover:text-highlighted aria-[current=page]:font-medium aria-[current=page]:text-highlighted',
+                linkFocus,
+              ]"
             >
               <TopicIcon :topic="conversation.icon" />
               <span class="truncate">{{ titleOf(conversation) }}</span>
             </RouterLink>
-            <button
+            <UButton
               v-for="action in (isGuest ? (['rename', 'delete'] as const) : (['rename', 'move', 'delete'] as const))"
               :key="action"
               type="button"
+              color="neutral"
+              variant="ghost"
+              size="xs"
+              :icon="ACTION_ICONS[action]"
               :aria-label="t(`sidebar.${action}Named`, { title: titleOf(conversation) })"
               :class="[
-                'rounded-lg p-1.5 text-ink-muted hover:text-ink focus-visible:outline-2 focus-visible:outline-focus',
+                'rounded-md',
                 route.params.id !== conversation.id &&
-                  'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100',
+                  'pointer-coarse:opacity-100 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100',
               ]"
               @click="open(action, conversation)"
-            >
-              <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path v-if="action === 'rename'" d="M4 16l.8-3.2L13.6 4 16 6.4 7.2 15.2 4 16z" />
-                <path v-else-if="action === 'move'" d="M3 6.5V15a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8a1 1 0 0 0-1-1h-6L8.5 5H4a1 1 0 0 0-1 1.5zM8 11.5h5M11 9.5l2 2-2 2" />
-                <path v-else d="M4 6h12M8 6V4h4v2M6 6l.6 10h6.8L14 6" />
-              </svg>
-            </button>
+            />
           </li>
         </ul>
       </section>
 
       <template v-if="!results">
-      <p v-if="status === 'loading'" role="status" class="px-2 py-2 text-ink-muted">{{ t("ui.loading") }}</p>
+      <p v-if="status === 'loading'" role="status" class="px-2 py-2 text-toned">{{ t("ui.loading") }}</p>
       <div v-else-if="status === 'error'" role="alert" class="px-2 py-2">
-        <p class="mb-1 text-danger">{{ t("sidebar.loadFailed") }}</p>
+        <p class="mb-1 text-sm text-error-700 dark:text-error-400">{{ t("sidebar.loadFailed") }}</p>
         <Button variant="ghost" size="sm" @click="loadMore">{{ t("ui.tryAgain") }}</Button>
       </div>
       <Button v-else-if="hasMore" variant="ghost" size="sm" @click="loadMore">{{ t("sidebar.older") }}</Button>
       </template>
     </div>
 
-    <div v-if="isGuest" class="space-y-2 border-t border-hairline px-4 py-3">
-      <p class="text-ink-muted">{{ showsSignIn ? t("sidebar.guestHelp") : t("sidebar.guestOnly") }}</p>
-      <Button v-if="showsSignIn" variant="secondary" size="sm" class="w-full" @click="signInHere">
+    <div v-if="isGuest" class="space-y-2 border-t border-default px-4 py-3">
+      <p class="text-toned">{{ showsSignIn ? t("sidebar.guestHelp") : t("sidebar.guestOnly") }}</p>
+      <Button v-if="showsSignIn" variant="secondary" size="sm" class="w-full justify-center" @click="signInHere">
         {{ t("sidebar.signIn") }}
       </Button>
     </div>
-    <div v-else class="flex items-center gap-2 border-t border-hairline px-4 py-3">
+    <div v-else class="flex items-center gap-2 border-t border-default px-4 py-3">
       <RouterLink
         to="/account"
-        class="min-w-0 flex-1 rounded-lg text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+        :class="['min-w-0 flex-1 rounded-md text-default hover:text-highlighted hover:underline', linkFocus]"
       >
         <span class="sr-only">{{ t("sidebar.yourAccount") }} </span><span class="block truncate" :title="userName">{{ userName || t("sidebar.account") }}</span>
       </RouterLink>
@@ -274,10 +292,7 @@ const confirmDelete = async () => {
     </div>
     <div class="flex flex-wrap items-center gap-1 px-2 pb-2">
       <Button variant="ghost" size="sm" class="gap-1.5" @click="isShowingSettings = true">
-        <svg viewBox="0 0 24 24" class="size-4 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 8.91 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 8.91a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </svg>
+        <UIcon name="i-lucide-settings" class="size-4 shrink-0" aria-hidden="true" />
         {{ t("settings.open") }}
       </Button>
       <Button variant="ghost" size="sm" class="max-md:hidden" @click="isShowingShortcuts = true">{{ t("sidebar.shortcuts") }}</Button>
@@ -289,7 +304,7 @@ const confirmDelete = async () => {
   <Dialog :open="dialog?.kind === 'rename'" :title="t('sidebar.renameTitle')" @close="dialog = null">
     <form @submit.prevent="saveTitle">
       <Input v-model="newTitle" :aria-label="t('sidebar.titleField')" :maxlength="MAX_TITLE_LENGTH" autofocus />
-      <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ t(failure) }}</p>
+      <p v-if="failure" role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">{{ t(failure) }}</p>
       <div class="mt-4 flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" @click="dialog = null">{{ t("ui.cancel") }}</Button>
         <Button type="submit" size="sm" :disabled="isBusy || !newTitle.trim()">{{ t("sidebar.save") }}</Button>
@@ -302,7 +317,7 @@ const confirmDelete = async () => {
       <Field :label="t('sidebar.projectField')">
         <Select v-model="newProject" :options="projectOptions" />
       </Field>
-      <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ t(failure) }}</p>
+      <p v-if="failure" role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">{{ t(failure) }}</p>
       <div class="mt-4 flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" @click="dialog = null">{{ t("ui.cancel") }}</Button>
         <Button
@@ -317,10 +332,10 @@ const confirmDelete = async () => {
   </Dialog>
 
   <Dialog :open="dialog?.kind === 'delete'" :title="t('sidebar.deleteTitle')" @close="dialog = null">
-    <p class="text-ink-muted wrap-anywhere">
+    <p class="wrap-anywhere text-toned">
       {{ t("sidebar.deleteWarning", { title: titleOf(dialog?.conversation) }) }}
     </p>
-    <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ t(failure) }}</p>
+    <p v-if="failure" role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">{{ t(failure) }}</p>
     <div class="mt-4 flex justify-end gap-2">
       <Button type="button" variant="ghost" size="sm" autofocus @click="dialog = null">{{ t("ui.cancel") }}</Button>
       <Button type="button" size="sm" :disabled="isBusy" @click="confirmDelete">{{ t("sidebar.delete") }}</Button>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
 import { Button } from "@chatbot-ai/ui/components";
+import UAlert from "@nuxt/ui/components/Alert.vue";
 import { computed, ref, watch } from "vue";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
@@ -25,6 +26,10 @@ const model = computed(() => {
 // Without the list, the server decides.
 const isBlocked = computed(() => props.needsImages && model.value?.supportsImages === false);
 const readers = computed(() => models.value.filter(({ supportsImages }) => supportsImages));
+const blockedMessage = computed(() => {
+  const message = t("models.cannotRead", { model: model.value?.label ?? "" });
+  return readers.value.length === 0 ? `${message} ${t("models.noReader")}` : message;
+});
 
 watch(isBlocked, (value) => emit("change", !value), { immediate: true });
 
@@ -37,14 +42,19 @@ const choose = async (id: string) => {
 </script>
 
 <template>
-  <div v-if="isBlocked" role="alert" class="mb-2 rounded-card border border-hairline p-3 text-sm">
-    <p class="text-ink">
-      {{ t("models.cannotRead", { model: model?.label ?? "" }) }}
-      <template v-if="readers.length === 0">
-        {{ t("models.noReader") }}
-      </template>
-    </p>
-    <div v-if="readers.length > 0" class="mt-2 flex flex-wrap gap-2">
+  <UAlert
+    v-if="isBlocked"
+    role="alert"
+    color="warning"
+    variant="subtle"
+    icon="i-lucide-triangle-exclamation-point"
+    :title="blockedMessage"
+    class="mb-2 text-highlighted"
+  >
+    <template v-if="hasFailed" #description>
+      <p class="text-sm text-error-700 dark:text-error-400">{{ t("models.changeFailed") }}</p>
+    </template>
+    <template v-if="readers.length > 0" #actions>
       <Button
         v-for="{ id, label } in readers"
         :key="id"
@@ -55,7 +65,6 @@ const choose = async (id: string) => {
       >
         {{ t("models.use", { model: label }) }}
       </Button>
-    </div>
-    <p v-if="hasFailed" class="mt-2 text-danger">{{ t("models.changeFailed") }}</p>
-  </div>
+    </template>
+  </UAlert>
 </template>

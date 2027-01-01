@@ -96,11 +96,11 @@ const loadStatus = computed(() => (status.value === "idle" ? "loading" : status.
   <main class="min-h-0 flex-1 overflow-y-auto">
     <div class="mx-auto max-w-3xl space-y-6 px-4 py-6">
       <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
-        <p class="max-w-prose text-ink-muted">{{ t("agents.help") }}</p>
+        <p class="max-w-prose text-toned">{{ t("agents.help") }}</p>
         <Button size="sm" @click="editing = { agent: null }">{{ t("agents.new") }}</Button>
       </div>
 
-      <p v-if="failure && !deleting" role="alert" class="text-danger">{{ t(failure) }}</p>
+      <p v-if="failure && !deleting" role="alert" class="text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ t(failure) }}</p>
 
       <LoadState
         :status="loadStatus"
@@ -108,19 +108,19 @@ const loadStatus = computed(() => (status.value === "idle" ? "loading" : status.
         :empty="agents.length === 0 ? t('agents.empty') : undefined"
         @retry="load"
       >
-        <ul class="divide-y divide-hairline border-y border-hairline">
-          <li v-for="agent in agents" :key="agent.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 py-3">
+        <ul class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+          <li v-for="agent in agents" :key="agent.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 p-3">
             <TopicIcon :topic="agent.icon" />
             <div class="min-w-0 flex-1 basis-56">
-              <h2 class="truncate font-medium text-ink" :title="agent.name">{{ agent.name }}</h2>
-              <p v-if="agent.description" class="truncate text-sm text-ink-muted" :title="agent.description">
+              <h2 class="truncate font-medium text-highlighted" :title="agent.name">{{ agent.name }}</h2>
+              <p v-if="agent.description" class="truncate text-sm text-toned" :title="agent.description">
                 {{ agent.description }}
               </p>
-              <p v-if="modelOf(agent)" class="text-sm text-ink-muted">
+              <p v-if="modelOf(agent)" class="text-sm text-toned">
                 {{ t("agents.usesModel", { model: modelOf(agent) ?? "" }) }}
               </p>
             </div>
-            <div class="flex gap-1">
+            <div class="flex flex-wrap gap-1">
               <Button
                 variant="secondary"
                 size="sm"
@@ -162,25 +162,28 @@ const loadStatus = computed(() => (status.value === "idle" ? "loading" : status.
 
       <section aria-labelledby="agent-templates" class="space-y-3">
         <div>
-          <h2 id="agent-templates" class="font-medium text-ink">{{ t("agents.templates") }}</h2>
-          <p class="text-sm text-ink-muted">{{ t("agents.templatesHelp") }}</p>
+          <h2 id="agent-templates" class="font-semibold text-highlighted">{{ t("agents.templates") }}</h2>
+          <p class="text-sm text-toned">{{ t("agents.templatesHelp") }}</p>
         </div>
         <ul class="grid gap-3 sm:grid-cols-2">
-          <li v-for="template in templates" :key="template.id">
-            <Card class="flex h-full items-start gap-3 p-4">
-              <TopicIcon :topic="template.agent.icon" />
-              <div class="min-w-0 flex-1">
-                <h3 class="font-medium text-ink">{{ template.agent.name }}</h3>
-                <p class="text-sm text-ink-muted">{{ template.agent.description }}</p>
+          <li v-for="template in templates" :key="template.id" class="h-full">
+            <Card class="h-full">
+              <div class="flex items-start gap-3">
+                <TopicIcon :topic="template.agent.icon" />
+                <div class="min-w-0 flex-1">
+                  <h3 class="font-medium text-highlighted">{{ template.agent.name }}</h3>
+                  <p class="text-sm text-toned">{{ template.agent.description }}</p>
+                </div>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  class="shrink-0"
+                  :aria-label="t('agents.useTemplateNamed', { name: template.agent.name })"
+                  @click="editing = { agent: null, initial: template.agent }"
+                >
+                  {{ t("agents.useTemplate") }}
+                </Button>
               </div>
-              <Button
-                variant="secondary"
-                size="sm"
-                :aria-label="t('agents.useTemplateNamed', { name: template.agent.name })"
-                @click="editing = { agent: null, initial: template.agent }"
-              >
-                {{ t("agents.useTemplate") }}
-              </Button>
             </Card>
           </li>
         </ul>
@@ -204,7 +207,7 @@ const loadStatus = computed(() => (status.value === "idle" ? "loading" : status.
       @confirm="confirmDelete"
     >
       <p class="wrap-anywhere">{{ t("agents.deleteWarning", { name: deleting?.name ?? "" }) }}</p>
-      <p v-if="failure" role="alert" class="text-sm text-danger">{{ t(failure) }}</p>
+      <p v-if="failure" role="alert" class="text-sm text-error-700 dark:text-error-400">{{ t(failure) }}</p>
     </ConfirmDialog>
   </main>
 </template>

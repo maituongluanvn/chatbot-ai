@@ -10,15 +10,15 @@ const { t } = useI18n();
 <template>
   <TextPage :title="t('terms.title')">
     <section>
-      <h2 class="mb-2 font-medium">{{ t("terms.service") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("terms.service") }}</h2>
       <p>{{ t("terms.serviceText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("terms.wrong") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("terms.wrong") }}</h2>
       <p>{{ t("terms.wrongText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("terms.forbidden") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("terms.forbidden") }}</h2>
       <ul class="list-disc space-y-1 pl-6">
         <li>{{ t("terms.law") }}</li>
         <li>{{ t("terms.harass") }}</li>
@@ -29,15 +29,20 @@ const { t } = useI18n();
       <p class="mt-2">{{ t("terms.suspended") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("terms.content") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("terms.content") }}</h2>
       <i18n-t keypath="terms.contentText" tag="p" scope="global">
         <template #privacy>
-          <RouterLink to="/privacy" class="text-link underline">{{ t("terms.privacy") }}</RouterLink>
+          <RouterLink
+            to="/privacy"
+            class="text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400"
+          >
+            {{ t("terms.privacy") }}
+          </RouterLink>
         </template>
       </i18n-t>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("terms.leaving") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("terms.leaving") }}</h2>
       <p>{{ t("terms.leavingText") }}</p>
     </section>
     <OperatorNote />

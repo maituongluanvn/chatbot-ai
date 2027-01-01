@@ -17,6 +17,8 @@ import {
   Tabs,
   Textarea,
 } from "@chatbot-ai/ui/components";
+import UCheckbox from "@nuxt/ui/components/Checkbox.vue";
+import URadioGroup from "@nuxt/ui/components/RadioGroup.vue";
 import { computed, onMounted, ref } from "vue";
 import { useRouter } from "vue-router";
 import TopicIcon from "../components/TopicIcon.vue";
@@ -113,6 +115,17 @@ const setMemory = (usesMemory: boolean) =>
   run("memory", async () => {
     project.value = await update(props.id, { usesMemory });
   });
+/** Flips at once, so the switch follows the click; a failed save puts it back. */
+const setUsesMemory = (value: unknown) => {
+  const next = value === true;
+  const previous = project.value?.usesMemory ?? false;
+  if (project.value) project.value = { ...project.value, usesMemory: next };
+  void setMemory(next).then(() => {
+    if (failure.value && project.value) {
+      project.value = { ...project.value, usesMemory: previous };
+    }
+  });
+};
 
 const editingId = ref<string | null>(null);
 const editText = ref("");
@@ -165,6 +178,13 @@ const setArchived = (archived: boolean) =>
 
 const isDeleting = ref(false);
 const deleteChats = ref<"move-out" | "delete">("move-out");
+const deleteChatOptions = computed(() => [
+  { value: "move-out", label: t("projects.moveOut") },
+  { value: "delete", label: t("projects.deleteChats") },
+]);
+const pickDeleteChats = (value: unknown) => {
+  if (value === "move-out" || value === "delete") deleteChats.value = value;
+};
 const openDelete = () => {
   deleteChats.value = "move-out";
   failure.value = null;
@@ -184,41 +204,46 @@ const dateOf = (conversation: Conversation) =>
 <template>
   <main class="min-h-0 flex-1 overflow-y-auto">
     <div class="mx-auto max-w-3xl space-y-6 px-4 py-6">
-      <p v-if="status === 'loading'" role="status" class="text-ink-muted">{{ t("ui.loading") }}</p>
+      <p v-if="status === 'loading'" role="status" class="text-toned">{{ t("ui.loading") }}</p>
       <div v-else-if="status === 'missing'" class="space-y-3">
         <p>{{ t("projects.notFound") }}</p>
-        <RouterLink to="/projects" class="text-link underline">{{ t("projects.back") }}</RouterLink>
+        <RouterLink
+          to="/projects"
+          class="inline-block text-primary-700 underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400"
+        >
+          {{ t("projects.back") }}
+        </RouterLink>
       </div>
       <div v-else-if="status === 'error'" role="alert" class="space-y-2">
-        <p class="text-danger">{{ t("projects.loadOneFailed") }}</p>
+        <p class="text-sm text-error-700 dark:text-error-400">{{ t("projects.loadOneFailed") }}</p>
         <Button variant="ghost" size="sm" @click="load">{{ t("ui.tryAgain") }}</Button>
       </div>
 
       <template v-else-if="project">
         <div class="flex flex-wrap items-center justify-between gap-3">
-          <h2 class="headline min-w-0 wrap-anywhere">{{ project.name }}</h2>
+          <h2 class="min-w-0 text-2xl font-bold text-highlighted wrap-anywhere">{{ project.name }}</h2>
           <Button v-if="!isArchived" size="sm" :disabled="busy !== null" @click="startChat">
             {{ t("projects.newChat") }}
           </Button>
         </div>
-        <p v-if="isArchived" role="status" class="text-ink-muted">{{ t("projects.isArchived") }}</p>
-        <p v-if="failure && !isRenaming && !isDeleting" role="alert" class="text-danger wrap-anywhere">
+        <p v-if="isArchived" role="status" class="text-toned">{{ t("projects.isArchived") }}</p>
+        <p v-if="failure && !isRenaming && !isDeleting" role="alert" class="text-sm text-error-700 wrap-anywhere dark:text-error-400">
           {{ say(failure) }}
         </p>
 
         <Tabs v-model="tab" :tabs="tabs" :label="t('projects.sections')" id-prefix="project" />
 
         <section v-if="tab === 'chats'" id="project-chats" role="tabpanel" aria-labelledby="project-tab-chats">
-          <p v-if="chats.length === 0" class="text-ink-muted">{{ t("projects.noChats") }}</p>
-          <ul v-else class="divide-y divide-hairline border-y border-hairline">
+          <p v-if="chats.length === 0" class="text-toned">{{ t("projects.noChats") }}</p>
+          <ul v-else class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
             <li v-for="item in chats" :key="item.id">
               <RouterLink
                 :to="`/c/${item.id}`"
-                class="flex items-center gap-2 py-3 text-ink hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                class="flex items-center gap-2 px-3 py-3 text-default hover:bg-elevated hover:text-highlighted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400"
               >
                 <TopicIcon :topic="item.icon" />
                 <span class="min-w-0 flex-1 truncate">{{ titleOf(item) }}</span>
-                <span class="shrink-0 text-sm text-ink-muted">{{ dateOf(item) }}</span>
+                <span class="shrink-0 text-sm text-toned">{{ dateOf(item) }}</span>
               </RouterLink>
             </li>
           </ul>
@@ -244,7 +269,7 @@ const dateOf = (conversation: Conversation) =>
               />
             </Field>
             <div class="flex items-center justify-end gap-3">
-              <p v-if="saved" role="status" class="text-sm text-ink-muted">{{ t("projects.saved") }}</p>
+              <p v-if="saved" role="status" class="text-sm text-toned">{{ t("projects.saved") }}</p>
               <Button
                 type="submit"
                 size="sm"
@@ -263,33 +288,27 @@ const dateOf = (conversation: Conversation) =>
           aria-labelledby="project-tab-memory"
           class="space-y-4"
         >
-          <label class="flex items-start gap-3">
-            <input
-              type="checkbox"
-              class="mt-1 size-4 shrink-0 accent-ink"
-              :checked="project.usesMemory"
-              :disabled="busy !== null"
-              @change="setMemory(($event.target as HTMLInputElement).checked)"
-            />
-            <span class="min-w-0">
-              <span class="block font-medium">{{ t("projects.usesMemory") }}</span>
-              <span class="block text-ink-muted">{{ t("projects.usesMemoryHelp") }}</span>
-            </span>
-          </label>
-          <p v-if="!project.usesMemory" role="status" class="text-ink-muted">
+          <UCheckbox
+            :model-value="project.usesMemory"
+            :label="t('projects.usesMemory')"
+            :description="t('projects.usesMemoryHelp')"
+            :disabled="busy !== null"
+            @update:model-value="setUsesMemory"
+          />
+          <p v-if="!project.usesMemory" role="status" class="text-toned">
             {{ t("projects.usesMemoryOff") }}
           </p>
 
-          <p v-if="memoryStatus === 'loading'" role="status" class="text-ink-muted">
+          <p v-if="memoryStatus === 'loading'" role="status" class="text-toned">
             {{ t("ui.loading") }}
           </p>
           <div v-else-if="memoryStatus === 'error'" role="alert" class="space-y-2">
-            <p class="text-danger">{{ t("projects.memoryLoadFailed") }}</p>
+            <p class="text-sm text-error-700 dark:text-error-400">{{ t("projects.memoryLoadFailed") }}</p>
             <Button variant="ghost" size="sm" @click="loadMemories">{{ t("ui.tryAgain") }}</Button>
           </div>
-          <p v-else-if="memories.length === 0" class="text-ink-muted">{{ t("projects.memoryEmpty") }}</p>
-          <ul v-else class="divide-y divide-hairline border-y border-hairline">
-            <li v-for="memory in memories" :key="memory.id" class="py-3">
+          <p v-else-if="memories.length === 0" class="text-toned">{{ t("projects.memoryEmpty") }}</p>
+          <ul v-else class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default">
+            <li v-for="memory in memories" :key="memory.id" class="p-3">
               <form v-if="editingId === memory.id" class="space-y-2" @submit.prevent="saveMemory(memory.id)">
                 <Textarea
                   v-model="editText"
@@ -334,21 +353,21 @@ const dateOf = (conversation: Conversation) =>
 
         <section v-else id="project-settings" role="tabpanel" aria-labelledby="project-tab-settings" class="space-y-6">
           <div>
-            <h3 class="mb-1 font-medium">{{ t("projects.rename") }}</h3>
+            <h3 class="mb-1 font-semibold text-highlighted">{{ t("projects.rename") }}</h3>
             <Button variant="secondary" size="sm" :disabled="busy !== null" @click="openRename">
               {{ t("projects.rename") }}
             </Button>
           </div>
           <div>
-            <h3 class="mb-1 font-medium">{{ isArchived ? t("projects.restore") : t("projects.archive") }}</h3>
-            <p class="mb-3 text-ink-muted">{{ isArchived ? t("projects.restoreHelp") : t("projects.archiveHelp") }}</p>
+            <h3 class="mb-1 font-semibold text-highlighted">{{ isArchived ? t("projects.restore") : t("projects.archive") }}</h3>
+            <p class="mb-3 text-toned">{{ isArchived ? t("projects.restoreHelp") : t("projects.archiveHelp") }}</p>
             <Button variant="secondary" size="sm" :disabled="busy !== null" @click="setArchived(!isArchived)">
               {{ isArchived ? t("projects.restore") : t("projects.archive") }}
             </Button>
           </div>
           <div>
-            <h3 class="mb-1 font-medium">{{ t("projects.delete") }}</h3>
-            <p class="mb-3 text-ink-muted">{{ t("projects.deleteHelp") }}</p>
+            <h3 class="mb-1 font-semibold text-highlighted">{{ t("projects.delete") }}</h3>
+            <p class="mb-3 text-toned">{{ t("projects.deleteHelp") }}</p>
             <Button variant="secondary" size="sm" :disabled="busy !== null" @click="openDelete">
               {{ t("projects.delete") }}
             </Button>
@@ -362,7 +381,7 @@ const dateOf = (conversation: Conversation) =>
         <Field :label="t('projects.name')">
           <Input v-model="newName" :maxlength="MAX_PROJECT_NAME_LENGTH" required autofocus />
         </Field>
-        <p v-if="failure" role="alert" class="text-sm text-danger">{{ say(failure) }}</p>
+        <p v-if="failure" role="alert" class="text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ say(failure) }}</p>
         <div class="flex justify-end gap-2">
           <Button type="button" variant="ghost" size="sm" @click="isRenaming = false">{{ t("ui.cancel") }}</Button>
           <Button type="submit" size="sm" :disabled="!newName.trim() || busy !== null">{{ t("projects.save") }}</Button>
@@ -379,7 +398,7 @@ const dateOf = (conversation: Conversation) =>
       @confirm="confirmDeleteMemory"
     >
       <p class="wrap-anywhere">{{ t("projects.memoryDeleteWarning") }}</p>
-      <p class="mt-2 wrap-anywhere text-ink-muted">{{ memoryToDelete?.text ?? "" }}</p>
+      <p class="mt-2 wrap-anywhere text-toned">{{ memoryToDelete?.text ?? "" }}</p>
     </ConfirmDialog>
 
     <ConfirmDialog
@@ -391,18 +410,13 @@ const dateOf = (conversation: Conversation) =>
       @confirm="confirmDelete"
     >
       <p class="wrap-anywhere">{{ t("projects.deleteWarning", { name: project?.name ?? "" }) }}</p>
-      <fieldset class="space-y-2 text-ink">
-        <legend class="mb-1 text-sm font-medium">{{ t("projects.itsChats") }}</legend>
-        <label class="flex items-center gap-2">
-          <input v-model="deleteChats" type="radio" value="move-out" class="size-4 accent-ink" />
-          {{ t("projects.moveOut") }}
-        </label>
-        <label class="flex items-center gap-2">
-          <input v-model="deleteChats" type="radio" value="delete" class="size-4 accent-ink" />
-          {{ t("projects.deleteChats") }}
-        </label>
-      </fieldset>
-      <p v-if="failure" role="alert" class="text-sm text-danger">{{ say(failure) }}</p>
+      <URadioGroup
+        :model-value="deleteChats"
+        :legend="t('projects.itsChats')"
+        :items="deleteChatOptions"
+        @update:model-value="pickDeleteChats"
+      />
+      <p v-if="failure" role="alert" class="text-sm text-error-700 dark:text-error-400">{{ say(failure) }}</p>
     </ConfirmDialog>
   </main>
 </template>

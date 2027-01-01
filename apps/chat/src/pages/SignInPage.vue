@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { type Text, useI18n, useText } from "@chatbot-ai/i18n";
 import type { SignInOptions } from "@chatbot-ai/shared";
-import { Button, Field, Input, LanguageSelect } from "@chatbot-ai/ui/components";
+import { Button, Card, Field, Input, LanguageSelect } from "@chatbot-ai/ui/components";
+import USeparator from "@nuxt/ui/components/Separator.vue";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchSignInOptions } from "../lib/api";
@@ -115,62 +116,78 @@ const start = async (provider: Provider) => {
 </script>
 
 <template>
-  <main class="flex min-h-dvh flex-col items-center justify-center gap-6 sky p-6 text-center">
-    <h1 class="headline">{{ t("signIn.heading") }}</h1>
-    <p v-if="route.query.deleted !== undefined" role="status" class="text-ink">
+  <main class="flex min-h-dvh flex-col items-center justify-center gap-5 bg-default p-6 text-center text-default">
+    <h1 class="text-2xl font-bold text-highlighted sm:text-3xl">{{ t("signIn.heading") }}</h1>
+    <p v-if="route.query.deleted !== undefined" role="status" class="text-default">
       {{ t("signIn.deleted") }}
     </p>
-    <p v-if="isGuest" class="max-w-sm text-ink-muted">{{ t("signIn.keepsGuestChats") }}</p>
-    <div class="flex w-full max-w-xs flex-col gap-3">
-      <Button
-        v-for="{ id, name } in providers"
-        :key="id"
-        variant="secondary"
-        :disabled="isLoading || isStarting || isWaiting"
-        @click="start(id)"
-      >
-        {{ t("signIn.continueWith", { name }) }}
-      </Button>
-      <p class="text-sm text-ink-muted" aria-hidden="true">{{ t("signIn.or") }}</p>
-      <form class="flex flex-col gap-3 text-left" @submit.prevent="startWithPassword">
-        <Field :label="t('signIn.username')">
-          <Input
-            v-model="username"
-            autocomplete="username"
-            autocapitalize="none"
-            spellcheck="false"
-            required
-          />
-        </Field>
-        <Field :label="t('signIn.password')">
-          <Input v-model="password" type="password" autocomplete="current-password" required />
-        </Field>
-        <Button type="submit" :disabled="isStarting">{{ t("signIn.submit") }}</Button>
-      </form>
-      <template v-if="canStartGuest">
-        <p class="text-sm text-ink-muted" aria-hidden="true">{{ t("signIn.or") }}</p>
-        <Button variant="secondary" :disabled="isLoading || isStarting" @click="startAsGuest">
-          {{ t("signIn.asGuest") }}
+    <p v-if="isGuest" class="max-w-sm text-sm text-toned">{{ t("signIn.keepsGuestChats") }}</p>
+    <Card class="w-full max-w-sm">
+      <div class="flex flex-col gap-3">
+        <Button
+          v-for="{ id, name } in providers"
+          :key="id"
+          variant="secondary"
+          :disabled="isLoading || isStarting || isWaiting"
+          @click="start(id)"
+        >
+          {{ t("signIn.continueWith", { name }) }}
         </Button>
-        <p class="-mt-1 text-sm text-ink-muted">
-          {{ t("signIn.guestHelp", { count: options?.guestMessages ?? 0 }) }}
-        </p>
-      </template>
-    </div>
+        <USeparator :label="t('signIn.or')" />
+        <form class="flex flex-col gap-3 text-left" @submit.prevent="startWithPassword">
+          <Field :label="t('signIn.username')">
+            <Input
+              v-model="username"
+              autocomplete="username"
+              autocapitalize="none"
+              spellcheck="false"
+              required
+            />
+          </Field>
+          <Field :label="t('signIn.password')">
+            <Input v-model="password" type="password" autocomplete="current-password" required />
+          </Field>
+          <Button type="submit" :disabled="isStarting">{{ t("signIn.submit") }}</Button>
+        </form>
+        <template v-if="canStartGuest">
+          <USeparator :label="t('signIn.or')" />
+          <Button variant="secondary" :disabled="isLoading || isStarting" @click="startAsGuest">
+            {{ t("signIn.asGuest") }}
+          </Button>
+          <p class="-mt-1 text-sm text-toned">
+            {{ t("signIn.guestHelp", { count: options?.guestMessages ?? 0 }) }}
+          </p>
+        </template>
+      </div>
+    </Card>
     <div ref="box" />
-    <p v-if="message" role="alert" class="text-danger">{{ message }}</p>
-    <p v-else-if="options && !options.allowsSignUps" class="text-ink-muted">
+    <p v-if="message" role="alert" class="max-w-sm text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ message }}</p>
+    <p v-else-if="options && !options.allowsSignUps" class="max-w-sm text-sm text-toned">
       {{ t("signIn.closed") }}
     </p>
-    <RouterLink v-if="isGuest" :to="backTo" class="text-link underline">
+    <RouterLink
+      v-if="isGuest"
+      :to="backTo"
+      class="text-sm text-primary-700 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400"
+    >
       {{ t("signIn.backAsGuest") }}
     </RouterLink>
-    <i18n-t keypath="signIn.accept" tag="p" scope="global" class="text-sm text-ink-muted">
+    <i18n-t keypath="signIn.accept" tag="p" scope="global" class="max-w-sm text-sm text-toned">
       <template #terms>
-        <RouterLink to="/terms" class="text-link underline">{{ t("signIn.terms") }}</RouterLink>
+        <RouterLink
+          to="/terms"
+          class="text-primary-700 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400"
+        >
+          {{ t("signIn.terms") }}
+        </RouterLink>
       </template>
       <template #privacy>
-        <RouterLink to="/privacy" class="text-link underline">{{ t("signIn.privacy") }}</RouterLink>
+        <RouterLink
+          to="/privacy"
+          class="text-primary-700 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400"
+        >
+          {{ t("signIn.privacy") }}
+        </RouterLink>
       </template>
     </i18n-t>
     <LanguageSelect class="w-full max-w-40" />

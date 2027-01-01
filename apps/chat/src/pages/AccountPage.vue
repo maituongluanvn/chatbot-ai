@@ -53,30 +53,30 @@ const remove = () =>
 
 <template>
   <TextPage :title="t('account.title')">
-    <dl v-if="user">
+    <dl v-if="user" class="space-y-1">
       <template v-if="user.username">
-        <dt class="text-sm text-ink-muted">{{ t("account.username") }}</dt>
-        <dd class="wrap-anywhere">{{ user.username }}</dd>
+        <dt class="text-sm text-toned">{{ t("account.username") }}</dt>
+        <dd class="wrap-anywhere font-medium text-highlighted">{{ user.username }}</dd>
       </template>
       <template v-else>
-        <dt class="text-sm text-ink-muted">{{ t("account.name") }}</dt>
-        <dd class="mb-3 wrap-anywhere">{{ user.name }}</dd>
-        <dt class="text-sm text-ink-muted">{{ t("account.email") }}</dt>
-        <dd class="wrap-anywhere">{{ user.email }}</dd>
+        <dt class="text-sm text-toned">{{ t("account.name") }}</dt>
+        <dd class="mb-3 wrap-anywhere font-medium text-highlighted">{{ user.name }}</dd>
+        <dt class="text-sm text-toned">{{ t("account.email") }}</dt>
+        <dd class="wrap-anywhere font-medium text-highlighted">{{ user.email }}</dd>
       </template>
     </dl>
-    <p v-if="failure && !isAsking" role="alert" class="text-danger">{{ say(failure) }}</p>
+    <p v-if="failure && !isAsking" role="alert" class="text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ say(failure) }}</p>
 
     <section>
-      <h2 class="mb-2 font-medium">{{ t("ui.language") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("ui.language") }}</h2>
       <LanguageSelect class="max-w-40" />
     </section>
 
     <UsageSection />
 
     <section>
-      <h2 class="mb-1 font-medium">{{ t("account.download") }}</h2>
-      <p class="mb-3 text-ink-muted">
+      <h2 class="mb-1 font-semibold text-highlighted">{{ t("account.download") }}</h2>
+      <p class="mb-3 text-toned">
         {{ t("account.downloadHelp") }}
       </p>
       <Button variant="secondary" :disabled="busy !== null" @click="run('export', exportData)">
@@ -85,8 +85,8 @@ const remove = () =>
     </section>
 
     <section>
-      <h2 class="mb-1 font-medium">{{ t("account.delete") }}</h2>
-      <p class="mb-3 text-ink-muted">
+      <h2 class="mb-1 font-semibold text-highlighted">{{ t("account.delete") }}</h2>
+      <p class="mb-3 text-toned">
         {{ t("account.deleteHelp") }}
       </p>
       <Button variant="secondary" :disabled="busy !== null || !user" @click="openDialog">
@@ -96,11 +96,11 @@ const remove = () =>
 
     <Dialog :open="isAsking" :title="t('account.deleteTitle')" @close="isAsking = false">
       <form @submit.prevent="remove">
-        <p class="mb-4 text-ink-muted">{{ t("account.deleteWarning") }}</p>
+        <p class="mb-4 text-toned">{{ t("account.deleteWarning") }}</p>
         <Field :label="t('account.typeToConfirm', { name: knownAs })">
           <Input v-model="typed" type="text" autocomplete="off" autofocus />
         </Field>
-        <p v-if="failure" role="alert" class="mt-2 text-sm text-danger">{{ say(failure) }}</p>
+        <p v-if="failure" role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">{{ say(failure) }}</p>
         <div class="mt-4 flex justify-end gap-2">
           <Button type="button" variant="ghost" @click="isAsking = false">{{ t("ui.cancel") }}</Button>
           <Button type="submit" :disabled="!isConfirmed || busy !== null">{{ t("account.deleteButton") }}</Button>

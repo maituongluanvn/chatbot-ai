@@ -13,10 +13,10 @@ const reload = () => window.location.reload();
   <UApp>
     <main
       v-if="isUnavailable"
-      class="flex min-h-dvh flex-col items-center justify-center gap-6 bg-canvas p-6 text-center"
+      class="flex min-h-dvh flex-col items-center justify-center gap-6 bg-default p-6 text-center text-default"
     >
-      <h1 class="headline">{{ t("app.unavailable") }}</h1>
-      <p role="alert" class="text-ink-muted">
+      <h1 class="text-2xl font-bold text-highlighted sm:text-3xl">{{ t("app.unavailable") }}</h1>
+      <p role="alert" class="max-w-md text-toned">
         {{ t("app.unavailableHelp") }}
       </p>
       <Button @click="reload">{{ t("ui.tryAgain") }}</Button>
