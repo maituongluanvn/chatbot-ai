@@ -6,8 +6,8 @@ Other settled choices and their reasons are in `docs/decisions.md`.
 ## Now
 
 - **Built:** M0 to M9, step 1 of #31 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (public at
-  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page), steps 1-2 of #34 (projects, memory), #70 (theme in Settings), #85 (accounts made by an admin), #72 (usage bars and a limit per model). GitHub issues are the scope.
-- **Next:** #88 (Logs), then #89 (Users) and #90 (Models); plan in `docs/superpowers/plans/`. Later: #38, #34 step 3
+  `chatbot.mailuan.app`), #79 (gateway and model in one form), #81 (web search with OpenAI models), step 1 of #43 (the usage page), steps 1-2 of #34 (projects, memory), #70 (theme in Settings), #85 (accounts made by an admin), #72 (usage bars and a limit per model), #90 (models as rows). GitHub issues are the scope.
+- **Next:** #88 (Logs), then #89 (Users); plan in `docs/superpowers/plans/`. Later: #38, #34 step 3
   (needs #38), #43 step 2 (Auto), #71 (files), #87 (server logs).
 - **Blocked:** #41 needs #38 and its own domain. Premium #39/#40/#42/#44 wait behind #45, as the owner chose.
 
@@ -30,10 +30,11 @@ Other:
 - Only gpt-oss-120b answers chats (Gemma is not enabled; DeepSeek and GLM need Workers Paid or gateway credits), so
   Auto (#43 step 2) has nothing to route between yet. The usage bars and per-model limits (#72) have only counted mock answers.
 - Production was deployed from a local machine; the GitHub deploy workflow has not succeeded yet.
+- The Models page rows, menu and details (#90) were only checked locally.
 
 ## Waiting for the owner
 
-- Say whether to start #88-#90, and whether the chat needs a second "Sign in" button at the top right.
+- Say whether the chat needs a second "Sign in" button at the top right.
 - Approve the Vietnamese texts in `apps/chat/src/locales/vi.ts` (#31 terms and privacy, #70 Settings, #79 and #81 who receives chats, #85 sign-in and privacy, #72 usage, the agent and project texts of
   #37/#34, and the four `agentTemplates`), in both languages.
 - `ALERT_WEBHOOK_URL` for production (`pnpm --filter api run set-alert-webhook`), Turnstile keys, a second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore drill decision, and logs off in the AI Gateway settings (the privacy page says prompts are not logged).

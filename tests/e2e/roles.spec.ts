@@ -96,7 +96,8 @@ test("a viewer has no buttons that change something", async ({ page, browser }) 
   await expect(theirs.getByRole("button", { name: "Set as default" })).toHaveCount(0);
   await openPage(theirs, "Models");
   await expect(theirs.getByRole("listitem", { name: "GPT-OSS 120B" })).toBeVisible();
-  await expect(theirs.getByRole("main").getByRole("button")).toHaveCount(0);
+  await expect(theirs.getByRole("main").getByRole("button", { name: "Edit" })).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: /^More for / })).toHaveCount(0);
   await openPage(theirs, "Settings");
   await expect(theirs.getByRole("textbox", { name: "System prompt" })).toBeDisabled();
   await expect(theirs.getByRole("main").getByRole("button")).toHaveCount(0);

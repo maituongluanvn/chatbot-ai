@@ -71,7 +71,8 @@ test("a new default model answers the next message of an open chat", async ({ pa
 
   const gemma = admin.getByRole("listitem", { name: "Gemma 4 26B" });
   // Says "Test and set as default" while the model is off or has not passed.
-  await gemma.getByRole("button", { name: /set as default/i }).click();
+  await gemma.getByRole("button", { name: "More for Gemma 4 26B" }).click();
+  await admin.getByRole("menuitem", { name: /set as default/i }).click();
   await expect(gemma.getByText("Default", { exact: true })).toBeVisible();
 
   await ask(page, "second");
@@ -106,6 +107,7 @@ test("a model has a daily message limit for each user, or none", async ({ page }
   await signInAsAdmin(page);
   await openPage(page, "Models");
   const card = page.getByRole("listitem", { name: "Qwen 3.8 27B" });
+  await card.getByRole("button", { name: "Show details for Qwen 3.8 27B" }).click();
   await expect(card).not.toContainText("messages a day per user");
 
   await card.getByRole("button", { name: "Edit" }).click();
@@ -341,6 +343,70 @@ test("a connection and its model, saved in one form, answer the next message of 
   await expect(admin.getByText("Not connected.")).toBeVisible();
 });
 
+test("shows models in two groups with their actions in a menu", async ({ page }) => {
+  await signInAsAdmin(page);
+  await openPage(page, "Models");
+  const { models } = await (await page.request.get(`${adminUrl}/api/admin/models`)).json();
+  const inUse = models.find((model: { enabled: boolean }) => model.enabled);
+  const off = models.find((model: { enabled: boolean }) => !model.enabled);
+  expect(inUse).toBeTruthy();
+  expect(off).toBeTruthy();
+
+  const inUseGroup = page.getByRole("region", { name: "In use" });
+  const offGroup = page.getByRole("region", { name: "Off" });
+  await expect(inUseGroup.getByRole("listitem", { name: inUse.label })).toBeVisible();
+  await expect(offGroup.getByRole("listitem", { name: off.label })).toBeVisible();
+
+  const row = offGroup.getByRole("listitem", { name: off.label });
+  const more = row.getByRole("button", { name: `More for ${off.label}` });
+  await more.focus();
+  await page.keyboard.press("Enter");
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole("menuitem", { name: "Test", exact: true })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(menu.getByRole("menuitem", { name: /set as default/i })).toBeFocused();
+  await expect(menu.getByRole("menuitem", { name: "Delete", exact: true })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+
+  await more.click();
+  await expect(menu).toBeVisible();
+  await page.getByRole("heading", { name: "Models", exact: true }).click();
+  await expect(menu).toBeHidden();
+
+  await row.getByRole("button", { name: `Show details for ${off.label}` }).click();
+  await expect(row.getByText("Fallback")).toBeVisible();
+  await expect(row.getByText("Limits")).toBeVisible();
+  await expect(row.getByText(/context, .* output/)).toBeVisible();
+});
+
+test("the row menu stays on screen on a small phone, and closes with Escape", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await page.goto(`${adminUrl}/models`);
+  await expect(page.getByRole("heading", { name: "Models", exact: true, level: 1 })).toBeVisible();
+  const row = page.getByRole("main").getByRole("listitem").last();
+  const label = await row.getAttribute("aria-label");
+  const more = row.getByRole("button", { name: `More for ${label}` });
+  await more.scrollIntoViewIfNeeded();
+  await more.click();
+  const menu = page.getByRole("menu");
+  await expect(menu).toBeVisible();
+  const box = await menu.boundingBox();
+  expect(box).not.toBeNull();
+  if (!box) throw new Error("The menu has no box");
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(390);
+  expect(box.y + box.height).toBeLessThanOrEqual(844);
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(more).toBeFocused();
+});
+
 test("a model from Cloudflare's list is added, tested with all others, and deleted", async ({
   page,
 }) => {
@@ -360,7 +426,8 @@ test("a model from Cloudflare's list is added, tested with all others, and delet
 
   await page.getByRole("searchbox", { name: "Search models" }).fill("oss-20b");
   await expect(page.getByRole("main").getByRole("listitem")).toHaveCount(1);
-  await added.getByRole("button", { name: "Delete" }).click();
+  await added.getByRole("button", { name: "More for gpt-oss-20b" }).click();
+  await page.getByRole("menuitem", { name: "Delete", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Delete gpt-oss-20b?" });
   await dialog.getByRole("button", { name: "Delete" }).click();
   await expect(page.getByText("No model matches")).toBeVisible();

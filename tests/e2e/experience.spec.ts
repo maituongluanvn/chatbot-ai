@@ -284,6 +284,17 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("link", { name: "Models", exact: true }).click();
       await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible();
       await scan(page);
+      const more = page.getByRole("button", { name: /^More for / }).first();
+      await more.click();
+      await scan(page);
+      await page.keyboard.press("Escape");
+      await expect(page.getByRole("menu")).toBeHidden();
+      await expect(more).toBeFocused();
+      await page
+        .getByRole("button", { name: /^(Show|Hide) details for / })
+        .first()
+        .click();
+      await scan(page);
       await page.getByRole("button", { name: "Edit" }).first().click();
       await scan(page);
       await page.keyboard.press("Escape");
