@@ -1,60 +1,83 @@
 <script setup lang="ts">
-import { onMounted, ref, useId, useTemplateRef, watch } from "vue";
+import UModal from "@nuxt/ui/components/Modal.vue";
+import { nextTick, watch } from "vue";
 
 const props = defineProps<{
   open: boolean;
   title: string;
-  closeOnBackdrop?: boolean;
   /** For a form with long fields. It scrolls when it is taller than the screen. */
   wide?: boolean;
 }>();
 const emit = defineEmits<{ close: [] }>();
 
-const titleId = useId();
-const dialog = useTemplateRef("dialog");
-
-// The native dialog keeps focus inside and returns focus after closing.
-const update = () => {
-  if (props.open) dialog.value?.showModal();
-  else dialog.value?.close();
-};
-// A press on the backdrop reaches the dialog itself, as one on its padding does.
-const isOutside = ({ target, clientX, clientY }: MouseEvent) => {
-  if (target !== dialog.value || !dialog.value) return false;
-  const { left, right, top, bottom } = dialog.value.getBoundingClientRect();
-  return clientX < left || clientX > right || clientY < top || clientY > bottom;
-};
-// Both ends of the click, so that a selection dragged out of the dialog does not close it.
-const startedOutside = ref(false);
-const onClick = (event: MouseEvent) => {
-  if (props.closeOnBackdrop && startedOutside.value && isOutside(event)) emit("close");
-};
-// Say so at once, so the open state cannot stay true until the native close event arrives.
-const onCancel = () => emit("close");
-// A close from another route while still open. A late event from before a reopening is
-// ignored because the dialog is open again.
-const onClose = () => {
-  if (props.open && !dialog.value?.open) emit("close");
+const onUpdateOpen = (value: boolean) => {
+  if (!value) emit("close");
 };
 
-onMounted(update);
-watch(() => props.open, update, { flush: "sync" });
+const isInDialog = (element: Element | null) =>
+  Boolean(element?.closest('[role="dialog"], [role="alertdialog"]'));
+
+/**
+ * The element that opened the dialog. Nuxt UI returns focus to it only after the closing
+ * animation, so a quick Escape then Enter would hit the dialog instead of the trigger. Return
+ * focus as soon as the dialog starts closing, and move it back inside if it reopens at once.
+ */
+let trigger: HTMLElement | null = null;
+
+const restoreFocus = () => {
+  const element = trigger;
+  trigger = null;
+  if (!element?.isConnected) return;
+  const active = document.activeElement;
+  if (active && active !== document.body && !isInDialog(active)) return;
+  element.focus();
+};
+
+const focusDialog = () => {
+  const content = document.querySelector<HTMLElement>('[role="dialog"][data-state="open"]');
+  if (!content) return;
+  const active = document.activeElement;
+  if (active instanceof Node && content.contains(active)) return;
+  const first = content.querySelector<HTMLElement>(
+    'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+  );
+  (first ?? content).focus();
+};
+
+watch(
+  () => props.open,
+  async (open, before) => {
+    if (open) {
+      if (!before) {
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active !== document.body && !isInDialog(active)) {
+          trigger = active;
+        }
+      }
+      await nextTick();
+      if (props.open) focusDialog();
+      return;
+    }
+    if (!before) return;
+    await nextTick();
+    if (!props.open) restoreFocus();
+  },
+  { immediate: true, flush: "sync" },
+);
 </script>
 
 <template>
-  <dialog
-    ref="dialog"
-    :aria-labelledby="titleId"
-    :class="[
-      'm-auto rounded-card border border-hairline bg-raised p-6 text-ink backdrop:bg-black/50',
-      wide ? 'max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto' : 'w-[min(24rem,calc(100vw-2rem))]',
-    ]"
-    @cancel.prevent="onCancel"
-    @close="onClose"
-    @mousedown="startedOutside = isOutside($event)"
-    @click="onClick"
+  <UModal
+    :open="open"
+    :title="title"
+    :ui="wide ? { content: 'sm:max-w-2xl' } : undefined"
+    @update:open="onUpdateOpen"
   >
-    <h2 :id="titleId" class="mb-3 text-lg font-medium wrap-anywhere">{{ title }}</h2>
-    <slot v-if="open" />
-  </dialog>
+    <template #body>
+      <slot />
+    </template>
+    <template v-if="$slots.footer" #footer>
+      <slot name="footer" />
+    </template>
+  </UModal>
 </template>

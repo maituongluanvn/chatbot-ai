@@ -170,7 +170,7 @@ test("the settings page saves the system prompt", async ({ page }) => {
   const text = `Be brief. ${Date.now()}`;
   await prompt.fill(text);
   await page.getByRole("form", { name: "Chat" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(prompt).toHaveValue(text);
 });
@@ -271,7 +271,7 @@ test("the settings page saves a limit", async ({ page }) => {
   const next = (await limit.inputValue()) === "101" ? "100" : "101";
   await limit.fill(next);
   await page.getByRole("form", { name: "Limits" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(limit).toHaveValue(next);
 });
@@ -459,7 +459,9 @@ test("a model from Cloudflare's list is added, tested with all others, and delet
   await expect(added.getByText("Not tested")).toBeVisible();
 
   await page.getByRole("button", { name: "Test all" }).click();
-  await expect(page.getByText("Every model was tested.")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Every model was tested.", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(added.getByText(/^Passed in/)).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search models" }).fill("oss-20b");

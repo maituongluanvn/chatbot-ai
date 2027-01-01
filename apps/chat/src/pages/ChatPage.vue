@@ -283,14 +283,10 @@ const isEmpty = computed(() => messages.value.length === 0 && status.value === "
       </div>
     </Dialog>
 
-    <Toast :message="savedMemory ? t('projects.memoryUpdated') : ''">
-      <button
-        type="button"
-        class="underline underline-offset-2 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-focus"
-        @click="undoSavedMemory"
-      >
-        {{ t("projects.memoryUndo") }}
-      </button>
-    </Toast>
+    <Toast
+      :message="savedMemory ? t('projects.memoryUpdated') : ''"
+      :action-label="savedMemory ? t('projects.memoryUndo') : undefined"
+      @action="undoSavedMemory"
+    />
   </div>
 </template>

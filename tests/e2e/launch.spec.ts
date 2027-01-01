@@ -7,6 +7,18 @@ import { expect, type Page, test } from "./signed-in";
 const workerUrl = `http://localhost:${process.env.API_PORT || 8787}`;
 
 const scan = async (page: Page) => {
+  // Nuxt UI modals fade in; wait for running animations so contrast is checked at rest.
+  await page.evaluate(() =>
+    Promise.race([
+      Promise.all(
+        document
+          .getAnimations()
+          .filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+          .map((animation) => animation.finished.catch(() => {})),
+      ),
+      new Promise((resolve) => setTimeout(resolve, 500)),
+    ]),
+  );
   const { violations } = await new AxeBuilder({ page }).analyze();
   expect(violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
 };

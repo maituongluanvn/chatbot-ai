@@ -40,7 +40,7 @@ test("create a project, set instructions, chat in it, use its memory, move a cha
   await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}$/);
   await send(page, "First");
   // The server saved a fact from the answer, and the chat offers to undo it.
-  await expect(page.getByText("Memory updated")).toBeVisible();
+  await expect(page.getByText("Memory updated", { exact: true })).toBeVisible();
 
   // A chat from outside moves in.
   const firstChat = page.url();

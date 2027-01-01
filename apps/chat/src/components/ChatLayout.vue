@@ -32,8 +32,11 @@ onScopeDispose(() => listeners.abort());
 window.addEventListener(
   "keydown",
   async (event) => {
-    // An open dialog keeps the keyboard to itself.
-    if (event.isComposing || document.querySelector("dialog[open]")) return;
+    // An open dialog or select list keeps the keyboard to itself.
+    const overlay = document.querySelector(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="listbox"][data-state="open"]',
+    );
+    if (event.isComposing || overlay) return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
     if (mod && !event.shiftKey && !event.altKey && key === "k") {

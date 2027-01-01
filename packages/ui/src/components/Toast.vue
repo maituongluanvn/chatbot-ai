@@ -1,19 +1,27 @@
 <script setup lang="ts">
-/** A short message after an action. The region is always there, so screen readers notice it. */
-defineProps<{ message: string }>();
+import { useToast } from "@nuxt/ui/composables";
+import { watch } from "vue";
+
+/** A short message after an action. The app's Toaster shows it. */
+const props = defineProps<{ message: string; actionLabel?: string }>();
+const emit = defineEmits<{ action: [] }>();
+
+const toast = useToast();
+
+watch(
+  () => props.message,
+  (message) => {
+    if (!message) return;
+    toast.add({
+      title: message,
+      actions: props.actionLabel
+        ? [{ label: props.actionLabel, onClick: () => emit("action") }]
+        : undefined,
+      duration: 6000,
+    });
+  },
+  { immediate: true },
+);
 </script>
 
-<template>
-  <div
-    role="status"
-    class="pointer-events-none fixed inset-x-4 bottom-4 z-20 flex justify-center"
-  >
-    <p
-      v-if="message"
-      class="pointer-events-auto flex items-center gap-3 rounded-card border border-hairline bg-action px-4 py-2.5 text-sm text-on-action"
-    >
-      <span>{{ message }}</span>
-      <slot />
-    </p>
-  </div>
-</template>
+<template></template>

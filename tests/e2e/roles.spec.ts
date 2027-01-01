@@ -132,6 +132,10 @@ test("an admin adds people and changes their role, but cannot touch an owner", a
   const role = addDialog.getByRole("combobox", { name: "Role" });
   await role.click();
   await expect(theirs.getByRole("option")).toHaveText(["Admin", "Support", "Viewer"]);
+  // Escape closes the open list first, then the dialog.
+  await theirs.keyboard.press("Escape");
+  await expect(theirs.getByRole("option")).toHaveCount(0);
+  await expect(addDialog).toBeVisible();
   await theirs.keyboard.press("Escape");
   await expect(addDialog).toBeHidden();
 
