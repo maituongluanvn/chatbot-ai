@@ -11,8 +11,8 @@ import {
   Select,
 } from "@chatbot-ai/ui/components";
 import { computed, onBeforeUnmount, onMounted, ref } from "vue";
-import ModelCard from "../components/ModelCard.vue";
 import ModelForm from "../components/ModelForm.vue";
+import ModelRow from "../components/ModelRow.vue";
 import { messageOf } from "../lib/api";
 import { may } from "../lib/session";
 import { useModels } from "../lib/use-models";
@@ -43,6 +43,12 @@ const shown = computed(() => {
     )
     .toSorted((a, b) => Number(b.isDefault) - Number(a.isDefault));
 });
+const groups = computed(() =>
+  [
+    { id: "in-use", title: "In use", models: shown.value.filter(({ enabled }) => enabled) },
+    { id: "off", title: "Off", models: shown.value.filter(({ enabled }) => !enabled) },
+  ].filter(({ models }) => models.length > 0),
+);
 const empty = computed(() => {
   if (models.value.length === 0) return "No models yet";
   return shown.value.length === 0 ? "No model matches" : undefined;
@@ -125,22 +131,33 @@ async function disableInstead() {
   </p>
 
   <LoadState :status="status" :error="error" :empty="empty" @retry="list.load">
-    <ul class="space-y-4">
-      <ModelCard
-        v-for="model in shown"
-        :key="model.id"
-        :model="model"
-        :editable="may('models.edit')"
-        :fallback="fallbackOf(model)"
-        :testing="busy?.id === model.id && busy.action === 'test'"
-        :busy="busy !== null || progress !== null"
-        @test="list.test(model.id)"
-        @enable="list.setEnabled(model.id, $event)"
-        @default="list.setDefault(model)"
-        @edit="editing = model"
-        @delete="askDelete(model)"
-      />
-    </ul>
+    <div class="space-y-8">
+      <section
+        v-for="group in groups"
+        :key="group.id"
+        :aria-labelledby="`models-${group.id}`"
+      >
+        <h2 :id="`models-${group.id}`" class="mb-2 text-base font-medium text-ink">
+          {{ group.title }}
+        </h2>
+        <ul class="divide-y divide-hairline rounded-card border border-hairline bg-raised">
+          <ModelRow
+            v-for="model in group.models"
+            :key="model.id"
+            :model="model"
+            :editable="may('models.edit')"
+            :fallback="fallbackOf(model)"
+            :testing="busy?.id === model.id && busy.action === 'test'"
+            :busy="busy !== null || progress !== null"
+            @test="list.test(model.id)"
+            @enable="list.setEnabled(model.id, $event)"
+            @default="list.setDefault(model)"
+            @edit="editing = model"
+            @delete="askDelete(model)"
+          />
+        </ul>
+      </section>
+    </div>
   </LoadState>
 
   <Dialog title="Add model" :open="isAdding" @close="isAdding = false">
