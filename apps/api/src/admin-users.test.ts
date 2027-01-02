@@ -27,6 +27,11 @@ const db = drizzle(env.DB, { schema });
 const users = async (query = "") =>
   (await callAdmin(`/users${query}`)).json<AdminUserPage>().then((page) => page.users);
 const find = async (id: string) => (await users(`?search=${id}@`))[0] as AdminUser;
+/** A dev-session user marked as an anonymous visitor (#57). */
+const makeGuest = async (id: string) => {
+  await signIn(id);
+  await env.DB.prepare("UPDATE user SET is_anonymous = 1 WHERE id = ?").bind(id).run();
+};
 const change = (id: string, body: unknown) => callAdmin(`/users/${id}`, "PATCH", body);
 const actions = async () =>
   (
@@ -65,6 +70,45 @@ describe("banning", () => {
     await change("ann", { isBanned: false });
     expect((await request("/api/conversations", "ann")).status).toBe(200);
     expect(await actions()).toEqual(["user.ban", "user.unban"]);
+  });
+});
+
+describe("guests", () => {
+  beforeEach(async () => {
+    for (const id of ["gil", "gus"]) await makeGuest(id);
+  });
+
+  it("lists only guests or only accounts, also across pages", async () => {
+    expect((await users()).map(({ id }) => id)).toEqual(["ann", "bea", "cat", "gil", "gus"]);
+    expect((await users("?kind=guests")).map(({ id }) => id)).toEqual(["gil", "gus"]);
+    expect((await users("?kind=accounts")).map(({ id }) => id)).toEqual(["ann", "bea", "cat"]);
+    expect((await users("?kind=all")).map(({ id }) => id)).toHaveLength(5);
+    expect(await find("gil")).toMatchObject({ isGuest: true });
+    expect(await find("ann")).toMatchObject({ isGuest: false });
+
+    const page = await (await callAdmin("/users?kind=accounts&limit=2")).json<AdminUserPage>();
+    expect(page.users.map(({ id }) => id)).toEqual(["ann", "bea"]);
+    expect(page.nextAfter).toBe("bea");
+    const rest = await (
+      await callAdmin("/users?kind=accounts&limit=2&after=bea")
+    ).json<AdminUserPage>();
+    expect(rest.users.map(({ id }) => id)).toEqual(["cat"]);
+    expect(rest.nextAfter).toBeNull();
+  });
+
+  it("never makes a guest an admin", async () => {
+    const response = await change("gil", { role: "admin" });
+    expect(response.status).toBe(409);
+    expect((await response.json<{ error: string }>()).error).toBe("A guest cannot be an admin.");
+    expect(await find("gil")).toMatchObject({ role: "user", isGuest: true });
+    expect(await actions()).toEqual([]);
+  });
+
+  it("still makes an account an admin, and lets a guest search work", async () => {
+    expect((await change("ann", { role: "admin" })).status).toBe(200);
+    expect(await find("ann")).toMatchObject({ role: "admin", isGuest: false });
+    expect(await actions()).toEqual(["user.role"]);
+    expect((await users("?kind=guests&search=gil")).map(({ id }) => id)).toEqual(["gil"]);
   });
 });
 

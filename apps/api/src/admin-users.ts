@@ -6,6 +6,7 @@ import {
   type CreateUser,
   can,
   type UpdateUser,
+  type UserKind,
 } from "@chatbot-ai/shared/admin";
 import { createPassword, hashPassword } from "./admin-accounts";
 import { AdminRuleError, writeWithAudit } from "./admin-models";
@@ -19,6 +20,7 @@ const notFound = () => new AdminRuleError("This user does not exist.", 404);
 // ?1 is the time and ?2 the day.
 const SELECT_USERS = `SELECT u.id, u.name, u.email, u.username, u.created_at,
     COALESCE(u.role, 'user') AS role,
+    COALESCE(u.is_anonymous, 0) AS is_guest,
     COALESCE(u.banned, 0) = 1 AND (u.ban_expires IS NULL OR u.ban_expires > ?1) AS is_banned,
     (SELECT COUNT(*) FROM session s WHERE s.user_id = u.id AND s.expires_at > ?1) AS sessions,
     q.daily_messages, q.daily_tokens,
@@ -35,6 +37,7 @@ interface UserRow {
   username: string | null;
   created_at: number;
   role: string;
+  is_guest: number;
   is_banned: number;
   sessions: number;
   daily_messages: number | null;
@@ -49,6 +52,7 @@ const toAdminUser = (row: UserRow): AdminUser => ({
   email: row.email,
   username: row.username,
   role: row.role === "admin" ? "admin" : "user",
+  isGuest: row.is_guest === 1,
   isBanned: row.is_banned === 1,
   createdAt: row.created_at,
   sessions: row.sessions,
@@ -59,14 +63,27 @@ const toAdminUser = (row: UserRow): AdminUser => ({
 });
 
 /** In the order of their IDs, which is stable while users sign up. */
+/** "all" keeps every user; the others keep one side of the guest flag. */
+const KIND_FILTER: Record<UserKind, string> = {
+  all: "",
+  accounts: " AND COALESCE(u.is_anonymous, 0) = 0",
+  guests: " AND COALESCE(u.is_anonymous, 0) = 1",
+};
+
 export async function listUsers(
   { DB }: HasDb,
-  { search, after = "", limit }: { search: string; after?: string; limit: number },
+  {
+    search,
+    after = "",
+    limit,
+    kind = "all",
+  }: { search: string; after?: string; limit: number; kind?: UserKind },
   now = Date.now(),
 ): Promise<AdminUserPage> {
   const { results } = await DB.prepare(
     `${SELECT_USERS}
      WHERE u.id > ?3 AND (instr(lower(u.name), ?4) > 0 OR instr(lower(u.email), ?4) > 0)
+       ${KIND_FILTER[kind]}
      ORDER BY u.id LIMIT ?5`,
   )
     .bind(now, dayOf(now), after, search.toLowerCase(), limit + 1)
@@ -137,7 +154,8 @@ export async function updateUser(
       env,
       DB.prepare(
         `UPDATE user SET role = ?1, updated_at = ?2
-         WHERE id = ?3 AND (?1 = 'admin' OR ${KEEPS_AN_ADMIN})`,
+         WHERE id = ?3 AND (?1 = 'admin' OR ${KEEPS_AN_ADMIN})
+           AND (?1 = 'user' OR COALESCE(is_anonymous, 0) = 0)`,
       ).bind(input.role, now, id),
       { ...change, action: "user.role" },
     );
@@ -154,6 +172,10 @@ export async function updateUser(
     );
   }
   if (!isWritten) {
+    // The rules live in the SQL above; this only tells the admin which one stopped the write.
+    if ("role" in input && input.role === "admin" && current.isGuest) {
+      throw new AdminRuleError("A guest cannot be an admin.");
+    }
     throw new AdminRuleError("This is the last admin. Make someone else an admin first.");
   }
   return getUser(env, id);
