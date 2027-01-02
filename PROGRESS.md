@@ -29,7 +29,6 @@ Other:
 ## Waiting for the owner
 
 - Whether the chat needs a second "Sign in" button at the top right.
-- Whether #93 can be closed: its cleanup is on master (`6723cac`, `0269d18`); PR #94 was closed unmerged.
 - Approve the texts in `apps/chat/src/locales/vi.ts`, in both languages: #31 terms/privacy, #70 Settings, #79/#81 data sharing, #85 sign-in/privacy, #72 usage, #37/#34 agents and projects, four `agentTemplates`.
 - Secrets and settings: `CLOUDFLARE_ACCOUNT_ID` and D1 Edit on `CLOUDFLARE_API_TOKEN` (#77); `ALERT_WEBHOOK_URL` (`pnpm --filter api run set-alert-webhook`); Turnstile keys; new Google and GitHub client secrets (the first leaked into a chat; #85 shows those buttons); logs off in the AI Gateway settings (the privacy page says prompts are not logged).
 - A second chat account, the contact in `apps/chat/src/lib/operator.ts`, a restore-drill decision.
