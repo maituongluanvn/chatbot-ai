@@ -1,4 +1,12 @@
 import AxeBuilder from "@axe-core/playwright";
+import {
+  outlineContrast,
+  placeholderContrast,
+  ringContrast,
+  settle,
+  textContrast,
+} from "./contrast";
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
@@ -26,6 +34,7 @@ for (const [name, viewport] of Object.entries(sizes)) {
 
     test("sends with Enter, and Shift Enter makes a new line", async ({ page }) => {
       await startChat(page);
+      await expect(box(page)).toHaveClass(/field-sizing-content/);
       await box(page).click();
       await page.keyboard.type("one");
       await page.keyboard.press("Shift+Enter");
@@ -43,7 +52,9 @@ for (const [name, viewport] of Object.entries(sizes)) {
 
       const edit = async (index: number, text: string) => {
         await page.getByRole("button", { name: "Edit", exact: true }).nth(index).click();
-        await page.getByRole("textbox", { name: "Edit message" }).fill(text);
+        const draft = page.getByRole("textbox", { name: "Edit message" });
+        await expect(draft).toHaveClass(/field-sizing-content/);
+        await draft.fill(text);
         await page.getByRole("button", { name: "Save and send" }).click();
       };
       await edit(1, "changed");
@@ -117,6 +128,38 @@ test("renders hostile Markdown as text, and requests nothing from it", async ({ 
   expect(requests.filter((url) => url.includes("evil.example"))).toEqual([]);
 });
 
+// The Vite dev servers send no CSP header; launch.spec.ts checks the built apps under their
+// _headers. Keep listening here in case a dev policy is added, and check for Iconify requests.
+test("loads both apps in development with no Iconify requests", async ({ page }) => {
+  const policyErrors: string[] = [];
+  const iconRequests: string[] = [];
+  page.on("console", (message) => {
+    if (message.text().includes("Content Security Policy")) policyErrors.push(message.text());
+  });
+  page.on("request", (request) => {
+    const host = new URL(request.url()).hostname;
+    if (host === "iconify.design" || host.endsWith(".iconify.design")) {
+      iconRequests.push(request.url());
+    }
+  });
+
+  await page.goto("/");
+  await expect(page.getByRole("button", { name: "Settings" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.goto(`${adminUrl}/login`);
+  await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  await page.getByLabel("Username").fill("admin");
+  await page.getByLabel("Password").fill("adminadmin");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("heading", { name: "Default model" })).toBeVisible();
+  await page.goto(`${adminUrl}/models`);
+  await expect(page.getByRole("button", { name: "Edit" }).first()).toBeVisible();
+  await page.waitForLoadState("networkidle");
+  expect(policyErrors).toEqual([]);
+  expect(iconRequests).toEqual([]);
+});
+
 test("hides reasoning until it is opened", async ({ page }) => {
   await startChat(page);
   await ask(page, "think about it");
@@ -136,6 +179,7 @@ test("names a chat after the first answer, and finds it by title", async ({ page
   await page.keyboard.press("ControlOrMeta+K");
   const search = page.getByRole("searchbox", { name: "Search chats" });
   await expect(search).toBeFocused();
+  await expect(search).toHaveClass(/rounded-full/);
   await page.keyboard.type("mock");
   const links = page.getByRole("navigation", { name: "Chats" }).getByRole("list").getByRole("link");
   await expect(links).toHaveText(["Mock title"]);
@@ -195,24 +239,70 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("chat and sidebar", async ({ page }) => {
       await page.goto("/");
       await expect(page.getByText("Your chats will appear here.")).toBeVisible();
+      const search = page.getByRole("searchbox", { name: "Search chats" });
+      expect(await ringContrast(search)).toBeGreaterThanOrEqual(3);
+      expect(await placeholderContrast(search)).toBeGreaterThanOrEqual(4.5);
+      expect(
+        await ringContrast(page.getByRole("button", { name: "New chat", exact: true })),
+      ).toBeGreaterThanOrEqual(3);
       await scan(page);
       // Settings opens in the device's theme, and the other theme has no findings either.
       await page.getByRole("button", { name: "Settings" }).click();
       const settings = page.getByRole("dialog", { name: "Settings" });
       await scan(page);
-      await settings.getByLabel("Theme").selectOption(colorScheme === "light" ? "dark" : "light");
+      // A keyboard focus outline and ring on a Nuxt UI select meet 3:1.
+      const theme = settings.getByRole("combobox", { name: "Theme" });
+      for (
+        let step = 0;
+        step < 8 && !(await theme.evaluate((element) => document.activeElement === element));
+        step += 1
+      ) {
+        await page.keyboard.press("Tab");
+      }
+      await expect(theme).toBeFocused();
+      expect(await theme.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+      await settle(page);
+      const selectOutline = await outlineContrast(theme);
+      expect(selectOutline.style).toBe("solid");
+      expect(selectOutline.ratio).toBeGreaterThanOrEqual(3);
+      expect(await ringContrast(theme)).toBeGreaterThanOrEqual(3);
+      await choose(settings, "Theme", colorScheme === "light" ? "Dark" : "Light");
       await scan(page);
       await page.keyboard.press("Escape");
       await expect(settings).toBeHidden();
       await scan(page);
       // Back to the device's theme for the rest of the page.
       await page.getByRole("button", { name: "Settings" }).click();
-      await settings.getByLabel("Theme").selectOption("system");
+      await choose(settings, "Theme", "System");
       await page.keyboard.press("Escape");
       await expect(settings).toBeHidden();
       await startChat(page);
       await scan(page);
-      await page.getByRole("combobox", { name: "Model" }).selectOption({ label: "Usage…" });
+      // A hovered primary button keeps white text at 4.5:1, and its keyboard focus outline is 3:1.
+      await box(page).fill("check contrast");
+      const send = page.getByRole("button", { name: "Send" });
+      await expect(send).toBeEnabled();
+      await send.hover();
+      await settle(page);
+      expect(await textContrast(send)).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.move(0, 0);
+      await settle(page);
+      await box(page).focus();
+      for (
+        let step = 0;
+        step < 6 && !(await send.evaluate((element) => document.activeElement === element));
+        step += 1
+      ) {
+        await page.keyboard.press("Tab");
+      }
+      expect(await send.evaluate((element) => element.matches(":focus-visible"))).toBe(true);
+      await settle(page);
+      const buttonOutline = await outlineContrast(send);
+      expect(buttonOutline.style).toBe("solid");
+      expect(buttonOutline.width).toBe("3px");
+      expect(buttonOutline.ratio).toBeGreaterThanOrEqual(3);
+      await box(page).fill("");
+      await choose(page, "Model", "Usage…");
       await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible();
       await scan(page);
       await page.keyboard.press("Escape");

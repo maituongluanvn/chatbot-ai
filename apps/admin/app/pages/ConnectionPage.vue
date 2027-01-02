@@ -159,7 +159,11 @@ async function remove() {
   }
 }
 
-const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-focus";
+const LINK =
+  "text-primary-700 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
+const SUMMARY =
+  "w-fit cursor-pointer rounded-sm text-sm font-medium text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
+const RADIO = "mt-1 size-4 accent-primary-600 dark:accent-primary-400";
 </script>
 
 <template>
@@ -169,32 +173,32 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
   />
   <LoadState :status="status" :error="loadError" @retry="load">
     <div v-if="connection" class="max-w-2xl space-y-6">
-      <Card class="p-5">
-        <h2 class="font-medium text-ink">In use now</h2>
-        <p class="mt-1 text-sm text-ink">{{ SOURCES[connection.source] }}</p>
+      <Card>
+        <h2 class="font-semibold text-highlighted">In use now</h2>
+        <p class="mt-1 text-sm text-default wrap-anywhere">{{ SOURCES[connection.source] }}</p>
         <ErrorNotice v-if="connection.problem" :message="connection.problem" class="mt-3" />
         <dl v-if="connection.gatewayId" class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
           <div>
-            <dt class="text-ink-muted">Gateway</dt>
-            <dd class="text-ink wrap-anywhere">{{ connection.gatewayId }}</dd>
+            <dt class="text-toned">Gateway</dt>
+            <dd class="text-default wrap-anywhere">{{ connection.gatewayId }}</dd>
           </div>
           <div>
-            <dt class="text-ink-muted">Account</dt>
-            <dd class="text-ink wrap-anywhere">
+            <dt class="text-toned">Account</dt>
+            <dd class="text-default wrap-anywhere">
               {{ connection.accountId ?? "The account of this server" }}
             </dd>
           </div>
           <div v-if="connection.tokenLast4">
-            <dt class="text-ink-muted">Token</dt>
-            <dd class="text-ink">Ends in {{ connection.tokenLast4 }}</dd>
+            <dt class="text-toned">Token</dt>
+            <dd class="text-default">Ends in {{ connection.tokenLast4 }}</dd>
           </div>
           <div v-if="defaultModel">
-            <dt class="text-ink-muted">Default model</dt>
-            <dd class="text-ink wrap-anywhere">{{ defaultModel.label }}</dd>
+            <dt class="text-toned">Default model</dt>
+            <dd class="text-default wrap-anywhere">{{ defaultModel.label }}</dd>
           </div>
           <div v-if="connection.updatedAt">
-            <dt class="text-ink-muted">Changed</dt>
-            <dd class="text-ink">{{ new Date(connection.updatedAt).toLocaleString() }}</dd>
+            <dt class="text-toned">Changed</dt>
+            <dd class="text-default">{{ new Date(connection.updatedAt).toLocaleString() }}</dd>
           </div>
         </dl>
         <Button
@@ -211,25 +215,25 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
 
       <form class="space-y-4" novalidate @submit.prevent="submit">
         <fieldset class="space-y-2" :disabled="isSaving">
-          <legend class="mb-2 font-medium text-ink">Change the connection</legend>
-          <label class="flex items-start gap-3 text-ink">
-            <input v-model="form.mode" type="radio" value="token" class="mt-1 size-4" />
+          <legend class="mb-2 font-semibold text-highlighted">Change the connection</legend>
+          <label class="flex items-start gap-3 text-default">
+            <input v-model="form.mode" type="radio" value="token" :class="RADIO" />
             <span>
               API token
-              <span class="block text-sm text-ink-muted">For a gateway in any Cloudflare account.</span>
+              <span class="block text-sm text-toned">For a gateway in any Cloudflare account.</span>
             </span>
           </label>
-          <label class="flex items-start gap-3 text-ink">
+          <label class="flex items-start gap-3 text-default">
             <input
               v-model="form.mode"
               type="radio"
               value="binding"
-              class="mt-1 size-4"
+              :class="RADIO"
               :disabled="!connection.hasBinding"
             />
             <span>
               This Cloudflare account
-              <span class="block text-sm text-ink-muted">
+              <span class="block text-sm text-toned">
                 {{
                   connection.hasBinding
                     ? "A gateway ID and a model ID. No token is needed."
@@ -240,12 +244,8 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
           </label>
         </fieldset>
 
-        <details class="text-sm text-ink">
-          <summary
-            class="w-fit cursor-pointer text-link focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            How to get these values
-          </summary>
+        <details class="text-sm text-default">
+          <summary :class="SUMMARY">How to get these values</summary>
           <ol class="mt-2 list-decimal space-y-1 pl-5">
             <li>
               Open
@@ -292,7 +292,7 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
         </details>
 
         <template v-if="form.mode === 'token'">
-          <p v-if="!connection.canSaveToken" class="text-sm text-danger">
+          <p v-if="!connection.canSaveToken" class="text-sm text-error-700 dark:text-error-400">
             The server cannot keep a token: BETTER_AUTH_SECRET is missing.
           </p>
           <Field label="Account ID" :hint="accountHint">
@@ -350,7 +350,7 @@ const LINK = "text-link underline focus-visible:outline-2 focus-visible:outline-
             v-for="{ label, failure } in tests"
             :key="label"
             class="wrap-anywhere"
-            :class="failure ? 'text-danger' : 'text-ink'"
+            :class="failure ? 'text-error-700 dark:text-error-400' : 'text-default'"
           >
             {{ label }}: {{ failure ?? "answered" }}
           </p>

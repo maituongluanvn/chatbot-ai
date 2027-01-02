@@ -259,27 +259,38 @@ const LIMITS = [
         :error="errors.accounts"
         @save="save('accounts')"
       >
-        <label class="flex items-start gap-3 text-ink">
-          <input v-model="form.allowsSignUps" type="checkbox" class="mt-1 size-4" />
+        <label class="flex items-start gap-3 text-default">
+          <input
+            v-model="form.allowsSignUps"
+            type="checkbox"
+            class="mt-1 size-4 accent-primary-600 dark:accent-primary-400"
+          />
           <span>
             New people can join
-            <span class="block text-sm text-ink-muted">
-              With a Google or GitHub account. People who already have an account can always sign in.
+            <span class="block text-sm text-toned">
+              With a Google or GitHub account. People who already have an account can always sign
+              in.
             </span>
           </span>
         </label>
       </SettingsGroup>
 
-      <Card class="p-5">
-        <h2 class="font-medium text-ink">Alerts</h2>
-        <p class="mt-1 text-sm text-ink-muted">
+      <Card>
+        <h2 class="font-semibold text-highlighted">Alerts</h2>
+        <p class="mt-1 text-sm text-toned">
           {{
             settings.hasAlertWebhook
               ? "Sent to your webhook when a model fails, the connection changes or the site reaches its cost limit."
               : "Only in the logs. Set ALERT_WEBHOOK_URL on the server to receive them."
           }}
         </p>
-        <p v-if="errors.alerts" role="alert" class="mt-3 text-sm text-danger">{{ errors.alerts }}</p>
+        <p
+          v-if="errors.alerts"
+          role="alert"
+          class="mt-3 text-sm text-error-700 wrap-anywhere dark:text-error-400"
+        >
+          {{ errors.alerts }}
+        </p>
         <Button
           v-if="settings.hasAlertWebhook && !isReadonly"
           variant="secondary"

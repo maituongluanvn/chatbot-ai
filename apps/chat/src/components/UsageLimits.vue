@@ -44,8 +44,8 @@ const modelAtLimit = (messages: number, limit: number) => messages >= limit;
   <div class="space-y-5">
     <div class="space-y-2">
       <div class="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-        <h3 class="text-sm font-medium text-ink">{{ total.label }}</h3>
-        <p class="text-sm tabular-nums text-ink-muted">{{ usedOf(total.used, total.max) }}</p>
+        <h3 class="text-sm font-medium text-highlighted">{{ total.label }}</h3>
+        <p class="text-sm tabular-nums text-toned">{{ usedOf(total.used, total.max) }}</p>
       </div>
       <ProgressBar
         :value="total.used"
@@ -53,19 +53,19 @@ const modelAtLimit = (messages: number, limit: number) => messages >= limit;
         :label="total.label"
         :value-text="usedOf(total.used, total.max)"
       />
-      <p v-if="atLimit" role="status" class="text-sm text-ink">{{ resetText }}</p>
+      <p v-if="atLimit" role="status" class="text-sm text-highlighted">{{ resetText }}</p>
     </div>
     <div>
-      <h3 class="mb-1 text-sm font-medium text-ink">{{ t("usage.modelsToday") }}</h3>
+      <h3 class="mb-1 text-sm font-medium text-highlighted">{{ t("usage.modelsToday") }}</h3>
       <ul v-if="usage.modelsToday.length > 0" class="text-sm">
         <li
           v-for="model in usage.modelsToday"
           :key="model.id"
-          class="border-t border-hairline py-2"
+          class="border-t border-default py-2"
         >
           <div class="flex items-baseline justify-between gap-3">
-            <span class="text-ink wrap-anywhere">{{ model.label }}</span>
-            <span class="shrink-0 tabular-nums text-ink-muted">
+            <span class="text-default wrap-anywhere">{{ model.label }}</span>
+            <span class="shrink-0 tabular-nums text-toned">
               {{
                 model.limit === null
                   ? messages(model.messages)
@@ -84,14 +84,14 @@ const modelAtLimit = (messages: number, limit: number) => messages >= limit;
             <p
               v-if="modelAtLimit(model.messages, model.limit)"
               role="status"
-              class="mt-1 text-ink"
+              class="mt-1 text-highlighted"
             >
               {{ dailyResetText }}
             </p>
           </template>
         </li>
       </ul>
-      <p v-else class="text-sm text-ink-muted">{{ t("usage.noModels") }}</p>
+      <p v-else class="text-sm text-toned">{{ t("usage.noModels") }}</p>
     </div>
   </div>
 </template>

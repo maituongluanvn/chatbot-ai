@@ -19,7 +19,7 @@ watch(
 </script>
 
 <template>
-  <Dialog :open="open" :title="t('usage.title')" close-on-backdrop @close="emit('close')">
+  <Dialog :open="open" :title="t('usage.title')" @close="emit('close')">
     <LoadState :status="status" :error="t('usage.loadFailed')" @retry="load">
       <UsageLimits v-if="usage" :usage="usage" />
     </LoadState>

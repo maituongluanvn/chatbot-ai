@@ -7,7 +7,7 @@ import {
   REASONING_EFFORTS,
   suggestOutputLimit,
 } from "@chatbot-ai/shared/admin";
-import { Button, Field, Input, Select } from "@chatbot-ai/ui/components";
+import { Button, ErrorNotice, Field, Input, Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, reactive, ref } from "vue";
 import { fetchCatalog, messageOf } from "../lib/api";
 
@@ -148,7 +148,7 @@ const submit = async () => {
     </Field>
     <Field label="Name"><Input v-model="form.label" /></Field>
     <Field label="Description"><Input v-model="form.description" /></Field>
-    <div class="grid grid-cols-2 gap-4">
+    <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       <Field label="Context size"><Input v-model="form.contextTokens" inputmode="numeric" /></Field>
       <Field label="Output limit">
         <Input v-model="form.maxOutputTokens" inputmode="numeric" />
@@ -169,16 +169,26 @@ const submit = async () => {
     <Field v-if="model" label="Fallback" hint="Answers when this model fails to start.">
       <Select v-model="form.fallbackModelId" :options="fallbacks" />
     </Field>
-    <div class="flex flex-wrap gap-x-6 gap-y-2 text-ink">
+    <div class="flex flex-wrap gap-x-6 gap-y-2 text-default">
       <label class="flex items-center gap-2">
-        <input v-model="form.supportsTools" type="checkbox" class="size-4" /> Uses tools, such as web search
+        <input
+          v-model="form.supportsTools"
+          type="checkbox"
+          class="size-4 accent-primary-600 dark:accent-primary-400"
+        />
+        Uses tools, such as web search
       </label>
       <label class="flex items-center gap-2">
-        <input v-model="form.supportsImages" type="checkbox" class="size-4" /> Reads images
+        <input
+          v-model="form.supportsImages"
+          type="checkbox"
+          class="size-4 accent-primary-600 dark:accent-primary-400"
+        />
+        Reads images
       </label>
     </div>
-    <p v-if="error" role="alert" class="text-sm text-danger">{{ error }}</p>
-    <div class="flex justify-end gap-2">
+    <ErrorNotice v-if="error" :message="error" />
+    <div class="flex flex-wrap justify-end gap-2">
       <Button type="button" variant="ghost" @click="emit('close')">Cancel</Button>
       <Button type="submit" :disabled="isSaving">{{ isSaving ? "Saving..." : "Save" }}</Button>
     </div>

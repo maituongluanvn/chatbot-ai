@@ -5,8 +5,8 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:worker": "wrangler dev --local --env local --port 8788 --inspector-port 9230",
-    "typecheck": "vue-tsc",
+    "dev:worker": "wrangler dev --local --env local --ip ${DEV_HOST:-127.0.0.1} --port 8788 --inspector-port 9230",
+    "typecheck": "node prepare-ui.mjs && vue-tsc",
     "lint": "biome check .",
     "test": "vitest run",
     "build": "vite build && wrangler deploy --dry-run --env production",
@@ -16,6 +16,7 @@
     "@chatbot-ai/i18n": "workspace:*",
     "@chatbot-ai/shared": "workspace:*",
     "@chatbot-ai/ui": "workspace:*",
+    "@nuxt/ui": "catalog:",
     "hono": "catalog:",
     "vue": "catalog:",
     "vue-router": "catalog:"
@@ -23,7 +24,7 @@
   "devDependencies": {
     "@chatbot-ai/config": "workspace:*",
     "@cloudflare/workers-types": "catalog:",
-    "@tailwindcss/vite": "catalog:",
+    "@iconify-json/lucide": "catalog:",
     "@types/node": "catalog:",
     "@vitejs/plugin-vue": "catalog:",
     "tailwindcss": "catalog:",

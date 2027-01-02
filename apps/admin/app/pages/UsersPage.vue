@@ -7,6 +7,7 @@ import {
 } from "@chatbot-ai/shared/admin";
 import {
   Button,
+  Card,
   ConfirmDialog,
   Dialog,
   ErrorNotice,
@@ -14,6 +15,7 @@ import {
   Input,
   PageHeader,
 } from "@chatbot-ai/ui/components";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import { onMounted, ref } from "vue";
 import PasswordDialog from "../components/PasswordDialog.vue";
 import {
@@ -151,6 +153,17 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
   const of = (limit: number | null) => (limit === null ? "" : ` of ${number(limit)}`);
   return `${plural(messagesToday, "message")}${of(dailyMessages)}, ${number(tokensToday)}${of(dailyTokens)} tokens`;
 };
+const statusLabel = ({ isBanned, role }: AdminUser) =>
+  isBanned ? "Banned" : role === "admin" ? "Admin" : "User";
+const statusColor = (user: AdminUser): "error" | "primary" | "neutral" =>
+  user.isBanned ? "error" : user.role === "admin" ? "primary" : "neutral";
+// Nuxt UI's light subtle badges for error and primary are too light for 4.5:1.
+const statusClass = (user: AdminUser) =>
+  user.isBanned
+    ? "text-error-700 dark:text-error-400"
+    : user.role === "admin"
+      ? "text-primary-700 dark:text-primary-400"
+      : undefined;
 </script>
 
 <template>
@@ -160,8 +173,10 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
   >
     <Button v-if="may('users.edit')" size="sm" @click="openAdd">Create account</Button>
   </PageHeader>
-  <form role="search" class="mb-4 flex gap-3" @submit.prevent="load()">
-    <Input v-model="search" type="search" placeholder="Name or email" aria-label="Search users" />
+  <form role="search" class="mb-4 flex items-center gap-3" @submit.prevent="load()">
+    <div class="min-w-0 flex-1">
+      <Input v-model="search" type="search" placeholder="Name or email" aria-label="Search users" />
+    </div>
     <Button type="submit" variant="secondary">Search</Button>
   </form>
 
@@ -172,88 +187,88 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
     class="mb-4"
     @retry="load()"
   />
-  <p v-if="status === 'ready' && users.length === 0" class="text-ink-muted">No users found</p>
+  <p v-if="status === 'ready' && users.length === 0" class="text-toned">No users found</p>
 
   <ul class="space-y-4">
-    <li
-      v-for="user in users"
-      :key="user.id"
-      :aria-label="user.name"
-      class="rounded-card border border-hairline bg-raised p-4"
-    >
-      <div class="flex flex-wrap items-baseline justify-between gap-x-4">
-        <h2 class="font-medium text-ink wrap-anywhere">{{ user.name }}</h2>
-        <span class="text-sm" :class="user.isBanned ? 'text-danger' : 'text-ink'">
-          {{ user.isBanned ? "Banned" : user.role === "admin" ? "Admin" : "User" }}
-        </span>
-      </div>
-      <p class="text-sm text-ink-muted wrap-anywhere">
-        {{ user.username ? "Signs in with a username and password" : user.email }}
-      </p>
-      <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
-        <div>
-          <dt class="text-ink-muted">Today</dt>
-          <dd class="text-ink">{{ usage(user) }}</dd>
+    <li v-for="user in users" :key="user.id" :aria-label="user.name">
+      <Card>
+        <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+          <h2 class="font-medium text-highlighted wrap-anywhere">{{ user.name }}</h2>
+          <UBadge
+            :color="statusColor(user)"
+            variant="subtle"
+            :label="statusLabel(user)"
+            :class="statusClass(user)"
+          />
         </div>
-        <div>
-          <dt class="text-ink-muted">Joined</dt>
-          <dd class="text-ink">
-            {{ new Date(user.createdAt).toLocaleDateString() }},
-            {{ plural(user.sessions, "active session") }}
-          </dd>
+        <p class="text-sm text-toned wrap-anywhere">
+          {{ user.username ? "Signs in with a username and password" : user.email }}
+        </p>
+        <dl class="mt-3 grid gap-x-6 gap-y-2 text-sm sm:grid-cols-2">
+          <div>
+            <dt class="text-toned">Today</dt>
+            <dd class="text-default">{{ usage(user) }}</dd>
+          </div>
+          <div>
+            <dt class="text-toned">Joined</dt>
+            <dd class="text-default">
+              {{ new Date(user.createdAt).toLocaleDateString() }},
+              {{ plural(user.sessions, "active session") }}
+            </dd>
+          </div>
+        </dl>
+        <div class="-ml-3 mt-3 flex flex-wrap gap-1">
+          <Button
+            v-if="may('users.edit')"
+            variant="ghost"
+            size="sm"
+            :disabled="busyId !== null"
+            @click="openLimits(user)"
+          >
+            Limits
+          </Button>
+          <Button
+            v-if="may('users.edit') && user.username"
+            variant="ghost"
+            size="sm"
+            :disabled="busyId !== null"
+            @click="resetting = user"
+          >
+            New password
+          </Button>
+          <Button
+            v-if="maySuspend(user)"
+            variant="ghost"
+            size="sm"
+            :disabled="busyId !== null || user.sessions === 0"
+            @click="signingOut = user"
+          >
+            Sign out everywhere
+          </Button>
+          <Button
+            v-if="may('users.edit')"
+            variant="ghost"
+            size="sm"
+            :disabled="busyId !== null"
+            @click="update(user.id, { role: user.role === 'admin' ? 'user' : 'admin' })"
+          >
+            {{ user.role === "admin" ? "Remove admin role" : "Make admin" }}
+          </Button>
+          <Button
+            v-if="maySuspend(user)"
+            variant="ghost"
+            size="sm"
+            :disabled="busyId !== null"
+            @click="user.isBanned ? update(user.id, { isBanned: false }) : (banning = user)"
+          >
+            {{ user.isBanned ? "Unban" : "Ban" }}
+          </Button>
         </div>
-      </dl>
-      <div class="-ml-3 mt-3 flex flex-wrap gap-1">
-        <Button
-          v-if="may('users.edit')"
-          variant="ghost"
-          size="sm"
-          :disabled="busyId !== null"
-          @click="openLimits(user)"
-        >
-          Limits
-        </Button>
-        <Button
-          v-if="may('users.edit') && user.username"
-          variant="ghost"
-          size="sm"
-          :disabled="busyId !== null"
-          @click="resetting = user"
-        >
-          New password
-        </Button>
-        <Button
-          v-if="maySuspend(user)"
-          variant="ghost"
-          size="sm"
-          :disabled="busyId !== null || user.sessions === 0"
-          @click="signingOut = user"
-        >
-          Sign out everywhere
-        </Button>
-        <Button
-          v-if="may('users.edit')"
-          variant="ghost"
-          size="sm"
-          :disabled="busyId !== null"
-          @click="update(user.id, { role: user.role === 'admin' ? 'user' : 'admin' })"
-        >
-          {{ user.role === "admin" ? "Remove admin role" : "Make admin" }}
-        </Button>
-        <Button
-          v-if="maySuspend(user)"
-          variant="ghost"
-          size="sm"
-          :disabled="busyId !== null"
-          @click="user.isBanned ? update(user.id, { isBanned: false }) : (banning = user)"
-        >
-          {{ user.isBanned ? "Unban" : "Ban" }}
-        </Button>
-      </div>
+      </Card>
     </li>
   </ul>
 
-  <p v-if="status === 'loading'" role="status" class="mt-4 text-ink-muted">Loading...</p>
+  <p v-if="status === 'loading'" role="status" class="mt-4 text-toned">Loading...</p>
   <Button
     v-if="status === 'ready' && nextAfter !== null"
     variant="secondary"
@@ -306,7 +321,7 @@ const usage = ({ messagesToday, dailyMessages, tokensToday, dailyTokens }: Admin
 
   <Dialog title="Create account" :open="isAdding" @close="isAdding = false">
     <form class="space-y-4" @submit.prevent="add">
-      <p class="text-ink-muted">
+      <p class="text-toned">
         For someone without a Google or GitHub sign-in. It opens the chat site only.
       </p>
       <Field label="Username" hint="3 to 30 letters without accents, digits, dots or underscores.">

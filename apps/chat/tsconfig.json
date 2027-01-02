@@ -1,7 +1,11 @@
 {
   "extends": "@chatbot-ai/config/tsconfig",
   "compilerOptions": {
-    "types": ["vite/client", "node"]
+    "types": ["vite/client", "node"],
+    "paths": {
+      "#build/ui": ["./node_modules/.nuxt-ui/ui"],
+      "#build/ui/*": ["./node_modules/.nuxt-ui/ui/*"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

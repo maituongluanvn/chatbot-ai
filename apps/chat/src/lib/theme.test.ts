@@ -1,11 +1,35 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { detectTheme, setTheme, THEME_STORAGE_KEY } from "./theme";
+import { detectTheme, setTheme, startTheme, THEME_STORAGE_KEY } from "./theme";
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
   localStorage.clear();
   delete document.documentElement.dataset.theme;
+  document.documentElement.classList.remove("dark");
 });
+
+/** Lets the test decide what the device prefers and fire changes to it. */
+function stubDevice(dark: boolean) {
+  const listeners: Array<() => void> = [];
+  const media = {
+    matches: dark,
+    media: "(prefers-color-scheme: dark)",
+    onchange: null,
+    addEventListener: (_type: string, listener: () => void) => listeners.push(listener),
+    removeEventListener: vi.fn(),
+    addListener: vi.fn(),
+    removeListener: vi.fn(),
+    dispatchEvent: vi.fn(),
+  };
+  const matchMedia = vi.fn((_query: string) => media);
+  vi.stubGlobal("matchMedia", matchMedia);
+  const change = (next: boolean) => {
+    media.matches = next;
+    for (const listener of listeners) listener();
+  };
+  return { matchMedia, change };
+}
 
 describe("detectTheme", () => {
   it("follows the device when nothing is saved", () => {
@@ -42,6 +66,37 @@ describe("setTheme", () => {
     setTheme("system");
     expect(document.documentElement.dataset.theme).toBeUndefined();
     expect(localStorage.getItem(THEME_STORAGE_KEY)).toBe("system");
+  });
+
+  it("toggles the dark class with the choice", () => {
+    setTheme("dark");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+    setTheme("light");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("follows the device while the choice is system", () => {
+    const { matchMedia, change } = stubDevice(true);
+    setTheme("system");
+    expect(matchMedia).toHaveBeenCalledWith("(prefers-color-scheme: dark)");
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    change(false);
+    setTheme("system");
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+  });
+
+  it("follows the device when it changes while the choice is system", () => {
+    const { change } = stubDevice(false);
+    localStorage.setItem(THEME_STORAGE_KEY, "system");
+    startTheme();
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
+
+    change(true);
+    expect(document.documentElement.classList.contains("dark")).toBe(true);
+
+    change(false);
+    expect(document.documentElement.classList.contains("dark")).toBe(false);
   });
 
   it("still applies the choice when storage throws", () => {

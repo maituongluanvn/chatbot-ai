@@ -18,6 +18,17 @@ export function detectTheme(): Theme {
   return "system";
 }
 
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+
+/** Whether the device asks for dark. Old browsers and jsdom have no matchMedia. */
+function deviceIsDark(): boolean {
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia(DARK_QUERY).matches
+  );
+}
+
 const theme = ref<Theme>("system");
 
 /** Keeps the browser's bar in the color of the page. */
@@ -32,6 +43,9 @@ function show(next: Theme) {
   // No attribute means the device's choice, through the media query in styles.css.
   if (next === "system") delete document.documentElement.dataset.theme;
   else document.documentElement.dataset.theme = next;
+  // Nuxt UI's theme and utilities follow the dark class.
+  const dark = next === "dark" || (next === "system" && deviceIsDark());
+  document.documentElement.classList.toggle("dark", dark);
   showColor();
 }
 
@@ -53,8 +67,11 @@ export function startTheme() {
   const initial = detectTheme();
   theme.value = initial;
   show(initial);
-  // The bar color follows the device while no theme is chosen.
-  window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", showColor);
+  // While System is chosen, follow the device; the bar color follows either way.
+  window.matchMedia(DARK_QUERY).addEventListener("change", () => {
+    if (theme.value === "system") show("system");
+    else showColor();
+  });
   // In case the styles were not ready when the app started.
   window.addEventListener("load", showColor, { once: true });
   window.addEventListener("storage", ({ key, newValue }) => {

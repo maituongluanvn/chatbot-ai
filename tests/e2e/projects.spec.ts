@@ -1,3 +1,4 @@
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
 const answer = (page: Page) => page.locator('[data-role="assistant"] [data-text]').last();
@@ -39,7 +40,7 @@ test("create a project, set instructions, chat in it, use its memory, move a cha
   await expect(page).toHaveURL(/\/c\/[0-9a-f-]{36}$/);
   await send(page, "First");
   // The server saved a fact from the answer, and the chat offers to undo it.
-  await expect(page.getByText("Memory updated")).toBeVisible();
+  await expect(page.getByText("Memory updated", { exact: true })).toBeVisible();
 
   // A chat from outside moves in.
   const firstChat = page.url();
@@ -52,7 +53,7 @@ test("create a project, set instructions, chat in it, use its memory, move a cha
     .first()
     .click();
   const move = page.getByRole("dialog", { name: "Move to a project" });
-  await move.getByLabel("Project").selectOption({ label: "Thesis" });
+  await choose(move, "Project", "Thesis");
   await move.getByRole("button", { name: "Move" }).click();
   await expect(move).toBeHidden();
 

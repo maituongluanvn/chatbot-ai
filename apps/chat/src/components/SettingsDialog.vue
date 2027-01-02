@@ -22,7 +22,7 @@ const pickTheme = (value: string) => {
 </script>
 
 <template>
-  <Dialog :title="t('settings.title')" :open="open" close-on-backdrop @close="emit('close')">
+  <Dialog :title="t('settings.title')" :open="open" @close="emit('close')">
     <div class="space-y-4">
       <Field :label="t('settings.theme')">
         <Select :model-value="theme" :options="themeOptions" @update:model-value="pickTheme" />

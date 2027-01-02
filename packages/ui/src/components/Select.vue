@@ -1,36 +1,40 @@
 <script setup lang="ts">
+import USelect from "@nuxt/ui/components/Select.vue";
+import { computed } from "vue";
+
 export interface SelectOption {
   value: string;
   label: string;
   disabled?: boolean;
 }
 
-defineProps<{ modelValue: string; options: SelectOption[]; disabled?: boolean }>();
+const props = defineProps<{ modelValue: string; options: SelectOption[]; disabled?: boolean }>();
 const emit = defineEmits<{ "update:modelValue": [value: string] }>();
 
-const change = (event: Event) => {
-  emit("update:modelValue", (event.target as HTMLSelectElement).value);
+// Reka UI does not allow an empty string as an option value, so an empty choice uses this instead.
+const EMPTY = "\u0000empty";
+const hasEmpty = computed(() => props.options.some(({ value }) => value === ""));
+const items = computed(() =>
+  props.options.map((option) => (option.value === "" ? { ...option, value: EMPTY } : option)),
+);
+const value = computed(() =>
+  props.modelValue === "" && hasEmpty.value ? EMPTY : props.modelValue,
+);
+
+const onUpdate = (next: unknown) => {
+  if (typeof next !== "string") return;
+  emit("update:modelValue", next === EMPTY ? "" : next);
 };
 </script>
 
 <template>
-  <select
-    :value="modelValue"
+  <USelect
+    class="w-full"
+    :model-value="value"
+    :items="items"
+    value-key="value"
+    label-key="label"
     :disabled="disabled"
-    :class="[
-      'w-full truncate rounded-control border border-control bg-raised px-3 py-2 text-base text-ink',
-      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-      disabled && 'opacity-50 cursor-not-allowed',
-    ]"
-    @change="change"
-  >
-    <option
-      v-for="option in options"
-      :key="option.value"
-      :value="option.value"
-      :disabled="option.disabled"
-    >
-      {{ option.label }}
-    </option>
-  </select>
+    @update:model-value="onUpdate"
+  />
 </template>

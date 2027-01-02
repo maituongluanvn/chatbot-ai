@@ -8,13 +8,18 @@ description: How to build and check screens in this project with Vue, Tailwind a
 1. Read `DESIGN.md`.
 2. Look in `packages/ui` first. Extend a shared component instead of copying it. Put a
    component there once both apps need it.
-3. Use the token names in `packages/ui/src/styles.css`: `bg-canvas` for the page,
-   `bg-surface` for glass areas, `bg-raised` for cards and fields, then `text-ink`, `border-hairline` and so on. No hex
-   values, no Tailwind palette colors such as `bg-blue-50`, and no `dark:` classes.
-4. Build every state: empty, loading, error, disabled, long text and no connection.
-5. Keep server calls in composables or an API module, not in components. Validate
+3. Use Nuxt UI's semantic utilities (`bg-default`, `bg-elevated`, `bg-muted`, `bg-accented`,
+   `text-default`, `text-highlighted`, `text-toned`, `text-muted`, `border-default`, `text-primary`)
+   and the tokens in `packages/ui/src/styles.css`. No hex values and no raw Tailwind palette colors
+   (`bg-blue-50`); Nuxt UI alias shades (`text-primary-700`, `dark:text-primary-400`) are allowed for
+   contrast per `DESIGN.md`. The old `bg-canvas`/`bg-surface`/`text-ink`/`sky`/`glass` tokens are gone.
+4. Import Nuxt UI explicitly: components from `@nuxt/ui/components/<Name>.vue`, composables from
+   `@nuxt/ui/composables` (auto-import is off). `UApp` wraps each root (chat passes its locale).
+   Shared options come from `@chatbot-ai/ui/vite` (`nuxtUiOptions`, `nuxtUiCspPlugin`) in Vite/Vitest.
+5. Build every state: empty, loading, error, disabled, long text and no connection.
+6. Keep server calls in composables or an API module, not in components. Validate
    responses with the Zod schemas in `packages/shared`.
-6. Treat model output as untrusted. Never pass it to `v-html` without the project's
+7. Treat model output as untrusted. Never pass it to `v-html` without the project's
    sanitizing renderer.
 
 ## Check before you finish
@@ -34,17 +39,29 @@ looks right.
 - A second compose stack on other ports: pass `CHAT_PORT`/`ADMIN_PORT` to `docker compose up` for Playwright from the
   host (else every POST is 403 from the Origin check), and leave them out for `scripts/update-screenshots.sh`, which
   calls the apps on 5173/5174 inside the container.
-- One dark pill per view, cobalt only on send, no shadows, no gradient but `sky`
+- Main action is a solid primary button (`PRIMARY_BUTTON_CLASS` for primary buttons/send links); check
+  hover and focus contrast in both themes (`tests/e2e/contrast.ts`).
 
 ## Lessons
 
-- A dialog that tells its parent `close` only on the native `close` event can lose an
-  immediate reopen (Escape, then Enter): the event arrives after the second click. The
-  shared Dialog handles `@cancel.prevent` and emits close at once.
-- Dark text on dark bubbles: `dark:` classes followed the device setting while the color
-  tokens did not. The tokens now switch with `data-theme` on `<html>` (set by the head
-  script before first paint for the chat app) and with `prefers-color-scheme` when no
-  theme is chosen, so use only tokens.
+- Dialogs use Nuxt UI `UModal` (wrapped in `packages/ui`); Escape closes and focus returns to the
+  trigger. `Dialog` restores focus as soon as close starts, so Escape-then-Enter reopening works.
+- Dark mode follows `.dark` on `<html>`: chat's `theme.ts`/`theme.js` set it (and `data-theme`) before
+  first paint; admin uses VueUse `useDark()` via Nuxt UI's color-mode plugin plus `/theme.js`. Use
+  Nuxt UI tokens/`dark:` variants, not `prefers-color-scheme`.
+- Tailwind sort order beats plain overrides of Nuxt UI utilities (`text-highlighted` lost to
+  `text-primary` in subtle alerts; `hover:bg-primary-800` lost to `hover:bg-primary/75`). Use `!`
+  (as `text-highlighted!` and `PRIMARY_BUTTON_CLASS` do) or theme config, and measure with
+  `tests/e2e/contrast.ts`.
+- CSP is `style-src 'self'`: never re-enable Nuxt UI's runtime colors plugin or plain `useDark()`.
+  `nuxtUiCspPlugin()` swaps the colors for the static palette in `styles.css` and passes
+  `disableTransition: false` to `useDark()`; it throws when `@nuxt/ui` changes, so check on upgrades.
+  Built-app CSP tests live in `launch.spec.ts` (the admin smoke uses port 8788); `experience.spec.ts`
+  runs against dev, which sends no CSP header.
+- Typecheck runs before any Vite run on a clean checkout: each app's `prepare-ui.mjs` resolves the Vite
+  config to generate `node_modules/.nuxt-ui` before `vue-tsc`. Keep the `#build/ui/*` tsconfig paths.
+- Nuxt UI's own labels (modal/slideover close, select empty) follow `UApp :locale`; chat passes `en`/`vi`
+  from `@nuxt/ui/locale`.
 - A page path that starts with `/agents` or `/api` never reaches the app: the Vite proxy matches by prefix, and the
   Worker runs first for those paths. Name pages differently, as `/my-agents` is.
 - After a few screenshot failures, later ones fail with `reading 'split'` in `signed-in.ts`: each new worker takes the

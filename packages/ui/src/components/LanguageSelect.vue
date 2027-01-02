@@ -30,7 +30,7 @@ const pick = async (value: string) => {
       :options="options"
       @update:model-value="pick"
     />
-    <p v-if="hasFailed" role="alert" class="mt-2 text-sm text-danger">
+    <p v-if="hasFailed" role="alert" class="mt-2 text-sm text-error-700 dark:text-error-400">
       {{ t("ui.languageFailed") }}
     </p>
   </div>

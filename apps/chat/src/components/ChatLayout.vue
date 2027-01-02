@@ -32,8 +32,11 @@ onScopeDispose(() => listeners.abort());
 window.addEventListener(
   "keydown",
   async (event) => {
-    // An open dialog keeps the keyboard to itself.
-    if (event.isComposing || document.querySelector("dialog[open]")) return;
+    // An open dialog or select list keeps the keyboard to itself.
+    const overlay = document.querySelector(
+      '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"], [role="listbox"][data-state="open"]',
+    );
+    if (event.isComposing || overlay) return;
     const mod = event.metaKey || event.ctrlKey;
     const key = event.key.toLowerCase();
     if (mod && !event.shiftKey && !event.altKey && key === "k") {
@@ -70,11 +73,11 @@ const title = computed(() => {
 </script>
 
 <template>
-  <div class="flex h-dvh bg-canvas" @keydown.esc="isMenuOpen = false">
+  <div class="flex h-dvh bg-default text-default" @keydown.esc="isMenuOpen = false">
     <aside
       id="sidebar"
       :class="[
-        'w-full shrink-0 border-r border-hairline pt-14 md:block md:w-64 md:pt-0',
+        'w-full shrink-0 border-e border-default bg-muted pt-14 md:block md:w-64 md:pt-0',
         'max-md:absolute max-md:inset-0 max-md:z-10',
         !isMenuOpen && 'max-md:hidden',
       ]"
@@ -83,7 +86,7 @@ const title = computed(() => {
     </aside>
 
     <div class="flex min-w-0 flex-1 flex-col">
-      <header class="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4">
+      <header class="flex h-14 shrink-0 items-center gap-2 border-b border-default px-4">
         <Button
           variant="ghost"
           size="sm"
@@ -96,8 +99,8 @@ const title = computed(() => {
         </Button>
         <TopicIcon v-if="conversation" :topic="conversation.icon" />
         <div class="flex min-w-0 flex-col sm:flex-row sm:items-baseline sm:gap-2">
-          <h1 class="min-w-0 truncate text-lg leading-tight font-medium text-ink">{{ title }}</h1>
-          <p v-if="agent" class="min-w-0 truncate text-xs text-ink-muted sm:text-sm" :title="agent.name">
+          <h1 class="min-w-0 truncate text-lg leading-tight font-semibold text-highlighted">{{ title }}</h1>
+          <p v-if="agent" class="min-w-0 truncate text-xs text-toned sm:text-sm" :title="agent.name">
             <span class="sr-only">{{ t("agents.answering") }} </span>{{ agent.name }}
           </p>
         </div>

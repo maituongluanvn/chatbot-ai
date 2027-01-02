@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import UCard from "@nuxt/ui/components/Card.vue";
+
 export interface CardProps {
   class?: string;
 }
@@ -7,12 +9,7 @@ const props = defineProps<CardProps>();
 </script>
 
 <template>
-  <div
-    :class="[
-      'rounded-card border bg-raised border-hairline',
-      props.class,
-    ]"
-  >
+  <UCard :class="props.class">
     <slot />
-  </div>
+  </UCard>
 </template>

@@ -4,7 +4,8 @@ import { type FunctionalComponent, h, type VNodeChild } from "vue";
 import { safeUrl } from "../lib/markdown";
 import CodeBlock from "./CodeBlock.vue";
 
-const FOCUS = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
+const FOCUS =
+  "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400";
 
 const all = (nodes: Nodes[]): VNodeChild[] => nodes.map(render);
 
@@ -16,7 +17,7 @@ const link = (url: string | null, children: VNodeChild[]) =>
           href: url,
           target: "_blank",
           rel: "noopener noreferrer nofollow",
-          class: `text-link underline ${FOCUS}`,
+          class: `text-primary-700 underline underline-offset-2 dark:text-primary-400 ${FOCUS}`,
         },
         children,
       )
@@ -30,8 +31,8 @@ const table = ({ align, children: [head, ...rows] }: Table) => {
         {
           scope: tag === "th" ? "col" : undefined,
           class: [
-            "border-b border-hairline px-3 py-2",
-            tag === "th" && "font-medium",
+            "border-b border-default px-3 py-2",
+            tag === "th" && "font-medium text-highlighted",
             align?.[index] === "right"
               ? "text-right"
               : align?.[index] === "center"
@@ -72,25 +73,34 @@ function render(node: Nodes): VNodeChild {
       // The page has the h1. Levels 1 and 2 of an answer look the same.
       return h(
         `h${Math.min(node.depth + 1, 6)}`,
-        { class: node.depth < 3 ? "text-xl font-medium" : "font-medium" },
+        {
+          class:
+            node.depth < 3
+              ? "text-xl font-semibold text-highlighted"
+              : "font-semibold text-highlighted",
+        },
         all(node.children),
       );
     case "strong":
-      return h("strong", { class: "font-medium" }, all(node.children));
+      return h("strong", { class: "font-semibold" }, all(node.children));
     case "emphasis":
       return h("em", all(node.children));
     case "delete":
       return h("del", all(node.children));
     case "inlineCode":
-      return h("code", { class: "rounded-lg bg-surface px-1 text-[0.9em]" }, node.value);
+      return h(
+        "code",
+        { class: "rounded-md bg-elevated px-1.5 py-0.5 font-mono text-[0.9em]" },
+        node.value,
+      );
     case "break":
       return h("br");
     case "thematicBreak":
-      return h("hr", { class: "border-hairline" });
+      return h("hr", { class: "border-default" });
     case "blockquote":
       return h(
         "blockquote",
-        { class: "space-y-3 border-l-2 border-control pl-4 text-ink-muted" },
+        { class: "space-y-3 border-l-2 border-default pl-4 text-toned" },
         all(node.children),
       );
     case "list":
@@ -132,7 +142,7 @@ function render(node: Nodes): VNodeChild {
     case "footnoteReference":
       return h("sup", node.label ?? node.identifier);
     case "footnoteDefinition":
-      return h("div", { class: "text-sm text-ink-muted" }, [
+      return h("div", { class: "text-sm text-toned" }, [
         `${node.label ?? node.identifier}. `,
         ...all(node.children),
       ]);

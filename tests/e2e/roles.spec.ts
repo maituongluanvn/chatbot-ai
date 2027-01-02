@@ -1,4 +1,7 @@
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
+
+const roleLabel = (role: string) => role.charAt(0).toUpperCase() + role.slice(1);
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
 
@@ -20,7 +23,7 @@ const addPerson = async (page: Page, username: string, role: string, ownPassword
   await page.getByRole("button", { name: "Add person" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a person" });
   await dialog.getByLabel("Username").fill(username);
-  await dialog.getByLabel("Role").selectOption(role);
+  await choose(dialog, "Role", roleLabel(role));
   await dialog.getByLabel("Your password").fill(ownPassword);
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   const shown = page.getByRole("dialog", { name: `Password for ${username}` });
@@ -125,15 +128,22 @@ test("an admin adds people and changes their role, but cannot touch an owner", a
   await expect(owner.getByRole("button")).toHaveCount(0);
 
   await theirs.getByRole("button", { name: "Add person" }).click();
-  const roles = theirs.getByLabel("Role").locator("option");
-  await expect(roles).toHaveText(["Admin", "Support", "Viewer"]);
+  const addDialog = theirs.getByRole("dialog", { name: "Add a person" });
+  const role = addDialog.getByRole("combobox", { name: "Role" });
+  await role.click();
+  await expect(theirs.getByRole("option")).toHaveText(["Admin", "Support", "Viewer"]);
+  // Escape closes the open list first, then the dialog.
   await theirs.keyboard.press("Escape");
+  await expect(theirs.getByRole("option")).toHaveCount(0);
+  await expect(addDialog).toBeVisible();
+  await theirs.keyboard.press("Escape");
+  await expect(addDialog).toBeHidden();
 
   await addPerson(theirs, `sam-${id}`, "viewer", password);
   const sam = theirs.getByRole("listitem", { name: `sam-${id}` });
   await sam.getByRole("button", { name: "Change role" }).click();
   const dialog = theirs.getByRole("dialog", { name: `Change the role of sam-${id}` });
-  await dialog.getByLabel("Role").selectOption("support");
+  await choose(dialog, "Role", "Support");
   await dialog.getByLabel("Your password").fill("wrong");
   await dialog.getByRole("button", { name: "Save" }).click();
   await expect(dialog.getByRole("alert")).toHaveText("The admin password is wrong.");

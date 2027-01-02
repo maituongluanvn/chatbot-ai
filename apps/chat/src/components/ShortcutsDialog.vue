@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useI18n } from "@chatbot-ai/i18n";
 import { Dialog } from "@chatbot-ai/ui/components";
+import UKbd from "@nuxt/ui/components/Kbd.vue";
 
 const { t } = useI18n();
 
@@ -18,11 +19,11 @@ const shortcuts = [
 </script>
 
 <template>
-  <Dialog :title="t('sidebar.shortcuts')" :open="open" close-on-backdrop @close="emit('close')">
+  <Dialog :title="t('sidebar.shortcuts')" :open="open" @close="emit('close')">
     <dl class="space-y-2 text-sm">
-      <div v-for="{ keys, action } in shortcuts" :key="keys" class="flex justify-between gap-4">
-        <dt class="text-ink">{{ t(action) }}</dt>
-        <dd class="text-ink-muted">{{ keys }}</dd>
+      <div v-for="{ keys, action } in shortcuts" :key="keys" class="flex items-center justify-between gap-4">
+        <dt class="text-default">{{ t(action) }}</dt>
+        <dd><UKbd>{{ keys }}</UKbd></dd>
       </div>
     </dl>
   </Dialog>

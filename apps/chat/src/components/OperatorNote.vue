@@ -7,10 +7,10 @@ const { t } = useI18n();
 
 <template>
   <section>
-    <h2 class="mb-2 font-medium">{{ t("page.contact") }}</h2>
+    <h2 class="mb-2 font-semibold text-highlighted">{{ t("page.contact") }}</h2>
     <p v-if="OPERATOR.name && OPERATOR.contact">
       {{ t("page.operator", { name: OPERATOR.name, contact: OPERATOR.contact }) }}
     </p>
-    <p v-else class="text-ink-muted">{{ t("page.noOperator") }}</p>
+    <p v-else class="text-toned">{{ t("page.noOperator") }}</p>
   </section>
 </template>

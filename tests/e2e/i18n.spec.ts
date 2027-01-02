@@ -1,5 +1,6 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test } from "@playwright/test";
+import { choose } from "./select";
 
 test.use({ locale: "vi-VN" });
 
@@ -9,7 +10,7 @@ test("a Vietnamese browser starts in Vietnamese, and the choice is kept", async 
   await expect(page.locator("html")).toHaveAttribute("lang", "vi");
   await expect(page).toHaveTitle("Trò chuyện");
 
-  await page.getByRole("combobox", { name: "Ngôn ngữ" }).selectOption("en");
+  await choose(page, "Ngôn ngữ", "English");
   await expect(page.getByRole("heading", { name: "Sign in to chat" })).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
   await expect(page).toHaveTitle("Chat");

@@ -125,8 +125,8 @@ const submit = async () => {
         <Textarea v-model="instructions" rows="8" :maxlength="MAX_AGENT_INSTRUCTIONS_LENGTH" class="resize-y" />
       </Field>
       <fieldset>
-        <legend class="mb-1 text-sm font-medium text-ink">{{ t("agents.starters") }}</legend>
-        <p class="mb-2 text-sm text-ink-muted">{{ t("agents.startersHint") }}</p>
+        <legend class="mb-1 text-sm font-medium text-highlighted">{{ t("agents.starters") }}</legend>
+        <p class="mb-2 text-sm text-toned">{{ t("agents.startersHint") }}</p>
         <div class="space-y-2">
           <Input
             v-for="(_, index) in starters"
@@ -137,7 +137,7 @@ const submit = async () => {
           />
         </div>
       </fieldset>
-      <p v-if="failure" role="alert" class="text-sm text-danger wrap-anywhere">{{ say(failure) }}</p>
+      <p v-if="failure" role="alert" class="text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ say(failure) }}</p>
       <div class="flex justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" @click="emit('close')">{{ t("ui.cancel") }}</Button>
         <Button type="submit" size="sm" :disabled="!canSave">{{ t("agents.save") }}</Button>

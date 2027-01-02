@@ -9,6 +9,7 @@ import {
   Select,
   Tabs,
 } from "@chatbot-ai/ui/components";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import { onMounted, ref, watch } from "vue";
 import { useRoute, useRouter } from "vue-router";
 import { fetchAudit, fetchLogs, messageOf } from "../lib/api";
@@ -35,6 +36,17 @@ const LEVELS = [
 ];
 
 const LEVEL_LABELS: Record<LogLevel, string> = { info: "Info", warn: "Warning", error: "Error" };
+const LEVEL_TONES: Record<
+  LogLevel,
+  { color: "error" | "warning" | "neutral"; class: string | undefined }
+> = {
+  info: { color: "neutral", class: undefined },
+  // The default warning subtle badge is too light for 4.5:1 in the light theme.
+  warn: { color: "warning", class: "text-warning-800 dark:text-warning-400" },
+  error: { color: "error", class: "text-error-700 dark:text-error-400" },
+};
+const SUMMARY =
+  "w-fit cursor-pointer rounded-sm text-sm font-medium text-primary-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
 
 const ACTIONS: Record<string, string> = {
   "model.add": "Added model",
@@ -166,30 +178,29 @@ const summary = (entry: LogEntry): string => {
     aria-labelledby="logs-tab-changes"
     class="mt-4"
   >
-    <p v-if="status === 'ready' && entries.length === 0" class="text-ink-muted">No changes yet</p>
-    <ul class="divide-y divide-hairline">
-      <li v-for="entry in entries" :key="entry.id" class="py-3 text-sm">
-        <p class="text-ink wrap-anywhere">
-          <span class="font-medium">{{ ACTIONS[entry.action] ?? entry.action }}</span>
+    <p v-if="status === 'ready' && entries.length === 0" class="text-toned">No changes yet</p>
+    <ul
+      v-if="entries.length > 0"
+      class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+    >
+      <li v-for="entry in entries" :key="entry.id" class="p-4 text-sm">
+        <p class="text-default wrap-anywhere">
+          <span class="font-medium text-highlighted">{{ ACTIONS[entry.action] ?? entry.action }}</span>
           {{ entry.target }}
         </p>
-        <p class="text-ink-muted">{{ entry.actor }}, {{ new Date(entry.at).toLocaleString() }}</p>
+        <p class="text-toned">{{ entry.actor }}, {{ new Date(entry.at).toLocaleString() }}</p>
         <details class="mt-1">
-          <summary
-            class="w-fit cursor-pointer text-link focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            Details
-          </summary>
+          <summary :class="SUMMARY">Details</summary>
           <dl class="mt-2 grid gap-4 sm:grid-cols-2">
             <div v-for="part in (['before', 'after'] as const)" :key="part">
-              <dt class="text-ink-muted">{{ part === "before" ? "Before" : "After" }}</dt>
-              <dd class="whitespace-pre-wrap text-ink wrap-anywhere">{{ show(entry[part]) }}</dd>
+              <dt class="text-toned">{{ part === "before" ? "Before" : "After" }}</dt>
+              <dd class="whitespace-pre-wrap text-default wrap-anywhere">{{ show(entry[part]) }}</dd>
             </div>
           </dl>
         </details>
       </li>
     </ul>
-    <p v-if="status === 'loading'" role="status" class="mt-4 text-ink-muted">Loading...</p>
+    <p v-if="status === 'loading'" role="status" class="mt-4 text-toned">Loading...</p>
     <ErrorNotice
       v-if="status === 'error'"
       :message="error"
@@ -237,51 +248,44 @@ const summary = (entry: LogEntry): string => {
       </div>
     </form>
 
-    <p v-if="logStatus === 'ready' && logs.length === 0" class="text-ink-muted">
+    <p v-if="logStatus === 'ready' && logs.length === 0" class="text-toned">
       No server logs in this time range
     </p>
-    <ul class="divide-y divide-hairline">
-      <li v-for="entry in logs" :key="entry.id" class="py-3 text-sm">
-        <p class="text-ink wrap-anywhere">
-          <span class="font-medium">{{ entry.event }}</span>
-          <span
-            class="ml-2"
-            :class="
-              entry.level === 'error'
-                ? 'text-danger'
-                : entry.level === 'warn'
-                  ? 'text-ink'
-                  : 'text-ink-muted'
-            "
-          >
-            {{ LEVEL_LABELS[entry.level] }}
-          </span>
+    <ul
+      v-if="logs.length > 0"
+      class="divide-y divide-default overflow-hidden rounded-lg border border-default bg-default"
+    >
+      <li v-for="entry in logs" :key="entry.id" class="p-4 text-sm">
+        <p class="flex flex-wrap items-center gap-x-2 gap-y-1 text-default wrap-anywhere">
+          <span class="font-medium text-highlighted">{{ entry.event }}</span>
+          <UBadge
+            :color="LEVEL_TONES[entry.level].color"
+            variant="subtle"
+            :label="LEVEL_LABELS[entry.level]"
+            :class="LEVEL_TONES[entry.level].class"
+          />
         </p>
-        <p class="text-ink-muted wrap-anywhere">
+        <p class="text-toned wrap-anywhere">
           {{ new Date(entry.at).toLocaleString() }}
           <template v-if="entry.requestId"> · request {{ entry.requestId }}</template>
         </p>
-        <p v-if="summary(entry)" class="text-ink-muted wrap-anywhere">{{ summary(entry) }}</p>
+        <p v-if="summary(entry)" class="text-toned wrap-anywhere">{{ summary(entry) }}</p>
         <details class="mt-1">
-          <summary
-            class="w-fit cursor-pointer text-link focus-visible:outline-2 focus-visible:outline-focus"
-          >
-            Details
-          </summary>
+          <summary :class="SUMMARY">Details</summary>
           <dl class="mt-2 grid gap-4 sm:grid-cols-2">
             <div v-if="entry.requestId">
-              <dt class="text-ink-muted">Request ID</dt>
-              <dd class="text-ink wrap-anywhere">{{ entry.requestId }}</dd>
+              <dt class="text-toned">Request ID</dt>
+              <dd class="text-default wrap-anywhere">{{ entry.requestId }}</dd>
             </div>
             <div v-for="(value, key) in entry.fields" :key="key">
-              <dt class="text-ink-muted">{{ key }}</dt>
-              <dd class="whitespace-pre-wrap text-ink wrap-anywhere">{{ show(value) }}</dd>
+              <dt class="text-toned">{{ key }}</dt>
+              <dd class="whitespace-pre-wrap text-default wrap-anywhere">{{ show(value) }}</dd>
             </div>
           </dl>
         </details>
       </li>
     </ul>
-    <p v-if="logStatus === 'loading'" role="status" class="mt-4 text-ink-muted">Loading...</p>
+    <p v-if="logStatus === 'loading'" role="status" class="mt-4 text-toned">Loading...</p>
     <ErrorNotice
       v-if="logStatus === 'error'"
       :message="logError"

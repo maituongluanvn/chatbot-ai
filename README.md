@@ -18,6 +18,7 @@ This will start:
 - Chat app: http://localhost:5173
 - Admin app: http://localhost:5174
 - API: http://localhost:8787/api/health
+- Built admin Worker: http://localhost:8788 (used by the CSP e2e test)
 
 ### Local Development without Docker
 

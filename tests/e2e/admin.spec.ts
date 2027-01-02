@@ -1,3 +1,6 @@
+import AxeBuilder from "@axe-core/playwright";
+import { textContrast } from "./contrast";
+import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
@@ -80,7 +83,7 @@ test("server logs filter by level, event and request", async ({ page }) => {
 
   await openPage(page, "Logs");
   await page.getByRole("tab", { name: "Server logs" }).click();
-  await page.getByLabel("Level").selectOption("warn");
+  await choose(page, "Level", "Warning");
   await page.getByLabel("Event").fill("admin.login.refused");
   await page.getByRole("button", { name: "Filter", exact: true }).click();
   const row = page.getByRole("listitem").filter({ hasText: "admin.login.refused" });
@@ -117,7 +120,7 @@ test("a new default model answers the next message of an open chat", async ({ pa
     .poll(() => answeredBy(page))
     .toEqual(["mock:@cf/openai/gpt-oss-120b", "mock:@cf/google/gemma-4-26b-a4b-it"]);
   // The menu of the open chat names the new default, without a reload.
-  const chosen = page.getByLabel("Model").locator("option:checked");
+  const chosen = page.getByRole("combobox", { name: "Model" });
   await expect(chosen).toHaveText("Default (Gemma 4 26B)");
 
   await openPage(admin, "Logs");
@@ -131,10 +134,10 @@ test("a user picks a model for one chat, and it stays after a reload", async ({ 
   await page.goto("/");
   await page.getByRole("button", { name: "Start New Chat" }).click();
   const picker = page.getByRole("combobox", { name: "Model" });
-  await picker.selectOption({ label: "Gemma 4 26B" });
+  await choose(page, "Model", "Gemma 4 26B");
   await expect(picker).toBeEnabled();
   await page.reload();
-  await expect(picker).toHaveValue("gemma-4-26b-a4b-it");
+  await expect(picker).toHaveText("Gemma 4 26B");
 
   await ask(page, "hello");
   await expect.poll(() => answeredBy(page)).toEqual(["mock:@cf/google/gemma-4-26b-a4b-it"]);
@@ -169,7 +172,7 @@ test("the settings page saves the system prompt", async ({ page }) => {
   const text = `Be brief. ${Date.now()}`;
   await prompt.fill(text);
   await page.getByRole("form", { name: "Chat" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(prompt).toHaveValue(text);
 });
@@ -180,19 +183,24 @@ test("an image stops at a model that cannot read it, which offers one that can",
   await page.goto("/");
   await page.getByRole("button", { name: "Start New Chat" }).click();
   const picker = page.getByRole("combobox", { name: "Model" });
-  await picker.selectOption({ label: "GPT-OSS 120B" });
+  await choose(page, "Model", "GPT-OSS 120B");
   await page.getByLabel("Files", { exact: true }).setInputFiles({
     name: "dot.png",
     mimeType: "image/png",
     buffer: PNG,
   });
-  await expect(page.getByText("GPT-OSS 120B cannot read images.")).toBeVisible();
+  const notice = page.getByRole("alert").filter({ hasText: "cannot read images." });
+  await expect(notice).toBeVisible();
+  expect(await textContrast(notice.locator('[data-slot="title"]'))).toBeGreaterThanOrEqual(4.5);
+  expect(await textContrast(notice.locator('[data-slot="icon"]'))).toBeGreaterThanOrEqual(3);
+  const axe = await new AxeBuilder({ page }).include('[role="alert"]').analyze();
+  expect(axe.violations.map(({ id, nodes }) => `${id}: ${nodes[0].html}`)).toEqual([]);
   await page.getByRole("textbox", { name: "Message" }).fill("What is it?");
   const send = page.getByRole("button", { name: "Send" });
   await expect(send).toBeDisabled();
 
   await page.getByRole("button", { name: "Use Gemma 4 26B" }).click();
-  await expect(picker).toHaveValue("gemma-4-26b-a4b-it");
+  await expect(picker).toHaveText("Gemma 4 26B");
   await send.click();
   await expect(page.getByText("Mock response to: What is it?")).toBeVisible();
 
@@ -259,7 +267,7 @@ test("the usage page shows the messages of today by day, model and user", async 
   await expect(chart).toHaveAttribute("aria-valuetext", /: [1-9][\d,]* messages?$/);
   await page.getByText("Show every day as a table").click();
   await expect(page.getByRole("row")).toHaveCount(31);
-  await page.getByRole("combobox", { name: "Time range" }).selectOption("7");
+  await choose(page, "Time range", "Last 7 days");
   await expect(page.getByRole("row")).toHaveCount(8);
 });
 
@@ -270,7 +278,7 @@ test("the settings page saves a limit", async ({ page }) => {
   const next = (await limit.inputValue()) === "101" ? "100" : "101";
   await limit.fill(next);
   await page.getByRole("form", { name: "Limits" }).getByRole("button", { name: "Save" }).click();
-  await expect(page.getByText("Saved.")).toBeVisible();
+  await expect(page.getByText("Saved.", { exact: true })).toBeVisible();
   await page.reload();
   await expect(limit).toHaveValue(next);
 });
@@ -453,12 +461,14 @@ test("a model from Cloudflare's list is added, tested with all others, and delet
   await page.getByRole("button", { name: "Add model" }).click();
   const list = page.getByRole("combobox", { name: "Model from Cloudflare" });
   await expect(list).toBeEnabled();
-  await list.selectOption("@cf/openai/gpt-oss-20b");
+  await choose(page, "Model from Cloudflare", "openai/gpt-oss-20b");
   await page.getByRole("button", { name: "Save" }).click();
   await expect(added.getByText("Not tested")).toBeVisible();
 
   await page.getByRole("button", { name: "Test all" }).click();
-  await expect(page.getByText("Every model was tested.")).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText("Every model was tested.", { exact: true })).toBeVisible({
+    timeout: 20_000,
+  });
   await expect(added.getByText(/^Passed in/)).toBeVisible();
 
   await page.getByRole("searchbox", { name: "Search models" }).fill("oss-20b");

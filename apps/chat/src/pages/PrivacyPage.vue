@@ -10,7 +10,7 @@ const { t } = useI18n();
 <template>
   <TextPage :title="t('privacy.title')">
     <section>
-      <h2 class="mb-2 font-medium">{{ t("privacy.stored") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("privacy.stored") }}</h2>
       <ul class="list-disc space-y-1 pl-6">
         <li>{{ t("privacy.fromProvider") }}</li>
         <li>{{ t("privacy.fromAdmin") }}</li>
@@ -21,19 +21,19 @@ const { t } = useI18n();
       </ul>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("privacy.receivers") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("privacy.receivers") }}</h2>
       <p>{{ t("privacy.receiversText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("privacy.readers") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("privacy.readers") }}</h2>
       <p>{{ t("privacy.readersText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("privacy.cookies") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("privacy.cookies") }}</h2>
       <p>{{ t("privacy.cookiesText") }}</p>
     </section>
     <section>
-      <h2 class="mb-2 font-medium">{{ t("privacy.data") }}</h2>
+      <h2 class="mb-2 font-semibold text-highlighted">{{ t("privacy.data") }}</h2>
       <p>{{ t("privacy.dataText") }}</p>
     </section>
     <OperatorNote />

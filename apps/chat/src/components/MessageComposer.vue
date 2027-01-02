@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { useI18n, useText } from "@chatbot-ai/i18n";
 import { type FileInfo, isImage, MAX_MESSAGE_LENGTH } from "@chatbot-ai/shared";
-import { Textarea } from "@chatbot-ai/ui/components";
+import { PRIMARY_BUTTON_CLASS, Textarea } from "@chatbot-ai/ui/components";
+import UButton from "@nuxt/ui/components/Button.vue";
 import { computed, onMounted, ref, useTemplateRef, watch } from "vue";
 import { isGuest } from "../lib/auth";
 import { useAttachments } from "../lib/use-attachments";
@@ -93,10 +94,6 @@ const onPick = () => {
   input.value = "";
   focus();
 };
-
-/** The only cobalt fill in the app. */
-const ROUND =
-  "inline-flex size-10 items-center justify-center rounded-full bg-accent text-white transition enabled:active:scale-95 motion-reduce:enabled:active:scale-100 disabled:cursor-not-allowed disabled:opacity-40 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus";
 </script>
 
 <template>
@@ -106,10 +103,10 @@ const ROUND =
       :needs-images="needsImageModel"
       @change="canReadImages = $event"
     />
-    <p v-if="notice" role="alert" class="mb-2 text-sm text-danger">{{ say(notice) }}</p>
+    <p v-if="notice" role="alert" class="mb-2 text-sm text-error-700 wrap-anywhere dark:text-error-400">{{ say(notice) }}</p>
     <AttachmentList :attachments="attachments" @remove="remove" @retry="retry" />
     <div
-      class="glass rounded-composer border border-control p-2 has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:-outline-offset-1 has-[textarea:focus-visible]:outline-focus"
+      class="rounded-lg bg-default p-2 ring ring-accented has-[textarea:focus-visible]:outline-2 has-[textarea:focus-visible]:outline-offset-2 has-[textarea:focus-visible]:outline-primary-600 dark:has-[textarea:focus-visible]:outline-primary-400"
     >
       <input
         ref="picker"
@@ -128,40 +125,51 @@ const ROUND =
         data-message-box
         rows="1"
         :maxlength="MAX_MESSAGE_LENGTH"
-        class="field-sizing-content max-h-48 min-h-12 resize-none placeholder:text-ink-muted"
+        class="field-sizing-content max-h-48 min-h-12 resize-none placeholder:text-muted!"
         @keydown.enter="onEnter"
         @paste="onPaste"
       />
       <div class="flex items-center justify-between">
         <span v-if="isGuest" />
-        <button
+        <UButton
           v-else
           type="button"
-          class="inline-flex h-9 items-center gap-1.5 rounded-full border border-control px-3 text-sm font-medium text-ink hover:bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus"
+          color="neutral"
+          variant="outline"
+          size="sm"
+          icon="i-lucide-paperclip"
+          class="rounded-full"
           @click="picker?.click()"
         >
-          <svg viewBox="0 0 20 20" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" aria-hidden="true">
-            <path d="M10 4v12M4 10h12" />
-          </svg>
           {{ t("composer.attach") }}
-        </button>
-        <button
+        </UButton>
+        <UButton
           v-if="isAnswering"
           type="button"
+          color="neutral"
+          variant="solid"
+          size="md"
+          icon="i-lucide-square"
+          square
+          class="size-10 rounded-full"
           :aria-label="t('composer.stop')"
           :title="t('composer.stop')"
-          :class="ROUND"
           @click="emit('stop')"
-        >
-          <svg viewBox="0 0 20 20" class="size-5" fill="currentColor" aria-hidden="true">
-            <rect x="5.5" y="5.5" width="9" height="9" rx="1.5" />
-          </svg>
-        </button>
-        <button v-else type="submit" :aria-label="t('composer.send')" :title="t('composer.send')" :disabled="!canSubmit" :class="ROUND">
-          <svg viewBox="0 0 20 20" class="size-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path d="M10 16V4M5 9l5-5 5 5" />
-          </svg>
-        </button>
+        />
+        <UButton
+          v-else
+          type="submit"
+          color="primary"
+          variant="solid"
+          size="md"
+          icon="i-lucide-arrow-up"
+          square
+          class="size-10 rounded-full"
+          :class="PRIMARY_BUTTON_CLASS"
+          :aria-label="t('composer.send')"
+          :title="t('composer.send')"
+          :disabled="!canSubmit"
+        />
       </div>
     </div>
   </form>

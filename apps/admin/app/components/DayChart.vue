@@ -24,10 +24,10 @@ const move = (step: number) => {
 <template>
   <figure>
     <figcaption class="flex items-baseline justify-between gap-4 text-sm">
-      <span class="font-medium text-ink">{{ title }}</span>
-      <span class="text-ink-muted">
+      <span class="font-medium text-highlighted">{{ title }}</span>
+      <span class="text-toned">
         {{ shown ? `${shortDay(shown.day)}:` : "Highest:" }}
-        <span :class="shown && 'font-medium text-ink'">{{ format(shown?.value ?? max) }}</span>
+        <span :class="shown && 'font-medium text-highlighted'">{{ format(shown?.value ?? max) }}</span>
       </span>
     </figcaption>
     <!-- One stop for the keyboard. The arrow keys move between the days. -->
@@ -41,7 +41,7 @@ const move = (step: number) => {
       :aria-valuetext="
         shown ? `${shortDay(shown.day)}: ${format(shown.value)}` : 'Use the arrow keys'
       "
-      class="relative mt-3 flex h-32 items-stretch border-b border-control focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-focus"
+      class="relative mt-3 flex h-32 items-stretch border-b border-default focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary-600 dark:focus-visible:outline-primary-400"
       @keydown.left.prevent="move(-1)"
       @keydown.right.prevent="move(1)"
       @focus="active ??= days.length - 1"
@@ -56,12 +56,16 @@ const move = (step: number) => {
       >
         <div
           class="mx-auto w-full max-w-6 rounded-t-sm"
-          :class="active === index ? 'bg-ink' : 'bg-ink-muted'"
+          :class="
+            active === index
+              ? 'bg-primary-800 dark:bg-primary-300'
+              : 'bg-primary-600 dark:bg-primary-500'
+          "
           :style="{ height: heightOf(value) }"
         />
       </div>
     </div>
-    <div class="mt-1 flex justify-between text-sm text-ink-muted">
+    <div class="mt-1 flex justify-between text-sm text-toned">
       <span>{{ shortDay(days[0].day) }}</span>
       <span>{{ shortDay(days[days.length - 1].day) }}</span>
     </div>

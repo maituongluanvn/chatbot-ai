@@ -9,6 +9,7 @@ import {
   PageHeader,
   Select,
 } from "@chatbot-ai/ui/components";
+import UBadge from "@nuxt/ui/components/Badge.vue";
 import { computed, onMounted, ref } from "vue";
 import { fetchConnection, fetchUsage } from "../lib/api";
 import { number, usd } from "../lib/format";
@@ -78,35 +79,46 @@ const steps = computed(() => {
   ].filter(({ isHidden }) => !isHidden);
   return all.every(({ isDone }) => isDone) ? [] : all;
 });
+
+const LINK =
+  "text-primary-700 underline hover:no-underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-primary-400 dark:focus-visible:outline-primary-400";
 </script>
 
 <template>
   <PageHeader title="Overview" />
   <LoadState :status="status" :error="error" @retry="load">
     <div class="space-y-4">
-      <Card v-if="steps.length > 0" class="p-5">
-        <h2 class="font-medium text-ink">Finish the setup</h2>
+      <Card v-if="steps.length > 0">
+        <h2 class="font-semibold text-highlighted">Finish the setup</h2>
         <ol class="mt-3 space-y-2 text-sm">
-          <li v-for="{ isDone, to, label } in steps" :key="label" class="flex gap-3">
-            <span class="w-12 shrink-0 text-ink-muted">{{ isDone ? "Done" : "To do" }}</span>
-            <span v-if="isDone" class="text-ink-muted">{{ label }}</span>
-            <RouterLink
-              v-else
-              :to="to"
-              class="text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-            >
+          <li v-for="{ isDone, to, label } in steps" :key="label" class="flex items-start gap-3">
+            <UBadge
+              :color="isDone ? 'success' : 'neutral'"
+              variant="subtle"
+              :label="isDone ? 'Done' : 'To do'"
+              :class="[
+                'w-14 shrink-0 justify-center',
+                isDone && 'text-success-700 dark:text-success-400',
+              ]"
+            />
+            <span v-if="isDone" class="pt-0.5 text-toned">{{ label }}</span>
+            <RouterLink v-else :to="to" :class="['pt-0.5', LINK]">
               {{ label }}
             </RouterLink>
           </li>
         </ol>
       </Card>
 
-      <Card class="p-5">
-        <h2 class="font-medium text-ink">Default model</h2>
-        <p class="mt-1 text-sm text-ink-muted">
+      <Card>
+        <h2 class="font-semibold text-highlighted">Default model</h2>
+        <p class="mt-1 text-sm text-toned">
           Answers every chat that has no model of its own, from the next message on.
         </p>
-        <form v-if="may('models.edit')" class="mt-3 flex flex-wrap items-end gap-3" @submit.prevent="switchDefault">
+        <form
+          v-if="may('models.edit')"
+          class="mt-3 flex flex-wrap items-end gap-3"
+          @submit.prevent="switchDefault"
+        >
           <Field label="Model" class="min-w-0 flex-1 basis-56">
             <Select v-model="chosenId" :options="options" :disabled="busy !== null" />
           </Field>
@@ -114,51 +126,48 @@ const steps = computed(() => {
             {{ busy ? "Working..." : "Set as default" }}
           </Button>
         </form>
-        <p v-if="current" class="mt-2 text-sm text-ink-muted wrap-anywhere">
+        <p v-if="current" class="mt-2 text-sm text-toned wrap-anywhere">
           {{ current.label }}: {{ testResult(current) }}
         </p>
         <ErrorNotice v-if="modelError" :message="modelError" class="mt-3" />
       </Card>
 
       <div class="grid gap-4 sm:grid-cols-2">
-        <Card v-if="connection" class="p-5">
-          <h2 class="font-medium text-ink">Connection</h2>
-          <p class="mt-2 text-sm" :class="connection.problem ? 'text-danger' : 'text-ink'">
+        <Card v-if="connection">
+          <h2 class="font-semibold text-highlighted">Connection</h2>
+          <p
+            class="mt-2 text-sm wrap-anywhere"
+            :class="connection.problem ? 'text-error-700 dark:text-error-400' : 'text-default'"
+          >
             {{ connection.problem ?? SOURCES[connection.source] }}
           </p>
-          <p v-if="connection.gatewayId" class="text-sm text-ink-muted wrap-anywhere">
+          <p v-if="connection.gatewayId" class="text-sm text-toned wrap-anywhere">
             Gateway {{ connection.gatewayId }}
           </p>
-          <RouterLink
-            to="/connection"
-            class="mt-3 inline-block text-sm text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-          >
+          <RouterLink to="/connection" :class="['mt-3 inline-block text-sm', LINK]">
             Open Connection
           </RouterLink>
         </Card>
 
-        <Card v-if="usage" class="p-5">
-          <h2 class="font-medium text-ink">Today</h2>
-          <p class="mt-2 text-sm text-ink">{{ number(today?.messages ?? 0) }} messages</p>
-          <p class="text-sm text-ink">
+        <Card v-if="usage">
+          <h2 class="font-semibold text-highlighted">Today</h2>
+          <p class="mt-2 text-sm text-default">{{ number(today?.messages ?? 0) }} messages</p>
+          <p class="text-sm text-default">
             {{ usd(usage.today.costUsd) }} of {{ usd(usage.today.limitUsd) }} allowed
           </p>
-          <RouterLink
-            to="/usage"
-            class="mt-3 inline-block text-sm text-link underline focus-visible:outline-2 focus-visible:outline-focus"
-          >
+          <RouterLink to="/usage" :class="['mt-3 inline-block text-sm', LINK]">
             Open Usage
           </RouterLink>
         </Card>
       </div>
 
-      <Card class="p-5">
-        <h2 class="font-medium text-ink">Models that failed</h2>
-        <p v-if="failed.length === 0" class="mt-2 text-sm text-ink-muted">None</p>
-        <ul v-else class="mt-2 divide-y divide-hairline text-sm">
+      <Card>
+        <h2 class="font-semibold text-highlighted">Models that failed</h2>
+        <p v-if="failed.length === 0" class="mt-2 text-sm text-toned">None</p>
+        <ul v-else class="mt-2 divide-y divide-default text-sm">
           <li v-for="model in failed" :key="model.id" class="py-2 wrap-anywhere">
-            <span class="text-ink">{{ model.label }}</span>
-            <span class="block text-danger">{{ testResult(model) }}</span>
+            <span class="text-default">{{ model.label }}</span>
+            <span class="block text-error-700 dark:text-error-400">{{ testResult(model) }}</span>
           </li>
         </ul>
       </Card>

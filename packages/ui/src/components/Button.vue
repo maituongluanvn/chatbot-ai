@@ -1,4 +1,8 @@
 <script setup lang="ts">
+import UButton from "@nuxt/ui/components/Button.vue";
+import { computed } from "vue";
+import { PRIMARY_BUTTON_CLASS } from "./buttonClasses";
+
 export interface ButtonProps {
   variant?: "primary" | "secondary" | "ghost";
   size?: "sm" | "md" | "lg";
@@ -9,24 +13,30 @@ const props = withDefaults(defineProps<ButtonProps>(), {
   variant: "primary",
   size: "md",
 });
+
+const look = computed(() => {
+  switch (props.variant) {
+    case "secondary":
+      return { color: "neutral", variant: "outline" } as const;
+    case "ghost":
+      return { color: "neutral", variant: "ghost" } as const;
+    default:
+      return { color: "primary", variant: "solid" } as const;
+  }
+});
+
+// Shared palette keeps white text at 4.5:1 in the light theme.
+const contrast = computed(() => (props.variant === "primary" ? PRIMARY_BUTTON_CLASS : undefined));
 </script>
 
 <template>
-  <button
-    :class="[
-      'inline-flex items-center justify-center font-medium transition',
-      'rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-      'enabled:active:scale-95 motion-reduce:enabled:active:scale-100',
-      props.variant === 'primary' && 'bg-action text-on-action enabled:hover:opacity-85 disabled:opacity-50',
-      props.variant === 'secondary' && 'border border-control bg-surface text-ink enabled:hover:bg-raised disabled:opacity-50',
-      props.variant === 'ghost' && 'text-ink hover:bg-surface disabled:opacity-50',
-      props.size === 'sm' && 'px-3 py-1.5 text-sm',
-      props.size === 'md' && 'px-5 py-2.5 text-[15px]',
-      props.size === 'lg' && 'px-6 py-3 text-lg',
-      props.disabled && 'cursor-not-allowed',
-    ]"
-    :disabled="props.disabled"
+  <UButton
+    :color="look.color"
+    :variant="look.variant"
+    :size="size"
+    :disabled="disabled"
+    :class="contrast"
   >
     <slot />
-  </button>
+  </UButton>
 </template>

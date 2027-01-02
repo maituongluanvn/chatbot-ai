@@ -1,28 +1,15 @@
 @import "tailwindcss";
-@import "@fontsource-variable/montserrat/wght.css";
+@import "@nuxt/ui";
 @import "@fontsource/be-vietnam-pro/400.css";
 @import "@fontsource/be-vietnam-pro/500.css";
+@import "@fontsource/be-vietnam-pro/600.css";
+@import "@fontsource/be-vietnam-pro/700.css";
 @source "./";
 
-/* Values come from DESIGN.md. light-dark() holds each pair in one place. The theme
-   script sets data-theme on <html>; without it, the device decides. */
+/* color-scheme drives native controls. The theme script sets data-theme and the dark class
+   on <html>; without them, the device decides. */
 :root {
   color-scheme: light;
-
-  --canvas: light-dark(#f9f8f8, #0a0a0a);
-  --surface: light-dark(#ebf2f9, #1a2230);
-  --raised: light-dark(#ffffff, #141414);
-  --sky: light-dark(#becfea, #254163);
-  --ink: light-dark(#1e232c, #ffffff);
-  --ink-muted: light-dark(#575757, #a0a4ab);
-  --headline: light-dark(#152443, #ffffff);
-  --hairline: light-dark(#dfe3ea, #2a2e36);
-  --control: light-dark(#737983, #7a7f88);
-  --action: light-dark(#17181c, #ffffff);
-  --on-action: light-dark(#ffffff, #0a0a0a);
-  --link: light-dark(#2b5fcf, #7da5f5);
-  --focus: light-dark(#2b5fcf, #7da5f5);
-  --danger: light-dark(#b3261e, #ff6961);
 
   /* Code is dark in both modes. */
   --code-surface: #1d1d1d;
@@ -32,6 +19,10 @@
   --code-string: #8be08b;
   --code-value: #ffb870;
   --code-comment: #a9afb7;
+}
+
+:root.dark {
+  color-scheme: dark;
 }
 
 :root[data-theme="light"] {
@@ -48,25 +39,12 @@
   }
 }
 
-@theme inline {
+@theme {
   --font-sans: "Be Vietnam Pro", system-ui, sans-serif;
-  --font-display: "Montserrat Variable", system-ui, sans-serif;
+  --font-display: "Be Vietnam Pro", system-ui, sans-serif;
+}
 
-  --color-canvas: var(--canvas);
-  --color-surface: var(--surface);
-  --color-raised: var(--raised);
-  --color-ink: var(--ink);
-  --color-ink-muted: var(--ink-muted);
-  --color-headline: var(--headline);
-  --color-hairline: var(--hairline);
-  --color-control: var(--control);
-  --color-action: var(--action);
-  --color-on-action: var(--on-action);
-  --color-accent: #4176e6;
-  --color-link: var(--link);
-  --color-focus: var(--focus);
-  --color-danger: var(--danger);
-
+@theme inline {
   --color-code-surface: var(--code-surface);
   --color-code-line: var(--code-line);
   --color-code-ink: var(--code-ink);
@@ -74,48 +52,155 @@
   --color-code-string: var(--code-string);
   --color-code-value: var(--code-value);
   --color-code-comment: var(--code-comment);
+}
 
-  --radius-lg: 10px;
-  --radius-control: 12px;
-  --radius-card: 16px;
-  --radius-bubble: 18px;
-  --radius-composer: 24px;
+/* Nuxt UI theme colors, static so no inline <style> is needed under the CSP.
+   Values follow the Tailwind v4 palette for Nuxt UI's defaults (primary green, neutral slate),
+   except neutral-900 is #0f172a (rgb(15, 23, 42)) while the raw oklch conversion is #0f172b
+   (rgb(15, 23, 43)), a 1/255 deviation. Keep this palette in sync with ui.colors in nuxt-ui.mjs. */
+@layer theme {
+  :root,
+  :host {
+    /* primary */
+    --ui-color-primary-50: #f0fdf4;
+    --ui-color-primary-100: #dcfce7;
+    --ui-color-primary-200: #b9f8cf;
+    --ui-color-primary-300: #7bf1a8;
+    --ui-color-primary-400: #05df72;
+    --ui-color-primary-500: #00c950;
+    --ui-color-primary-600: #00a63e;
+    --ui-color-primary-700: #008236;
+    --ui-color-primary-800: #016630;
+    --ui-color-primary-900: #0d542b;
+    --ui-color-primary-950: #032e15;
+    /* secondary */
+    --ui-color-secondary-50: #eff6ff;
+    --ui-color-secondary-100: #dbeafe;
+    --ui-color-secondary-200: #bedbff;
+    --ui-color-secondary-300: #8ec5ff;
+    --ui-color-secondary-400: #51a2ff;
+    --ui-color-secondary-500: #2b7fff;
+    --ui-color-secondary-600: #155dfc;
+    --ui-color-secondary-700: #1447e6;
+    --ui-color-secondary-800: #193cb8;
+    --ui-color-secondary-900: #1c398e;
+    --ui-color-secondary-950: #162456;
+    /* success */
+    --ui-color-success-50: #f0fdf4;
+    --ui-color-success-100: #dcfce7;
+    --ui-color-success-200: #b9f8cf;
+    --ui-color-success-300: #7bf1a8;
+    --ui-color-success-400: #05df72;
+    --ui-color-success-500: #00c950;
+    --ui-color-success-600: #00a63e;
+    --ui-color-success-700: #008236;
+    --ui-color-success-800: #016630;
+    --ui-color-success-900: #0d542b;
+    --ui-color-success-950: #032e15;
+    /* info */
+    --ui-color-info-50: #eff6ff;
+    --ui-color-info-100: #dbeafe;
+    --ui-color-info-200: #bedbff;
+    --ui-color-info-300: #8ec5ff;
+    --ui-color-info-400: #51a2ff;
+    --ui-color-info-500: #2b7fff;
+    --ui-color-info-600: #155dfc;
+    --ui-color-info-700: #1447e6;
+    --ui-color-info-800: #193cb8;
+    --ui-color-info-900: #1c398e;
+    --ui-color-info-950: #162456;
+    /* warning */
+    --ui-color-warning-50: #fefce8;
+    --ui-color-warning-100: #fef9c2;
+    --ui-color-warning-200: #fff085;
+    --ui-color-warning-300: #ffdf20;
+    --ui-color-warning-400: #fdc700;
+    --ui-color-warning-500: #f0b100;
+    --ui-color-warning-600: #d08700;
+    --ui-color-warning-700: #a65f00;
+    --ui-color-warning-800: #894b00;
+    --ui-color-warning-900: #733e0a;
+    --ui-color-warning-950: #432004;
+    /* error */
+    --ui-color-error-50: #fef2f2;
+    --ui-color-error-100: #ffe2e2;
+    --ui-color-error-200: #ffc9c9;
+    --ui-color-error-300: #ffa2a2;
+    --ui-color-error-400: #ff6467;
+    --ui-color-error-500: #fb2c36;
+    --ui-color-error-600: #e7000b;
+    --ui-color-error-700: #c10007;
+    --ui-color-error-800: #9f0712;
+    --ui-color-error-900: #82181a;
+    --ui-color-error-950: #460809;
+    /* neutral */
+    --ui-color-neutral-50: #f8fafc;
+    --ui-color-neutral-100: #f1f5f9;
+    --ui-color-neutral-200: #e2e8f0;
+    --ui-color-neutral-300: #cad5e2;
+    --ui-color-neutral-400: #90a1b9;
+    --ui-color-neutral-500: #62748e;
+    --ui-color-neutral-600: #45556c;
+    --ui-color-neutral-700: #314158;
+    --ui-color-neutral-800: #1d293d;
+    --ui-color-neutral-900: #0f172a;
+    --ui-color-neutral-950: #020618;
+  }
+  :root,
+  :host,
+  .light {
+    --ui-primary: var(--ui-color-primary-500);
+    --ui-secondary: var(--ui-color-secondary-500);
+    --ui-success: var(--ui-color-success-500);
+    --ui-info: var(--ui-color-info-500);
+    --ui-warning: var(--ui-color-warning-500);
+    --ui-error: var(--ui-color-error-500);
+  }
+  .dark {
+    --ui-primary: var(--ui-color-primary-400);
+    --ui-secondary: var(--ui-color-secondary-400);
+    --ui-success: var(--ui-color-success-400);
+    --ui-info: var(--ui-color-info-400);
+    --ui-warning: var(--ui-color-warning-400);
+    --ui-error: var(--ui-color-error-400);
+  }
+
+  /* Nuxt UI's defaults for control borders and placeholders are too light for the project's
+     accessibility rules: --ui-border-accented is neutral-300 (1.49:1 on white) and
+     --ui-text-dimmed is neutral-400 (2.63:1 on white), while the dark border is neutral-700
+     (1.72:1 on neutral-900). Keep the palette, but move those two tokens to shades that reach
+     3:1 for control borders and 4.5:1 for placeholder text in both themes. */
+  :root {
+    --ui-border-accented: var(--ui-color-neutral-500);
+    --ui-text-dimmed: var(--ui-color-neutral-500);
+  }
+
+  :root.dark {
+    --ui-border-accented: var(--ui-color-neutral-500);
+    --ui-text-dimmed: var(--ui-color-neutral-400);
+  }
 }
 
 @layer base {
   :root {
-    @apply bg-canvas text-ink;
+    @apply bg-default text-default;
   }
 }
 
-/* A pale sky that fades into the page. */
-@utility sky {
-  background-color: var(--canvas);
-  background-image:
-    radial-gradient(60% 45% at 25% 0%, var(--sky), transparent),
-    radial-gradient(55% 55% at 80% 5%, var(--sky), transparent);
-  background-repeat: no-repeat;
+/* Nuxt UI's focus outline is primary at 25% alpha and its 1px focus ring is primary-500 in
+   light (2.22:1 on white), below the project's 3:1 rule. Give every Nuxt UI control the same
+   focus colour as the hand-styled rings: primary-600 in light (3.22:1 on white) and primary-400
+   in dark. These rules are unlayered so they win over the generated utility classes regardless
+   of their order. */
+:root {
+  --ui-focus-color: var(--ui-color-primary-600);
 }
 
-@utility headline {
-  font-family: var(--font-display);
-  font-size: 28px;
-  font-weight: 400;
-  line-height: 1.35;
-  color: var(--headline);
-
-  @media (width >= 48rem) {
-    font-size: 40px;
-  }
+:root.dark {
+  --ui-focus-color: var(--ui-color-primary-400);
 }
 
-@utility glass {
-  background-color: var(--surface);
-
-  @supports (backdrop-filter: blur(12px)) {
-    @media not (prefers-reduced-transparency: reduce) {
-      background-color: color-mix(in srgb, var(--surface) 80%, transparent);
-      backdrop-filter: blur(12px);
-    }
-  }
+[data-slot="base"]:focus-visible {
+  outline-color: var(--ui-focus-color);
+  --tw-ring-color: var(--ui-focus-color);
 }

@@ -1,6 +1,6 @@
 {
   "$schema": "https://turbo.build/schema.json",
-  "globalPassThroughEnv": ["SCREENSHOTS", "API_PORT"],
+  "globalPassThroughEnv": ["SCREENSHOTS", "API_PORT", "ADMIN_WORKER_PORT"],
   "tasks": {
     "lint": {},
     "//#lint:root": {},
@@ -37,7 +37,8 @@
     "admin#dev:worker": {
       "cache": false,
       "persistent": true,
-      "dependsOn": ["admin#build"]
+      "dependsOn": ["admin#build"],
+      "env": ["DEV_HOST"]
     }
   }
 }

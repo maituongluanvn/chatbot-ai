@@ -1,24 +1,37 @@
 <script setup lang="ts">
+import UTextarea from "@nuxt/ui/components/Textarea.vue";
+import { computed, useAttrs } from "vue";
+
 defineProps<{
   modelValue: string;
   disabled?: boolean;
   /** Without a frame, for a box that has its own. */
   bare?: boolean;
 }>();
-defineEmits<{ "update:modelValue": [value: string] }>();
+const emit = defineEmits<{ "update:modelValue": [value: string] }>();
+
+defineOptions({ inheritAttrs: false });
+
+const attrs = useAttrs();
+// Callers style the textarea itself (for example its auto-grow and resize), not the root wrapper.
+const controlClass = computed(() => attrs.class as string | undefined);
+const restAttrs = computed(() =>
+  Object.fromEntries(Object.entries(attrs).filter(([key]) => key !== "class")),
+);
+
+const onUpdate = (value: string | number | null | undefined) => {
+  emit("update:modelValue", value == null ? "" : String(value));
+};
 </script>
 
 <template>
-  <textarea
-    :value="modelValue"
+  <UTextarea
+    v-bind="restAttrs"
+    class="w-full"
+    :ui="{ base: controlClass }"
+    :model-value="modelValue"
+    :variant="bare ? 'none' : 'outline'"
     :disabled="disabled"
-    :class="[
-      'block w-full px-3 py-2 text-base text-ink',
-      bare
-        ? 'bg-transparent outline-none'
-        : 'rounded-control border border-control bg-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus',
-      disabled && 'opacity-50 cursor-not-allowed',
-    ]"
-    @input="$emit('update:modelValue', ($event.target as HTMLTextAreaElement).value)"
+    @update:model-value="onUpdate"
   />
 </template>
