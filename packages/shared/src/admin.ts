@@ -386,11 +386,17 @@ export type UsageReport = z.infer<typeof UsageReportSchema>;
 
 export const USER_ROLES = ["user", "admin"] as const;
 
+/** Which chat users to list. A guest is an anonymous visitor (#57). */
+export const USER_KINDS = ["all", "accounts", "guests"] as const;
+
+export type UserKind = (typeof USER_KINDS)[number];
+
 export const UserQuerySchema = z.object({
   search: z.string().trim().max(100).default(""),
   /** The ID of the last user already shown. */
   after: z.string().max(100).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(25),
+  kind: z.enum(USER_KINDS).default("all"),
 });
 
 export const AdminUserSchema = z.object({
@@ -400,6 +406,8 @@ export const AdminUserSchema = z.object({
   /** Set for an account that an admin made. Its address is made up and not shown. */
   username: z.string().nullable(),
   role: z.enum(USER_ROLES),
+  /** An anonymous visitor (#57), who can never hold the admin role. */
+  isGuest: z.boolean(),
   isBanned: z.boolean(),
   createdAt: z.number(),
   sessions: z.number(),

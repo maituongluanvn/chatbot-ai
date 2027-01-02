@@ -26,7 +26,6 @@ const PAGES: { to: string; label: string; icon: string; permission: AdminPermiss
   },
   { to: "/usage", label: "Usage", icon: "i-lucide-chart-column", permission: "usage.view" },
   { to: "/users", label: "Users", icon: "i-lucide-users", permission: "users.view" },
-  { to: "/team", label: "Team", icon: "i-lucide-shield-user", permission: "team.manage" },
   { to: "/settings", label: "Settings", icon: "i-lucide-settings", permission: "settings.view" },
   { to: "/logs", label: "Logs", icon: "i-lucide-scroll-text", permission: "audit.view" },
 ];

@@ -13,12 +13,10 @@ import {
   Field,
   Input,
   LoadState,
-  PageHeader,
   Select,
 } from "@chatbot-ai/ui/components";
 import UBadge from "@nuxt/ui/components/Badge.vue";
 import { computed, onMounted, ref } from "vue";
-import PasswordDialog from "../components/PasswordDialog.vue";
 import {
   addMember,
   changeMemberRole,
@@ -31,6 +29,7 @@ import { useLoad } from "../lib/load";
 import { ROLES } from "../lib/roles";
 import { may, me } from "../lib/session";
 import { say } from "../lib/toast";
+import PasswordDialog from "./PasswordDialog.vue";
 
 const members = ref<TeamMember[]>([]);
 
@@ -131,9 +130,10 @@ async function submit() {
 </script>
 
 <template>
-  <PageHeader title="Team" description="People who can sign in to this admin site.">
+  <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="text-toned">People who can sign in to this admin site.</p>
     <Button size="sm" :disabled="status !== 'ready'" @click="ask('add')">Add person</Button>
-  </PageHeader>
+  </div>
 
   <LoadState :status="status" :error="loadError" @retry="load">
     <ul class="space-y-4">

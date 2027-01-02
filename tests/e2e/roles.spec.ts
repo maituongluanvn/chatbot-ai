@@ -18,7 +18,14 @@ const openPage = async (page: Page, name: string) => {
   await expect(page.getByRole("heading", { name, exact: true, level: 1 })).toBeVisible();
 };
 
-/** Adds someone on the Team page and returns the password that it shows once. */
+/** The team lives on the Users page now, behind its own tab (#89). */
+const openTeam = async (page: Page) => {
+  await openPage(page, "Users");
+  await page.getByRole("tab", { name: "Team" }).click();
+  await expect(page.getByRole("button", { name: "Add person" })).toBeVisible();
+};
+
+/** Adds someone on the Team tab and returns the password that it shows once. */
 const addPerson = async (page: Page, username: string, role: string, ownPassword: string) => {
   await page.getByRole("button", { name: "Add person" }).click();
   const dialog = page.getByRole("dialog", { name: "Add a person" });
@@ -45,8 +52,8 @@ const remove = async (page: Page, username: string, ownPassword: string) => {
 };
 
 const PAGES: Record<string, string[]> = {
-  owner: ["Overview", "Models", "Connection", "Usage", "Users", "Team", "Settings", "Logs"],
-  admin: ["Overview", "Models", "Usage", "Users", "Team", "Settings", "Logs"],
+  owner: ["Overview", "Models", "Connection", "Usage", "Users", "Settings", "Logs"],
+  admin: ["Overview", "Models", "Usage", "Users", "Settings", "Logs"],
   support: ["Overview", "Models", "Usage", "Users", "Settings"],
   viewer: ["Overview", "Models", "Usage", "Settings"],
 };
@@ -55,7 +62,7 @@ for (const [role, pages] of Object.entries(PAGES)) {
   test(`${role} sees only the pages of this role`, async ({ page, browser }) => {
     const username = `${role}-${crypto.randomUUID().slice(0, 8)}`;
     await signIn(page, "admin", "adminadmin");
-    await openPage(page, "Team");
+    await openTeam(page);
     const password = await addPerson(page, username, role, "adminadmin");
 
     const context = await browser.newContext();
@@ -87,10 +94,37 @@ for (const [role, pages] of Object.entries(PAGES)) {
   });
 }
 
+test("support opens an old /team link and sees the chat users, with no Team tab", async ({
+  page,
+  browser,
+}) => {
+  const username = `support-${crypto.randomUUID().slice(0, 8)}`;
+  await signIn(page, "admin", "adminadmin");
+  await openTeam(page);
+  const password = await addPerson(page, username, "support", "adminadmin");
+
+  const context = await browser.newContext();
+  const theirs = await context.newPage();
+  const teamCalls: string[] = [];
+  theirs.on("request", (request) => {
+    if (request.url().includes("/api/admin/team")) teamCalls.push(request.url());
+  });
+  await signIn(theirs, username, password);
+  await theirs.goto(`${adminUrl}/team`);
+  await expect(theirs.getByRole("heading", { name: "Users", exact: true, level: 1 })).toBeVisible();
+  await expect(theirs.getByRole("searchbox", { name: "Search users" })).toBeVisible();
+  await expect(theirs.getByRole("tab")).toHaveCount(0);
+  await expect(theirs.getByRole("button", { name: "Add person" })).toHaveCount(0);
+  expect(teamCalls).toEqual([]);
+
+  await context.close();
+  await remove(page, username, "adminadmin");
+});
+
 test("a viewer has no buttons that change something", async ({ page, browser }) => {
   const username = `viewer-${crypto.randomUUID().slice(0, 8)}`;
   await signIn(page, "admin", "adminadmin");
-  await openPage(page, "Team");
+  await openTeam(page);
   const password = await addPerson(page, username, "viewer", "adminadmin");
 
   const context = await browser.newContext();
@@ -116,13 +150,13 @@ test("an admin adds people and changes their role, but cannot touch an owner", a
 }) => {
   const id = crypto.randomUUID().slice(0, 8);
   await signIn(page, "admin", "adminadmin");
-  await openPage(page, "Team");
+  await openTeam(page);
   const password = await addPerson(page, `ada-${id}`, "admin", "adminadmin");
 
   const context = await browser.newContext();
   const theirs = await context.newPage();
   await signIn(theirs, `ada-${id}`, password);
-  await openPage(theirs, "Team");
+  await openTeam(theirs);
   const owner = theirs.getByRole("listitem", { name: "admin", exact: true });
   await expect(owner.getByText("Owner")).toBeVisible();
   await expect(owner.getByRole("button")).toHaveCount(0);

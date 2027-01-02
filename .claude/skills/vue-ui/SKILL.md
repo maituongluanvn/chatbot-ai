@@ -69,6 +69,9 @@ looks right.
 - A menu inside a list row (the Models page `RowMenu`) uses fixed positioning clamped to the viewport and flips above
   when near the bottom, so the last row's menu stays on screen on a phone; it closes on outside pointerdown, and
   Escape closes it and returns focus to the trigger.
+- The admin sidebar shows on every desktop admin screenshot, so adding or removing a nav entry changes them all;
+  on the phone only `admin-menu` changes. After `--update-snapshots=all`, run the comparison again before you
+  commit: a picture reverted as within-tolerance noise may have been a real change, and CI catches it, not you.
 - `screenshots.spec.ts` takes the phone `admin-menu` picture while on the last page of the admin screens loop
   (settings); add a new admin page before settings, or that picture changes.
 - `signInAsAdmin` in `tests/e2e/admin.spec.ts` only clicks "Sign in". Wait for the Overview heading before

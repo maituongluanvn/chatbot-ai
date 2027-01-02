@@ -11,7 +11,6 @@ import LogsPage from "./pages/LogsPage.vue";
 import ModelsPage from "./pages/ModelsPage.vue";
 import OverviewPage from "./pages/OverviewPage.vue";
 import SettingsPage from "./pages/SettingsPage.vue";
-import TeamPage from "./pages/TeamPage.vue";
 import UsagePage from "./pages/UsagePage.vue";
 import UsersPage from "./pages/UsersPage.vue";
 import "@chatbot-ai/ui/styles.css";
@@ -42,7 +41,7 @@ const router = createRouter({
         { path: "models", component: ModelsPage, meta: { permission: "models.view" } },
         { path: "usage", component: UsagePage, meta: { permission: "usage.view" } },
         { path: "users", component: UsersPage, meta: { permission: "users.view" } },
-        { path: "team", component: TeamPage, meta: { permission: "team.manage" } },
+        { path: "team", redirect: { path: "/users", query: { tab: "team" } } },
         { path: "settings", component: SettingsPage, meta: { permission: "settings.view" } },
         { path: "logs", component: LogsPage, meta: { permission: "audit.view" } },
         { path: "audit", redirect: "/logs" },

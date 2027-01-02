@@ -5,8 +5,8 @@ Other settled choices and their reasons: `docs/decisions.md`.
 
 ## Now
 
-- **Built:** M0-M9, #31 step 1 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (domain), #79 (gateway/models), #81 (web search), #43 step 1 (usage), #34 steps 1-2 (projects, memory), #70 (theme), #83, #85 (admin accounts), #72/#105 (usage bars), #90 (model rows), #88/#87 (Logs), #93, #101 (CI), #103 (Nuxt UI).
-- **Next:** #89 (Users; plan in `docs/superpowers/plans/2026-12-31-admin-pages.md`), then #38, #34 step 3 (needs #38), #43 step 2 (Auto), #71 (files).
+- **Built:** M0-M9, #31 step 1 (languages), #37 (agents), #57/#59/#61 (guest chat), #63 (domain), #79 (gateway/models), #81 (web search), #43 step 1 (usage), #34 steps 1-2 (projects, memory), #70 (theme), #83, #85 (admin accounts), #72/#105 (usage bars), #90 (model rows), #88/#87 (Logs), #89 (Users tabs), #93, #101 (CI), #103 (Nuxt UI).
+- **Next:** #38, then #34 step 3 (needs #38), #43 step 2 (Auto), #71 (files).
 - **Blocked:** #41 needs #38 and its own domain. #46 (premium #39/#40/#42/#44) waits behind #45.
 
 ## Open tasks
@@ -20,7 +20,7 @@ Not seen on the deployed site; passed locally, mostly on the mock.
 - An image and a PDF get an answer, and deleting the chat leaves nothing in R2; `toMarkdown` has no local sim.
 - An alert from a forced failure reaches a real webhook; 410 and 429 were only imitated.
 - Closing sign-ups from the admin site. No restore drill: no staging.
-- #70/#85/#87/#88/#90/#103/#105 are merged, not deployed (Nuxt UI: local and screenshots only). For #87 also real chat-turn and failed-login rows, and daily `logs.cleaned`.
+- #70/#85/#87/#88/#89/#90/#103/#105 are merged, not deployed (Nuxt UI: local and screenshots only). For #87 also real chat-turn and failed-login rows, and daily `logs.cleaned`.
 
 Other:
 - Only gpt-oss-120b answers chats (others need Workers Paid or credits): Auto (#43 step 2) has nothing to route between, no model has its own limit, so the chat bar (#105) showed day totals only. Usage counted mock answers.
