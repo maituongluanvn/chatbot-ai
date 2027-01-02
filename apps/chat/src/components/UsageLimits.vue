@@ -4,6 +4,7 @@ import type { UserUsage } from "@chatbot-ai/shared";
 import { ProgressBar } from "@chatbot-ai/ui/components";
 import { computed } from "vue";
 import { isGuest } from "../lib/auth";
+import { nextUtcMidnight } from "../lib/model-limit";
 
 const props = defineProps<{ usage: UserUsage }>();
 const { t } = useI18n();
@@ -24,12 +25,8 @@ const total = computed(() =>
       },
 );
 const atLimit = computed(() => total.value.used >= total.value.max);
-const nextMidnightUtc = computed(() => {
-  const now = new Date();
-  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
-});
 const dailyResetText = computed(() =>
-  t("usage.dailyReset", { time: format.time(nextMidnightUtc.value) }),
+  t("usage.dailyReset", { time: format.time(nextUtcMidnight()) }),
 );
 const resetText = computed(() =>
   isGuest.value ? t("usage.guestLimitReached") : dailyResetText.value,

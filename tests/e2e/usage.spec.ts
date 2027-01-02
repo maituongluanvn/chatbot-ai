@@ -1,5 +1,6 @@
 import { choose } from "./select";
 import { expect, test } from "./signed-in";
+import { openUsage, usageBar } from "./usage-bar";
 
 /** The same formatting as the page: `format.number` follows the browser's locale, en-US here. */
 const number = (value: number) => new Intl.NumberFormat("en-US").format(value);
@@ -30,13 +31,22 @@ test("the account page and model menu show the user's own limit as a bar", async
 
   await page.goto("/");
   await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  // The bar above the composer shows the limit of the model the chat will use.
+  const bar = page.getByRole("progressbar").first();
+  await expect(bar).toHaveAttribute("aria-valuenow", "0");
+  await expect(usageBar(page)).toContainText("0 of ");
+
   // The modal hides the page behind it from the accessibility tree.
   const picker = page.getByRole("combobox", { name: "Model", includeHidden: true });
-  // Wait for the label to settle, so the comparison after closing the dialog is not vacuous.
   await expect(picker).not.toHaveText("");
   const shown = ((await picker.textContent()) ?? "").trim();
   expect(shown).not.toBe("");
-  await choose(page, "Model", "Usage…");
+  // The model menu holds models only: the bar is the way to the numbers.
+  await picker.click();
+  await expect(page.getByRole("option", { name: /Usage/ })).toHaveCount(0);
+  await page.keyboard.press("Escape");
+
+  await openUsage(page);
   const dialog = page.getByRole("dialog", { name: "Usage" });
   await expect(dialog).toBeVisible();
   const dialogBar = dialog.getByRole("progressbar", { name: "Messages today" });
@@ -56,9 +66,10 @@ test("the account page and model menu show the user's own limit as a bar", async
     "Mock response to: Count me",
   );
 
-  // The numbers load again after the answer.
+  // The numbers load again after the answer, in the bar and in the dialog.
   await expect.poll(() => usageRequests).toBeGreaterThan(0);
-  await choose(page, "Model", "Usage…");
+  await expect(usageBar(page)).toContainText("1 of ");
+  await openUsage(page);
   await expect(dialog).toBeVisible();
   await expect(dialogBar).toHaveAttribute("aria-valuenow", "1");
   await page.keyboard.press("Escape");
@@ -132,5 +143,70 @@ test("at the limit the bar says when it resets", async ({ page }) => {
   await expect(bar).toHaveAttribute("aria-valuemax", "5");
   await expect(bar).toHaveAttribute("aria-valuetext", "5 of 5");
   await expect(page.getByText("5 of 5", { exact: true })).toBeVisible();
+  await expect(page.getByText(/Daily limit reached\. It resets at .+\./)).toBeVisible();
+});
+
+test("the bar in the chat follows the chat's own model and that model's limit", async ({
+  page,
+}) => {
+  const current = await (await page.request.get("/api/usage")).json();
+  const [first, second] = current.modelsToday as { id: string; label: string }[];
+  await page.route("**/api/usage", async (route) => {
+    const response = await route.fetch();
+    const usage = await response.json();
+    usage.today.messages = 9;
+    usage.limits.dailyMessages = 50;
+    for (const model of usage.modelsToday) {
+      if (model.id === first.id) {
+        model.limit = 4;
+        model.messages = 3;
+      } else if (model.id === second.id) {
+        model.limit = null;
+        model.messages = 6;
+      }
+    }
+    await route.fulfill({ response, json: usage });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  await choose(page, "Model", first.label);
+  const modelBar = page.getByRole("progressbar", { name: `${first.label} messages today` });
+  await expect(modelBar).toHaveAttribute("aria-valuenow", "3");
+  await expect(modelBar).toHaveAttribute("aria-valuemax", "4");
+  await expect(modelBar).toHaveAttribute("aria-valuetext", "3 of 4");
+  await expect(usageBar(page)).toContainText(first.label);
+
+  // A model without a limit of its own leaves the day's total across every model.
+  await choose(page, "Model", second.label);
+  const dayBar = page.getByRole("progressbar", { name: "Messages today" });
+  await expect(dayBar).toHaveAttribute("aria-valuenow", "9");
+  await expect(dayBar).toHaveAttribute("aria-valuemax", "50");
+  await expect(
+    page.getByRole("progressbar", { name: `${second.label} messages today` }),
+  ).toHaveCount(0);
+});
+
+test("at a model's limit the bar in the chat says when it resets", async ({ page }) => {
+  const current = await (await page.request.get("/api/usage")).json();
+  const [first] = current.modelsToday as { id: string; label: string }[];
+  await page.route("**/api/usage", async (route) => {
+    const response = await route.fetch();
+    const usage = await response.json();
+    for (const model of usage.modelsToday) {
+      if (model.id === first.id) {
+        model.limit = 2;
+        model.messages = 2;
+      }
+    }
+    await route.fulfill({ response, json: usage });
+  });
+
+  await page.goto("/");
+  await page.getByRole("button", { name: "New chat", exact: true }).first().click();
+  await choose(page, "Model", first.label);
+  await expect(
+    page.getByRole("progressbar", { name: `${first.label} messages today` }),
+  ).toHaveAttribute("aria-valuetext", "2 of 2");
   await expect(page.getByText(/Daily limit reached\. It resets at .+\./)).toBeVisible();
 });

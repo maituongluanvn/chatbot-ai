@@ -13,6 +13,7 @@ import UAlert from "@nuxt/ui/components/Alert.vue";
 import { computed, ref, useTemplateRef, watch } from "vue";
 import MessageComposer from "../components/MessageComposer.vue";
 import MessageItem from "../components/MessageItem.vue";
+import ModelLimitBar from "../components/ModelLimitBar.vue";
 import { deleteMemory } from "../lib/api";
 import { goToSignIn, isGuest, showsSignIn } from "../lib/auth";
 import { useAgents } from "../lib/use-agents";
@@ -43,8 +44,13 @@ const {
 const { touch, applyTitle, find } = useConversations();
 const agents = useAgents();
 void agents.ensure();
+/** The chat's agent, while it still exists. */
+const agent = computed(() => agents.find(find(props.id)?.agentId ?? null));
 /** Starters of the chat's agent, while it still exists. */
-const starters = computed(() => agents.find(find(props.id)?.agentId ?? null)?.starters ?? []);
+const starters = computed(() => agent.value?.starters ?? []);
+/** Which model the limit bar follows: the chat's own pick, else the agent's. */
+const modelId = computed(() => find(props.id)?.modelId ?? null);
+const agentModelId = computed(() => agent.value?.modelId ?? null);
 const isOnline = useOnline();
 const { load: loadModels } = useModels();
 
@@ -282,6 +288,7 @@ const PRIMARY_BUTTON = `inline-flex items-center justify-center rounded-md px-2.
         {{ t("chat.latest") }}
       </Button>
       <div class="mx-auto max-w-3xl px-4 pt-1 pb-4">
+        <ModelLimitBar :model-id="modelId" :agent-model-id="agentModelId" />
         <MessageComposer
           ref="composer"
           :conversation-id="id"

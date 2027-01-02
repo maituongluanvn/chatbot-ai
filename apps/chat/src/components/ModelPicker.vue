@@ -5,11 +5,8 @@ import { Select } from "@chatbot-ai/ui/components";
 import { computed, onMounted, onUnmounted, ref } from "vue";
 import { useConversations } from "../lib/use-conversations";
 import { useModels } from "../lib/use-models";
-import UsageDialog from "./UsageDialog.vue";
 
 const { t } = useI18n();
-/** Not a model: choosing it opens the usage dialog and puts the current model back. */
-const USAGE = "__usage__";
 
 /** The agent's model is what the chat follows until one is picked here. */
 const props = defineProps<{ conversation: Conversation; agentModelId?: string | null }>();
@@ -31,7 +28,6 @@ onUnmounted(() => {
 
 const isSaving = ref(false);
 const hasFailed = ref(false);
-const isUsageOpen = ref(false);
 // Drawn again after a refused change, so that it shows the saved model.
 const attempt = ref(0);
 
@@ -51,16 +47,10 @@ const options = computed(() => {
     },
     ...models.value.map(({ id, label }) => ({ value: id, label })),
     ...(isGone ? [{ value: modelId, label: t("models.gone"), disabled: true }] : []),
-    { value: USAGE, label: t("models.usage") },
   ];
 });
 
 const pick = async (value: string) => {
-  if (value === USAGE) {
-    isUsageOpen.value = true;
-    attempt.value += 1;
-    return;
-  }
   isSaving.value = true;
   hasFailed.value = false;
   try {
@@ -87,6 +77,5 @@ const pick = async (value: string) => {
       :disabled="isSaving"
       @update:model-value="pick"
     />
-    <UsageDialog :open="isUsageOpen" @close="isUsageOpen = false" />
   </div>
 </template>

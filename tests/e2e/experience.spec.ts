@@ -8,6 +8,7 @@ import {
 } from "./contrast";
 import { choose } from "./select";
 import { expect, type Page, test } from "./signed-in";
+import { openUsage } from "./usage-bar";
 
 const adminUrl = `http://localhost:${process.env.ADMIN_PORT || 5174}`;
 
@@ -302,7 +303,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       expect(buttonOutline.width).toBe("3px");
       expect(buttonOutline.ratio).toBeGreaterThanOrEqual(3);
       await box(page).fill("");
-      await choose(page, "Model", "Usage…");
+      await openUsage(page);
       await expect(page.getByRole("dialog", { name: "Usage" })).toBeVisible();
       await scan(page);
       await page.keyboard.press("Escape");

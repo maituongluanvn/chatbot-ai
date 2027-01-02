@@ -369,7 +369,6 @@ export const en = {
     noReader: "No model here can, so continue without images.",
     use: "Use {model}",
     changeFailed: "The model was not changed. Try again.",
-    usage: "Usage…",
   },
   page: {
     back: "Back to chat",

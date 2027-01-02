@@ -382,7 +382,6 @@ export const vi: Messages = {
     noReader: "Không có mô hình nào đọc được, hãy tiếp tục mà không có hình ảnh.",
     use: "Dùng {model}",
     changeFailed: "Chưa đổi được mô hình. Hãy thử lại.",
-    usage: "Mức sử dụng…",
   },
   page: {
     back: "Quay lại trò chuyện",
