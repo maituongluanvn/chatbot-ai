@@ -27,6 +27,7 @@ import {
   signOutUser,
 } from "../lib/api";
 import { number, plural } from "../lib/format";
+import { mergeById } from "../lib/list";
 import { may } from "../lib/session";
 import { say } from "../lib/toast";
 import PasswordDialog from "./PasswordDialog.vue";
@@ -45,12 +46,6 @@ const KINDS = [
   { value: "guests", label: "Guests" },
 ];
 
-/** A user created since the first page was loaded is already in the list. */
-const merge = (shown: AdminUser[], added: AdminUser[]): AdminUser[] => {
-  const ids = new Set(shown.map(({ id }) => id));
-  return [...shown, ...added.filter(({ id }) => !ids.has(id))];
-};
-
 let latest = 0;
 async function load(after: string | null = null) {
   const request = ++latest;
@@ -59,7 +54,7 @@ async function load(after: string | null = null) {
   try {
     const page = await fetchUsers(search.value.trim(), after, kind.value);
     if (request !== latest) return;
-    users.value = after === null ? page.users : merge(users.value, page.users);
+    users.value = after === null ? page.users : mergeById(users.value, page.users);
     nextAfter.value = page.nextAfter;
     status.value = "ready";
   } catch (cause) {
