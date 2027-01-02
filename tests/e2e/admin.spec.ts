@@ -485,7 +485,7 @@ test("the admin site works on a small phone, with the keyboard", async ({ page }
   await signInAsAdmin(page);
   await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
   const menu = page.getByRole("button", { name: "Menu" });
-  const names = ["Models", "Connection", "Usage", "Users", "Team", "Settings", "Logs", "Overview"];
+  const names = ["Models", "Connection", "Usage", "Users", "Settings", "Logs", "Overview"];
   for (const name of names) {
     await menu.focus();
     await page.keyboard.press("Enter");
@@ -502,6 +502,71 @@ test("the admin site works on a small phone, with the keyboard", async ({ page }
   await menu.click();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
+});
+
+test("filters guests on the Users page, and offers them no admin role", async ({
+  page,
+  browser,
+}) => {
+  const visitor = await browser.newContext();
+  const guest = await visitor.newPage();
+  await guest.goto("/sign-in");
+  await guest.getByRole("button", { name: "Continue as guest" }).click();
+  await expect(guest).toHaveURL("/");
+  const session = await (await guest.request.get("/api/auth/get-session")).json();
+  const email = session.user.email as string;
+  await visitor.close();
+
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+  await openPage(page, "Users");
+  const show = async (kind: string) => {
+    await choose(page, "Show", kind);
+    await page.getByRole("searchbox", { name: "Search users" }).fill(email);
+    await page.getByRole("button", { name: "Search", exact: true }).click();
+  };
+  const rows = page.getByRole("main").getByRole("listitem");
+
+  await show("Guests");
+  await expect(rows).toHaveCount(1);
+  await expect(rows.getByRole("button", { name: "Make admin" })).toHaveCount(0);
+
+  await show("Accounts");
+  await expect(page.getByText("No users found")).toBeVisible();
+
+  await show("All");
+  await expect(rows).toHaveCount(1);
+});
+
+test("the Team tab adds a person, and an old /team bookmark lands on it", async ({ page }) => {
+  const username = `e2e.team.${Date.now().toString(36)}`;
+  await signInAsAdmin(page);
+  await expect(page.getByRole("heading", { name: "Overview" })).toBeVisible();
+
+  await page.goto(`${adminUrl}/team`);
+  await expect(page.getByRole("heading", { name: "Users", exact: true, level: 1 })).toBeVisible();
+  const team = page.getByRole("tab", { name: "Team" });
+  await expect(team).toHaveAttribute("aria-selected", "true");
+  await expect(page).toHaveURL(/\?tab=team$/);
+
+  await page.getByRole("button", { name: "Add person" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a person" });
+  await dialog.getByLabel("Username").fill(username);
+  await choose(dialog, "Role", "Support");
+  await dialog.getByLabel("Your password").fill("adminadmin");
+  await dialog.getByRole("button", { name: "Add", exact: true }).click();
+  await page
+    .getByRole("dialog", { name: `Password for ${username}` })
+    .getByRole("button", {
+      name: "Done",
+    })
+    .click();
+  await expect(page.getByRole("listitem", { name: username })).toBeVisible();
+
+  // The other tab is the chat users, and it keeps its own place in the URL.
+  await page.getByRole("tab", { name: "Chat users" }).click();
+  await expect(page.getByRole("searchbox", { name: "Search users" })).toBeVisible();
+  await expect(page).toHaveURL(`${adminUrl}/users`);
 });
 
 test("creates an account and shows its password once", async ({ page }) => {

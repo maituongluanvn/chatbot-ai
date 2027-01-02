@@ -392,14 +392,19 @@ for (const colorScheme of ["light", "dark"] as const) {
       for (const [link, ready] of [
         ["Connection", "Test and save"],
         ["Usage", "Show every day as a table"],
-        ["Users", "The admin role does not open this site"],
-        ["Team", "What each role can do"],
+        ["Users", "The admin role here does not open this site"],
         ["Settings", "System prompt"],
         ["Logs", "Logs"],
       ]) {
         await page.getByRole("link", { name: link, exact: true }).click();
         await expect(page.getByText(ready).last()).toBeVisible();
         await scan(page);
+        // The team is a tab of the Users page (#89), so it is scanned there.
+        if (link === "Users") {
+          await page.getByRole("tab", { name: "Team" }).click();
+          await expect(page.getByText("What each role can do").last()).toBeVisible();
+          await scan(page);
+        }
       }
       await page.getByRole("tab", { name: "Server logs" }).click();
       await page.getByRole("button", { name: "Filter", exact: true }).waitFor();

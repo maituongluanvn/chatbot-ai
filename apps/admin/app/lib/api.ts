@@ -41,6 +41,7 @@ import {
   type UpdateUser,
   type UsageReport,
   UsageReportSchema,
+  type UserKind,
 } from "@chatbot-ai/shared/admin";
 
 const UNREACHABLE = "The server did not answer. Check your connection and try again.";
@@ -154,8 +155,12 @@ export const sendTestAlert = async (): Promise<void> => {
 export const fetchUsage = async (days: number): Promise<UsageReport> =>
   UsageReportSchema.parse(await call(`/usage?days=${days}`));
 
-export const fetchUsers = async (search: string, after: string | null): Promise<AdminUserPage> => {
-  const query = new URLSearchParams({ search, ...(after && { after }) });
+export const fetchUsers = async (
+  search: string,
+  after: string | null,
+  kind: UserKind = "all",
+): Promise<AdminUserPage> => {
+  const query = new URLSearchParams({ search, kind, ...(after && { after }) });
   return AdminUserPageSchema.parse(await call(`/users?${query}`));
 };
 
